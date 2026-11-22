@@ -3,7 +3,6 @@ package meow.ancient.module.modules.movement
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.KeyPressEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -70,7 +69,7 @@ object AutoLungeModule : Module(
 
     private fun canAct(player: LocalPlayer): Boolean {
         if (mc.player !== player || !player.connection.connection.isConnected || player.isSpectator) return false
-        return AnticheatManager.canUseContext(player)
+        return mc.gui.screen() == null
     }
 
     private fun lunge(player: LocalPlayer): Boolean {

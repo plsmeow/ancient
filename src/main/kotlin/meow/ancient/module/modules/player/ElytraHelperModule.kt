@@ -3,7 +3,7 @@ package meow.ancient.module.modules.player
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.PLAYER
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.anticheat.AnticheatManager
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import meow.ancient.client.util.inventory.InventoryActionSource
 import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.movement.MoveUtil
@@ -74,7 +74,7 @@ object ElytraHelperModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!autoTakeoff || InventoryMoveModule.isInventoryActionSlowed()) return
         val player = mc.player ?: return
-        if (!player.connection.connection.isConnected || !AnticheatManager.canUseContext(player)) return
+        if (!player.connection.connection.isConnected) return
         val chest = player.getItemBySlot(EquipmentSlot.CHEST)
         if (!chest.`is`(Items.ELYTRA) || !LivingEntity.canGlideUsing(chest, EquipmentSlot.CHEST)
             || player.isInLava || player.isInWater || player.isPassenger || player.isFallFlying
@@ -106,8 +106,9 @@ object ElytraHelperModule : Module(
     }
 
     private fun canAct(player: LocalPlayer, inventory: Boolean = false): Boolean {
-        if (mc.player !== player || !player.connection.connection.isConnected || mc.gameMode == null || player.isSpectator
-            || !AnticheatManager.canUseContext(player)) return false
+        if (mc.player !== player || !player.connection.connection.isConnected || mc.gameMode == null || player.isSpectator) return false
+        val screen = mc.gui.screen()
+        if (screen != null && (screen !is AbstractContainerScreen<*> || !InventoryMoveModule.canMoveInScreen(screen))) return false
         return !inventory || player.containerMenu === player.inventoryMenu && player.inventoryMenu.carried.isEmpty
     }
 

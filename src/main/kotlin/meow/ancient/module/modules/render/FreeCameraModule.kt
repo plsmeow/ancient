@@ -3,7 +3,6 @@ package meow.ancient.module.modules.render
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.MovementInputEvent
@@ -98,8 +97,7 @@ object FreeCameraModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         unpress()
-
-        if (!AnticheatManager.canUseContext()) {
+        if (mc.gui.screen() != null) {
             prevPos = pos
             prevYaw = yaw
             prevPitch = pitch

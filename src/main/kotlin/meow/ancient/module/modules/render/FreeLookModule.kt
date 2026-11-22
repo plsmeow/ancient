@@ -5,7 +5,6 @@ import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.KeyPressEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -58,13 +57,13 @@ object FreeLookModule : Module(
             return
         }
         if (!looking) {
-            if (AnticheatManager.canUseContext() && lookKey != InputConstants.UNKNOWN.value && isLookKeyDown(lookKey)
-                && (currentScreen == null || !KeybindSetting.isMouseButton(lookKey))) {
+            if (currentScreen == null && lookKey != InputConstants.UNKNOWN.value && isLookKeyDown(lookKey)
+                && !KeybindSetting.isMouseButton(lookKey)) {
                 startLooking()
             }
             return
         }
-        if (!inGame || !AnticheatManager.canUseContext() || FreeCameraModule.isEnabled()) {
+        if (!inGame || currentScreen != null || FreeCameraModule.isEnabled()) {
             stopLooking()
             return
         }
@@ -90,7 +89,7 @@ object FreeLookModule : Module(
     fun getPitch(tickDelta: Float): Float = Mth.lerp(tickDelta, previousPitch, pitch)
 
     private fun startLooking() {
-        if (looking || !inGame || !AnticheatManager.canUseContext() || FreeCameraModule.isEnabled()) return
+        if (looking || !inGame || currentScreen != null || FreeCameraModule.isEnabled()) return
         val player = mc.player ?: return
 
         yaw = player.yRot
