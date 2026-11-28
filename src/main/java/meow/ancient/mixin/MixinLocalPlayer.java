@@ -1,5 +1,7 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import meow.ancient.client.util.rotation.RotationManager;
 import meow.ancient.client.util.action.ActionCoordinator;
 import meow.ancient.client.util.inventory.SilentSwapUtil;
@@ -14,6 +16,7 @@ import meow.ancient.module.modules.combat.SpearKillModule;
 import meow.ancient.module.modules.combat.TriggerBotModule;
 import meow.ancient.module.modules.movement.InventoryMoveModule;
 import meow.ancient.module.modules.movement.ElytraRecastModule;
+import meow.ancient.module.modules.movement.FlyTargetModule;
 import meow.ancient.module.modules.movement.PhaseModule;
 import meow.ancient.module.modules.movement.NoSlowModule;
 import meow.ancient.module.modules.movement.ScaffoldModule;
@@ -25,7 +28,6 @@ import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LocalPlayer.class)
@@ -94,16 +96,43 @@ public class MixinLocalPlayer {
         }
     }
 
-    @ModifyVariable(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V", at = @At("HEAD"), argsOnly = true, ordinal = 0)
-    private Vec3 onMove(Vec3 movement, MoverType type) {
-        if (type == MoverType.SELF && SpearKillModule.INSTANCE.shouldOverrideMovement()) {
+    @WrapMethod(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V")
+    private void onMove(MoverType type, Vec3 movement, Operation<Void> original) {
+        if (type != MoverType.SELF) {
+            original.call(type, movement);
+            return;
+        }
+
+        LocalPlayer player = (LocalPlayer) (Object) this;
+        Vec3 phase = PhaseModule.INSTANCE.getVanillaMotion(player);
+        if (phase != null) {
+            boolean noPhysics = player.noPhysics;
+            player.noPhysics = true;
+            try {
+                player.setDeltaMovement(Vec3.ZERO);
+                original.call(type, phase);
+            } finally {
+                player.noPhysics = noPhysics;
+            }
+            return;
+        }
+
+        if (SpearKillModule.INSTANCE.shouldOverrideMovement()) {
             Vec3 motion = SpearKillModule.INSTANCE.getMotion();
             if (motion != null) {
-                ((LocalPlayer) (Object) this).setDeltaMovement(motion);
-                return motion;
+                player.setDeltaMovement(motion);
+                original.call(type, motion);
+                return;
             }
         }
-        return type == MoverType.SELF ? ScaffoldModule.INSTANCE.limitMovement(movement) : movement;
+
+        Vec3 flight = FlyTargetModule.INSTANCE.getMotion(player);
+        if (flight != null) {
+            player.setDeltaMovement(Vec3.ZERO);
+            original.call(type, flight);
+            return;
+        }
+        original.call(type, ScaffoldModule.INSTANCE.limitMovement(movement));
     }
 
     @Inject(method = "moveTowardsClosestSpace", at = @At("HEAD"), cancellable = true)

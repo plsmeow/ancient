@@ -18,6 +18,7 @@ import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.hitaura.*
 import meow.ancient.module.modules.combat.hitaura.rotation.AdvancedRotationSettings
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.AdvancedRotation
+import meow.ancient.module.modules.movement.SpeedModule
 import meow.ancient.module.setting.ActionSetting
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
@@ -432,7 +433,7 @@ object HitAuraModule : Module(
             val tMode = targetMode
 
             val target = targetSelector.updateTarget(
-                aimRange = effectiveAimRange,
+                aimRange = maxOf(effectiveAimRange, SpeedModule.targetSearchRange()),
                 fov = fov.toFloat(),
                 priority = priorityMode,
                 targetMode = tMode,
@@ -440,7 +441,9 @@ object HitAuraModule : Module(
                 throughWalls = throughWalls && !wallCheck,
                 ignoreFriends = friendProtection,
                 attackRange = maxReach
-            ) ?: run {
+            )
+            if (target == null || (RotationUtil.getDistanceToBox(target) > effectiveAimRange + HitBoxesModule.expandAmount(target)
+                    && TpAuraModule.getRenderPosition(target) == null)) {
                 attackExecutor.cancelPreparation()
                 sprintResetProcessor.reset()
                 if (rotMode == RotationMode.ADVANCED) {

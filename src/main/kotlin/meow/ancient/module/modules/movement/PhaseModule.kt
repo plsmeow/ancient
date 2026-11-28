@@ -35,18 +35,23 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.ceil
+import kotlin.math.cos
+import kotlin.math.sin
 
-object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using Pearls or Wind Charge") {
-    val modeSetting = mode("Mode", "Pearl", listOf("Pearl", "WindCharge Vanilla"))
+object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using flight, pearls or wind charges") {
+    val modeSetting = mode("Mode", "Pearl", listOf("Pearl", "WindCharge Vanilla", "Vanilla"))
     val mode by modeSetting
 
     private val searchRange by number("Search Range", 1.0, 0.5, 2.0, 0.1, 1, isVisible = { mode == "Pearl" })
     private val maxWallThickness by number("Max Thickness", 8.5, 1.0, 9.0, 0.5, 1, isVisible = { mode == "WindCharge Vanilla" })
     private val impulseDelay by number("Impulse Delay", 2.0, 1.0, 5.0, 1.0, 0, isVisible = { mode == "WindCharge Vanilla" })
-    private val autoDisable by boolean("Auto Disable", true)
-    private val onlyOnGround by boolean("Only On Ground", true)
-    private val silentSlots by boolean("Silent Slots", true)
-    private val render by boolean("Render", true)
+    private val horizontalSpeed by number("Horizontal Speed", 0.8, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
+    private val riseSpeed by number("Rise Speed", 0.5, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
+    private val descendSpeed by number("Descend Speed", 0.5, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
+    private val autoDisable by boolean("Auto Disable", true, isVisible = { mode != "Vanilla" })
+    private val onlyOnGround by boolean("Only On Ground", true, isVisible = { mode != "Vanilla" })
+    private val silentSlots by boolean("Silent Slots", true, isVisible = { mode != "Vanilla" })
+    private val render by boolean("Render", true, isVisible = { mode != "Vanilla" })
     private val visual = AuraTargetRenderer({ isEnabled() && render }, { 16.0 })
 
     private data class Prepared(
@@ -74,6 +79,23 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using Pearl
 
     fun isPreparingThrow() = isEnabled() && prepared != null
 
+    fun getVanillaMotion(player: LocalPlayer): Vec3? {
+        if (!isEnabled() || mode != "Vanilla" || player !== mc.player || mc.level == null || !player.isAlive
+            || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()) return null
+        if (mc.gui.screen() != null) return Vec3.ZERO
+
+        val options = mc.options
+        val up = options.keyJump.isDown
+        val down = options.keyShift.isDown
+        val dy = if (up == down) 0.0 else if (up) riseSpeed else -descendSpeed
+        val forward = (if (options.keyUp.isDown) 1.0 else 0.0) - (if (options.keyDown.isDown) 1.0 else 0.0)
+        val strafe = (if (options.keyLeft.isDown) 1.0 else 0.0) - (if (options.keyRight.isDown) 1.0 else 0.0)
+        if (forward == 0.0 && strafe == 0.0) return if (dy == 0.0) Vec3.ZERO else Vec3(0.0, dy, 0.0)
+
+        val yaw = Math.toRadians(player.yRot.toDouble()) + atan2(-strafe, forward)
+        return Vec3(-sin(yaw) * horizontalSpeed, dy, cos(yaw) * horizontalSpeed)
+    }
+
     fun shouldCancelBlockPush(): Boolean {
         val player = mc.player ?: return false
         if (!insideBlocks(player)) return false
@@ -100,6 +122,7 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using Pearl
 
     override fun onEnable() {
         reset()
+        if (mode == "Vanilla") return
         val player = mc.player ?: return
         val expectedItem = if (mode == "WindCharge Vanilla") Items.WIND_CHARGE else Items.ENDER_PEARL
         val name = if (mode == "WindCharge Vanilla") "wind charge" else "ender pearl"
@@ -123,6 +146,10 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using Pearl
 
     @Commando(priority = 127)
     fun onUpdate(event: PlayerUpdateEvent) {
+        if (mode == "Vanilla") {
+            if (playerRef != null) reset()
+            return
+        }
         prepared = null
         visual.beginTick()
         val player = mc.player ?: return

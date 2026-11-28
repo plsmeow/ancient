@@ -6,15 +6,9 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
 import meow.ancient.client.util.movement.MoveUtil
-import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.mixin.ServerboundMovePlayerPacketAccessor
-import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import net.minecraft.network.protocol.game.ServerboundPlayerAbilitiesPacket
-import net.minecraft.world.entity.EquipmentSlot
-import net.minecraft.world.item.Items
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.atan2
@@ -26,17 +20,11 @@ object FlightModule : Module(
     category = MOVEMENT,
     description = "Flight module with multi-server bypasses"
 ) {
-    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ", "FunSky", "Funsky Elytra"))
+    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ"))
     val mode by modeSetting
 
     val speed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vanilla" })
     val vulcanXzSpeed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vulcan XZ" })
-    val airJumpRiseSpeed = number("Rise Speed", 0.4, 0.05, 1.5, 0.05, 2, isVisible = { mode == "FunSky" })
-    val airJumpSpeed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "FunSky" })
-    val airJumpDescendSpeed = number("Descend Speed", 0.04, 0.01, 1.0, 0.01, 2, isVisible = { mode == "FunSky" })
-    val funskySpeedX = number("Speed X", 2.0, 0.5, 10.0, 0.5, 1, isVisible = { mode == "Funsky Elytra" })
-    val funskyDelay = number("Delay", 2.0, 1.0, 10.0, 1.0, 0, isVisible = { mode == "Funsky Elytra" })
-    val funskyRepeatTicks = number("Repeat Ticks", 100.0, 1.0, 600.0, 1.0, 0, isVisible = { mode == "Funsky Elytra" })
     val antiKick = boolean("Anti-Kick", true)
 
     private var vulcanStep = 0
@@ -48,12 +36,10 @@ object FlightModule : Module(
     private var lastMotionZ = 0.0
 
     private var vulcanXzLockedY = 0.0
-    private var funskyRefreshCounter = 0
-    private var funskyAfterCommand = false
-    private var funskyStarted = false
-    private var funskyFlyingActive = false
+    private var movementOverridden = false
 
     override fun onEnable() {
+        movementOverridden = false
         val player = mc.player ?: return
         vulcanStartHeight = player.y
         vulcanXzLockedY = player.y
@@ -61,47 +47,37 @@ object FlightModule : Module(
         vulcanResetCount = 0
         vulcanSwitch = false
         vulcanDownwards = false
-        funskyRefreshCounter = 0
-        funskyAfterCommand = false
-        funskyStarted = false
-        funskyFlyingActive = false
     }
 
     override fun onDisable() {
-        val player = mc.player ?: return
-        if (funskyFlyingActive) {
-            player.abilities.flying = false
-            player.connection.send(ServerboundPlayerAbilitiesPacket(player.abilities))
-        }
-        player.abilities.flyingSpeed = 0.05f
-        funskyStarted = false
-        funskyFlyingActive = false
+        movementOverridden = false
+        super.onDisable()
     }
 
-    @Commando
+    @Commando(priority = -2)
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         val player = mc.player ?: return
+        if (FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
+            movementOverridden = true
+            return
+        }
+        if (movementOverridden) {
+            movementOverridden = false
+            vulcanXzLockedY = player.y
+            vulcanStartHeight = player.y
+            vulcanStep = 0
+            vulcanResetCount = 0
+            vulcanSwitch = false
+        }
 
         when (mode) {
             "Vanilla" -> handleVanilla()
             "Vulcan" -> handleVulcan()
             "Vulcan XZ" -> handleVulcanXz()
-            "FunSky" -> handleAirJump()
-            "Funsky Elytra" -> handleFunskyElytra()
         }
     }
 
-    @Commando
-    fun onPacketSend(event: PacketSendEvent) {
-        if (!inGame) return
-        if (mode != "FunSky") return
-
-        val packet = event.packet as? ServerboundMovePlayerPacket ?: return
-        if (!packet.isOnGround) {
-            (packet as ServerboundMovePlayerPacketAccessor).`ancient$setOnGround`(true)
-        }
-    }
 
     private fun handleVanilla() {
         val player = mc.player ?: return
@@ -196,69 +172,4 @@ object FlightModule : Module(
         }
     }
 
-    private fun handleAirJump() {
-        val player = mc.player ?: return
-        if (mc.options.keyJump.isDown) {
-            val targetY = player.y + airJumpRiseSpeed.value
-            player.connection.send(ServerboundMovePlayerPacket.Pos(player.x, player.y, player.z, false, player.horizontalCollision))
-            player.connection.send(ServerboundClientTickEndPacket.INSTANCE)
-            player.connection.send(ServerboundMovePlayerPacket.Pos(player.x, targetY, player.z, false, player.horizontalCollision))
-            player.connection.send(ServerboundClientTickEndPacket.INSTANCE)
-            player.setPos(player.x, targetY, player.z)
-            player.deltaMovement = Vec3(player.deltaMovement.x, 0.0, player.deltaMovement.z)
-        } else {
-            val velY = when {
-                mc.options.keyShift.isDown -> -airJumpSpeed.value
-                !player.onGround() -> -airJumpDescendSpeed.value
-                else -> 0.0
-            }
-            player.deltaMovement = Vec3(player.deltaMovement.x, velY, player.deltaMovement.z)
-        }
-
-        if (MoveUtil.isMoving()) {
-            val dir = MoveUtil.forward(airJumpSpeed.value)
-            player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
-        }
-        player.resetFallDistance()
-    }
-
-    private fun handleFunskyElytra() {
-        val player = mc.player ?: return
-        val chestItem = player.getItemBySlot(EquipmentSlot.CHEST)
-        if (!chestItem.`is`(Items.ELYTRA)) {
-            setEnabled(false)
-            return
-        }
-
-        if (!funskyStarted) {
-            funskyStarted = true
-            funskyAfterCommand = true
-            funskyRefreshCounter = 0
-            player.connection.sendCommand("fly")
-            return
-        }
-
-        if (funskyAfterCommand) {
-            funskyRefreshCounter++
-            if (funskyRefreshCounter >= funskyDelay.value.toInt()) {
-                player.abilities.flying = true
-                player.connection.send(ServerboundPlayerAbilitiesPacket(player.abilities))
-                funskyFlyingActive = true
-                funskyAfterCommand = false
-                funskyRefreshCounter = 0
-            }
-            return
-        }
-
-        funskyRefreshCounter++
-        if (funskyRefreshCounter >= funskyRepeatTicks.value.toInt()) {
-            player.connection.sendCommand("fly")
-            funskyAfterCommand = true
-            funskyRefreshCounter = 0
-        }
-
-        if (player.abilities.flying) {
-            player.abilities.flyingSpeed = (funskySpeedX.value * 0.05f).toFloat()
-        }
-    }
 }

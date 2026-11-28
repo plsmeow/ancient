@@ -34,6 +34,7 @@ import meow.ancient.module.modules.movement.ElytraFlyModule
 import meow.ancient.module.modules.movement.ElytraRecastModule
 import meow.ancient.module.modules.movement.ElytraJumpModule
 import meow.ancient.module.modules.movement.FlightModule
+import meow.ancient.module.modules.movement.FlyTargetModule
 import meow.ancient.module.modules.movement.EntityControlModule
 import meow.ancient.module.modules.movement.HighJumpModule
 import meow.ancient.module.modules.movement.GrimGlideModule
@@ -119,6 +120,7 @@ object ModuleManager : ILoadable {
             ElytraJumpModule,
             ElytraMotionModule,
             FlightModule,
+            FlyTargetModule,
             EntityControlModule,
             GrimGlideModule,
             HighJumpModule,

@@ -9,31 +9,18 @@ import meow.ancient.client.util.movement.EntityExtrapolation
 import meow.ancient.client.util.movement.HvhTargetPredict
 import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.client.util.other.color.Color4b
-import meow.ancient.client.util.rotation.MoveFixMode
-import meow.ancient.client.util.rotation.Rotation
-import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.BlockPos
-import net.minecraft.core.Direction
 import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
-import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
-import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
-import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
-import net.minecraft.network.protocol.game.ServerboundUseItemPacket
-import net.minecraft.world.InteractionHand
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Entity
-import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
-import net.minecraft.world.entity.player.Input
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat
-import net.minecraft.world.item.Items
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
@@ -51,7 +38,7 @@ object SpeedModule : Module(
     val mode by mode(
         name = "Mode",
         value = "Contact",
-        modes = listOf("Contact", "Vulcan", "Vanilla", "Polar", "MetaHVH")
+        modes = listOf("Contact", "Vulcan", "Vanilla", "MetaHVH")
     )
 
     val boost by number("Boost", 8.0, 1.0, 20.0, 0.1, 1, isVisible = { mode == "Contact" })
@@ -65,7 +52,6 @@ object SpeedModule : Module(
 
     val vulcanOnlyWhileMoving by boolean("Only While Moving", true, isVisible = { mode == "Vulcan" })
 
-    val polarDive by boolean("Rotation", false, isVisible = { mode == "Polar" })
 
     val vanillaSpeed by number("Speed", 1.18, 1.05, 20.0, 0.05, 2, isVisible = { mode == "Vanilla" })
     val waterFix by boolean("Water Fix", false, isVisible = { mode == "Vanilla" })
@@ -92,7 +78,6 @@ object SpeedModule : Module(
     private var renderTarget: LivingEntity? = null
     private var renderPredicted: Vec3? = null
     private var renderLeaveTarget: Vec3? = null
-    private var polarLastSlot = -1
     private var renderRegistered = false
 
     private val extrapolator = EntityExtrapolation()
@@ -147,12 +132,6 @@ object SpeedModule : Module(
         renderLeaveTarget = null
         extrapolator.clear()
 
-        val player = mc.player
-        if (polarLastSlot != -1 && player != null) {
-            player.inventory.selectedSlot = polarLastSlot
-        }
-        polarLastSlot = -1
-        RotationManager.resetImmediate()
         super.onDisable()
     }
 
@@ -162,7 +141,6 @@ object SpeedModule : Module(
         when (mode) {
             "Vulcan" -> handleVulcan()
             "Vanilla" -> handleVanilla()
-            "Polar" -> handlePolar()
             "MetaHVH" -> handleMetaHvh()
             else -> handleContact()
         }
@@ -296,69 +274,6 @@ object SpeedModule : Module(
         MoveUtil.setSpeed(0.40)
     }
 
-    private fun handlePolar() {
-        val player = mc.player ?: return
-        val level = mc.level ?: return
-
-        if (!player.getItemBySlot(EquipmentSlot.CHEST).`is`(Items.ELYTRA) && player.isFallFlying) {
-            player.stopFallFlying()
-        }
-
-        var elytraSlot = -1
-        for (i in 0 until 9) {
-            if (player.inventory.getItem(i).`is`(Items.ELYTRA)) {
-                elytraSlot = i
-                break
-            }
-        }
-        if (elytraSlot == -1) return
-
-        val kp = player.input.keyPresses
-        val input = Input(kp.forward(), kp.backward(), kp.left(), kp.right(), true, kp.shift(), kp.sprint())
-        player.connection.send(ServerboundPlayerInputPacket(input))
-
-        if (polarDive) {
-            var yaw = mc.gameRenderer.mainCamera().yRot()
-            if (mc.options.cameraType.isMirrored) yaw -= 180.0f
-            RotationManager.setRotation(Rotation(yaw, 55.0f), moveFix = MoveFixMode.FREE)
-        }
-
-        if (player.onGround() && !player.isInWater && !player.isInLava && !player.isPassenger) {
-            player.jumpFromGround()
-        }
-
-        if (polarLastSlot == -1) polarLastSlot = player.inventory.selectedSlot
-        if (player.inventory.selectedSlot != elytraSlot) {
-            player.inventory.selectedSlot = elytraSlot
-            return
-        }
-
-        if (player.getItemBySlot(EquipmentSlot.CHEST).`is`(Items.ELYTRA)) {
-            if (!player.onGround() && !player.isFallFlying && !player.isInWater && !player.isInLava) {
-                player.connection.send(
-                    ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING)
-                )
-                player.startFallFlying()
-            }
-            return
-        }
-
-        player.connection.send(
-            ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)
-        )
-        mc.gameMode?.startPrediction(level) { sequence ->
-            val rotation = RotationManager.getServerRotation()
-            RotationManager.lockOutgoingRotation()
-            ServerboundUseItemPacket(InteractionHand.MAIN_HAND, sequence, rotation.yaw, rotation.pitch)
-        }
-        player.connection.send(
-            ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING)
-        )
-        player.startFallFlying()
-        player.connection.send(
-            ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)
-        )
-    }
 
     private fun handleMetaHvh() {
         val player = mc.player ?: return
