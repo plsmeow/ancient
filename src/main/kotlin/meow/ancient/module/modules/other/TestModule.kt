@@ -3,7 +3,7 @@ package meow.ancient.module.modules.other
 import meow.ancient.client.extensions.OTHER
 import meow.ancient.client.gui.material.MaterialYouShapesRenderer
 import meow.ancient.client.gui.debug.TestDiagnosticsPanel
-import meow.ancient.client.util.other.color.Color4b
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.module.Module
 import meow.ancient.module.setting.MinecraftPickerCatalogs
 import meow.ancient.module.setting.Curve
@@ -23,7 +23,7 @@ object TestModule : Module(
     val materialYouShapes by boolean("Material You Shapes", false, description = "Showcase Material You shapes on screen")
     val theSwitch by boolean("The Switch", true)
     var textDemo by text("Text", "Ancient", description = "Editable persistent text")
-    val colorPicker by color("Color Picker", Color4b(140, 60, 255, 255), description = "Material 3 color picker setting")
+    val colorPicker by color("Color Picker", M3Theme.current.primary, description = "Material 3 color picker setting")
     val select by multiMode("Select", setOf("Sel 1", "Sel 3", "Sel 4"), listOf("Sel 1", "Sel 2", "Sel 3", "Sel 4"))
     val modes by multiMode("Modes", setOf("Default", "Aggressive"), listOf("Default", "Aggressive", "Legit"))
     val group by mode("Group", "Gp 3", listOf("Gp 1", "Gp 2", "Gp 3"))

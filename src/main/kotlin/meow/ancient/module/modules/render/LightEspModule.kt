@@ -8,7 +8,7 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.other.color.Color4b
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PacketReceiveEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -36,7 +36,7 @@ object LightEspModule : Module(
     category = RENDER,
     description = "Highlights illuminated blocks through walls"
 ) {
-    val color = color("Color", Color4b(255, 200, 0, 255))
+    val color = color("Color", M3Theme.current.primary)
     val fill = boolean("Fill", true)
     val lineWidth = number("Line Width", 1.5, 0.5, 5.0, 0.5, 1)
     val allSources = boolean("All Light Sources", false)

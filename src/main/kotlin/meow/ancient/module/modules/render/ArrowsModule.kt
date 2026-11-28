@@ -4,7 +4,6 @@ import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.friend.FriendRepository
-import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.ProjectionUtil
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.event.events.OverlayRenderEvent
@@ -24,7 +23,7 @@ object ArrowsModule : Module(
     val radius = number("Distance", 45.0, 10.0, 150.0, 1.0, 0)
     val size = number("Size", 12.0, 4.0, 40.0, 1.0, 0)
     val onlyNotVisible = boolean("Only Invisible", false)
-    val friendColor = color("Friend Color", Color4b(0, 255, 0, 255))
+    val friendColor = color("Friend Color", M3Theme.current.tertiary)
 
     private val ARROW_TEXTURE = Identifier.fromNamespaceAndPath("ancient", "images/triangle.png")
 

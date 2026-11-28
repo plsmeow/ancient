@@ -5,10 +5,10 @@ import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.movement.EntityExtrapolation
 import meow.ancient.client.util.movement.HvhTargetPredict
 import meow.ancient.client.util.movement.MoveUtil
-import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
@@ -99,25 +99,28 @@ object SpeedModule : Module(
                 if (!target.isAlive) return@register
 
                 val player = mc.player ?: return@register
+                val palette = M3Theme.current
+                val predictColor = palette.primary.alpha(200)
                 val halfWidth = target.bbWidth / 2.0
                 val hitbox = AABB(
                     predicted.x - halfWidth, predicted.y, predicted.z - halfWidth,
                     predicted.x + halfWidth, predicted.y + target.bbHeight, predicted.z + halfWidth
                 )
 
-                val boxStyle = GizmoStyle.stroke(Color4b(90, 140, 255, 200).argb, 2.0f)
+                val boxStyle = GizmoStyle.stroke(predictColor.argb, 2.0f)
                 Gizmos.cuboid(hitbox, boxStyle)
-                Gizmos.line(player.position(), predicted, Color4b(90, 140, 255, 200).argb, 2.0f)
+                Gizmos.line(player.position(), predicted, predictColor.argb, 2.0f)
 
                 val leavePos = renderLeaveTarget
                 if (leavePos != null) {
+                    val leaveColor = palette.tertiary.alpha(220)
                     val leaveBox = AABB(
                         leavePos.x - 0.3, leavePos.y - 0.3, leavePos.z - 0.3,
                         leavePos.x + 0.3, leavePos.y + 0.3, leavePos.z + 0.3
                     )
-                    val leaveStyle = GizmoStyle.stroke(Color4b(255, 120, 90, 220).argb, 2.0f)
+                    val leaveStyle = GizmoStyle.stroke(leaveColor.argb, 2.0f)
                     Gizmos.cuboid(leaveBox, leaveStyle)
-                    Gizmos.line(player.position(), leavePos, Color4b(255, 120, 90, 220).argb, 2.0f)
+                    Gizmos.line(player.position(), leavePos, leaveColor.argb, 2.0f)
                 }
             }
             renderRegistered = true

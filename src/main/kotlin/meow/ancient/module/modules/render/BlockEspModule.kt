@@ -3,7 +3,7 @@ package meow.ancient.module.modules.render
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.other.color.Color4b
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.module.Module
 import meow.ancient.module.setting.MinecraftPickerCatalogs
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -33,7 +33,7 @@ object BlockEspModule : Module(
         catalog = MinecraftPickerCatalogs.blocks
     )
     val range = number("Range", 64.0, 16.0, 128.0, 1.0, 0)
-    val color = color("Color", Color4b(255, 170, 0, 255))
+    val color = color("Color", M3Theme.current.primary)
     val filled = boolean("Filled", true)
 
     private var registered = false
