@@ -27,7 +27,6 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.BlockHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
-import java.util.concurrent.ThreadLocalRandom
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -36,7 +35,7 @@ import kotlin.math.sqrt
 import kotlin.math.max
 import kotlin.math.sin
 
-object MioScaffoldPlacement {
+object ScaffoldPlacement {
     data class Target(val pos: BlockPos, val direction: Direction?)
 
     private val supportDirections = arrayOf(
@@ -44,7 +43,6 @@ object MioScaffoldPlacement {
         Direction.SOUTH, Direction.WEST, Direction.UP
     )
     private val searchDirections = Direction.values()
-    private const val SYNC_YAW_STEP = 0.0086f
 
     fun targets(
         player: LocalPlayer,
@@ -57,7 +55,6 @@ object MioScaffoldPlacement {
         airPlace: Boolean,
         tellyY: Double?,
         attack: Boolean,
-        movementSync: Boolean,
         out: MutableList<Target>,
         strictDirection: String = "NCP"
     ) {
@@ -213,7 +210,7 @@ object MioScaffoldPlacement {
         return BlockHitResult(point, direction.opposite, support, false)
     }
 
-    fun rotation(player: LocalPlayer, level: ClientLevel, target: Target, movementSync: Boolean): Rotation {
+    fun rotation(player: LocalPlayer, level: ClientLevel, target: Target): Rotation {
         val direction = target.direction
         val support = if (direction == null) target.pos else target.pos.relative(direction)
         val shape = if (direction == null) null else level.getBlockState(support).getCollisionShape(level, BlockPos.ZERO)
@@ -233,12 +230,11 @@ object MioScaffoldPlacement {
         var yaw = Mth.wrapDegrees(Math.toDegrees(atan2(z, x)) - 90.0).toFloat()
         val pitch = Mth.wrapDegrees(Math.toDegrees(atan2(-y, sqrt(x * x + z * z)))).toFloat()
         val moving = isMoving(player)
-        if (moving && !movementSync) {
+        if (moving) {
             val movement = movementVector(player)
             val backwardsYaw = (Math.toDegrees(atan2(movement.z, movement.x)) - 270.0).toFloat()
             if (abs(Mth.wrapDegrees(backwardsYaw - yaw)) < 60.0f) yaw = backwardsYaw
         }
-        if (movementSync && !moving) yaw += ThreadLocalRandom.current().nextInt(8) * SYNC_YAW_STEP
         return Rotation(yaw, pitch)
     }
 

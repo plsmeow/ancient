@@ -2,18 +2,17 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.combat.PlacementReservations
 import meow.ancient.client.util.inventory.InventoryAutomation
 import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.inventory.SilentSwapUtil
-import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.event.events.ClientDisconnectEvent
-import meow.ancient.event.events.PacketReceiveEvent
 import meow.ancient.event.events.PacketSentEvent
 import meow.ancient.event.events.PlayerMovementSentEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
@@ -27,9 +26,7 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.Packet
-import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
-import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerInputPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
@@ -50,32 +47,33 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
-object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridging") {
+object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places blocks beneath the player while moving") {
     private val blocks by picker("Blocks", emptySet(), MinecraftPickerCatalogs.blocks)
     private val selection by mode("Selection", "Any", listOf("Any", "WhiteList", "BlackList"))
     private val scaffoldMode by mode("Mode", "Single", listOf("Single", "Multi"))
-    private val tower by mode("Tower", "None", listOf("None", "Plain", "Fast", "GrimV3"))
     private val swap by mode("Swap", "None", listOf("None", "Normal", "Silent"))
     private val delay by number("Delay", 180.0, 0.0, 300.0, 1.0, 0, unit = "ms")
     private val offset by number("Offset", 0.0, 0.0, 3.0, 0.1, 1, isVisible = { scaffoldMode == "Single" })
     private val frequency by number("Frequency", 1.0, 1.0, 9.0, 1.0, 0, isVisible = { scaffoldMode == "Multi" })
     private val size by number("Size", 1.0, 1.0, 4.0, 1.0, 0, isVisible = { scaffoldMode == "Multi" })
-    private val safeWalk by boolean("SafeWalk", true)
-    private val airPlace by boolean("AirPlace", false)
+    private val safeWalk by boolean("Safe Walk", true)
+    private val airPlace by boolean("Air Place", false)
     private val telly by boolean("Telly", false)
     private val rotate by boolean("Rotate", true)
     private val attack by boolean("Attack", true)
-    private val movementSync by boolean("Movement Sync", false)
-    private val strictDirection by mode("Strict Direction", "NCP", listOf("Off", "NCP", "Grim"))
+    private val moveFix by mode("MoveFix", "Silent", listOf("Silent", "Strict", "Free", "Off"), isVisible = { rotate })
+    private val rotationSpeed by number("Rot Speed", 180.0, 10.0, 180.0, 1.0, 0, unit = "°", isVisible = { rotate })
+    private val gcdFix by boolean("GCD Fix", false, isVisible = { rotate })
+    private val strictDirection by mode("Strict Direction", "NCP", listOf("Off", "NCP", "Grim"), isVisible = { !airPlace })
     private val render by boolean("Render", true)
-    private val lineWidth by number("LineWidth", 1.0, 0.5, 5.0, 0.1, 1, isVisible = { render })
-    private val fill by color("Fill", Color4b(146643455), isVisible = { render })
-    private val outline by color("Outline", Color4b(-4351489), isVisible = { render })
+    private val lineWidth by number("Line Width", 1.0, 0.5, 5.0, 0.1, 1, isVisible = { render })
+    private val fill by color("Fill", M3Theme.current.primary.alpha(8), isVisible = { render })
+    private val outline by color("Outline", M3Theme.current.primary, isVisible = { render })
     private val fade by boolean("Fade", true, isVisible = { render })
-    private val fadeTime by number("FadeTime", 1.0, 0.1, 1.0, 0.1, 1, unit = "s", isVisible = { render && fade })
+    private val fadeTime by number("Fade Time", 1.0, 0.1, 1.0, 0.1, 1, unit = "s", isVisible = { render && fade })
 
-    private val targets = ArrayList<MioScaffoldPlacement.Target>(9)
-    private val visual = MioScaffoldRenderer({ isEnabled() && render }, { lineWidth }, { fill },
+    private val targets = ArrayList<ScaffoldPlacement.Target>(9)
+    private val visual = ScaffoldRenderer({ isEnabled() && render }, { lineWidth }, { fill },
         { outline }, { fade }, { fadeTime }, { scaffoldMode == "Multi" })
     private var playerContext: LocalPlayer? = null
     private var world: ClientLevel? = null
@@ -87,7 +85,6 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
     private var executed = false
     private var lastPlacement = 0L
     private var lastAttack = 0L
-    @Volatile private var lastClick = 0L
     private var lastRotation = 0L
     private var rotation: Rotation? = null
     private var sending: Packet<*>? = null
@@ -110,7 +107,6 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
     private fun reset() {
         clearPlan()
         releaseRotation()
-        MioScaffoldTower.reset()
         visual.reset()
         PlacementReservations.release(this)
         InventoryMoveModule.cancelInventoryActions(this)
@@ -124,7 +120,6 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
         val now = System.nanoTime()
         lastPlacement = now
         lastAttack = now
-        lastClick = 0L
         lastRotation = now
     }
 
@@ -132,15 +127,9 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
     override fun onDisable() = reset()
     @Commando fun onDisconnect(event: ClientDisconnectEvent) = reset()
 
-    @Commando
-    fun onReceive(event: PacketReceiveEvent) {
-        if (event.packet is ClientboundPlayerPositionPacket) MioScaffoldTower.onCorrection()
-    }
-
     @Commando(priority = -128)
     fun onPacket(event: PacketSentEvent) {
         if (event.packet === sending) accepted = true
-        if (event.packet is ServerboundContainerClickPacket) lastClick = System.nanoTime()
     }
 
     private fun available(): Boolean = InventoryAutomation.available() && !InventoryAutomation.busy()
@@ -160,18 +149,18 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
         planned = false
         executed = false
         visual.beginTick()
-        if (!rotate || System.nanoTime() - lastRotation >= (if (movementSync) 0L else 500_000_000L)) releaseRotation()
+        if (!rotate || System.nanoTime() - lastRotation >= 500_000_000L) releaseRotation()
         rotation?.let { applyRotation(it) }
     }
 
     private fun findSlot(player: LocalPlayer, level: ClientLevel): Int {
         val selected = player.inventory.selectedSlot
-        var bestScore = MioScaffoldPlacement.blockScore(player, level, player.mainHandItem, selection, blocks)
+        var bestScore = ScaffoldPlacement.blockScore(player, level, player.mainHandItem, selection, blocks)
         if (bestScore > 0) return selected
         if (swap == "None") return -1
         var best = -1
         for (candidate in 0..8) {
-            val score = MioScaffoldPlacement.blockScore(player, level, player.inventory.getItem(candidate), selection, blocks)
+            val score = ScaffoldPlacement.blockScore(player, level, player.inventory.getItem(candidate), selection, blocks)
             if (score > bestScore) {
                 best = candidate
                 bestScore = score
@@ -180,10 +169,11 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
         return best
     }
 
+    private fun getMoveFixMode() = MoveFixMode.fromName(moveFix)
+
     private fun applyRotation(value: Rotation) {
         ActionCoordinator.withOwner(ActionCoordinator.resolveOwner(this)) {
-            val adjusted = if (movementSync) Rotation(value.yaw + 0.008600000429153449f * (mc.player!!.tickCount % 6), value.pitch) else value
-            RotationManager.setRotation(adjusted, MoveFixMode.SILENT, gcd = false, keepTicks = 0, returnSpeed = 180f)
+            RotationManager.setRotation(value, getMoveFixMode(), gcd = gcdFix, keepTicks = 0, returnSpeed = rotationSpeed.toFloat())
         }
     }
 
@@ -192,19 +182,12 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
         planned = true
         val player = mc.player ?: return
         val level = mc.level ?: return
-        if (player !== playerContext || level !== world || !available()) {
-            MioScaffoldTower.reset()
-            return
-        }
+        if (player !== playerContext || level !== world || !available()) return
         if (!player.input.keyPresses.jump() || player.horizontalCollision) tellyY = player.y
-        if (movementSync && player.onGround() && System.nanoTime() - lastClick < 50_000_000L) {
-            MioScaffoldTower.reset()
-            return
-        }
         slot = findSlot(player, level)
         if (slot != -1) {
-            MioScaffoldPlacement.targets(player, level, slot, scaffoldMode == "Multi", offset, frequency.toInt(), size.toInt(),
-                airPlace, tellyY.takeIf { telly }, attack, movementSync, targets, strictDirection)
+            ScaffoldPlacement.targets(player, level, slot, scaffoldMode == "Multi", offset, frequency.toInt(), size.toInt(),
+                airPlace, tellyY.takeIf { telly }, attack, targets, strictDirection)
             targets.removeIf { PacketMineModule.targetsPosition(it.pos) || PlacementReservations.reserved(it.pos, this) }
         }
         if (attack && System.nanoTime() - lastAttack >= CrystalAuraModule.breakDelay.toLong() * 50_000_000L) {
@@ -217,11 +200,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
                 break
             }
         }
-        if (targets.isEmpty() || !ActionCoordinator.canAct(this)) {
-            MioScaffoldTower.reset()
-            return
-        }
-        MioScaffoldTower.update(player, tower, targets.isNotEmpty(), movementSync)
+        if (targets.isEmpty() || !ActionCoordinator.canAct(this)) return
         if (swap == "Normal") {
             InventoryUtil.swapToSlot(slot)
             ready = player.inventory.selectedSlot == slot && SilentSwapUtil.serverSlot == slot
@@ -231,7 +210,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
         if (rotate && ready) {
             val crystal = level.getEntity(crystalId)
             val aim = if (crystal != null) RotationUtil.getRotationToVec(crystal.boundingBox.center, player.eyePosition)
-                else targets.firstOrNull()?.let { MioScaffoldPlacement.rotation(player, level, it, movementSync) }
+                else targets.firstOrNull()?.let { ScaffoldPlacement.rotation(player, level, it) }
             if (aim != null) {
                 rotation = aim
                 lastRotation = System.nanoTime()
@@ -282,9 +261,9 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
                 }
                 try {
                     for (target in targets) {
-                        if (!MioScaffoldPlacement.canPlace(player, level, target.pos, slot, false, playersOnly = false)
+                        if (!ScaffoldPlacement.canPlace(player, level, target.pos, slot, false, playersOnly = false)
                             || PacketMineModule.targetsPosition(target.pos) || PlacementReservations.reserved(target.pos, this)) continue
-                        val hit = MioScaffoldPlacement.hit(player, level, target)
+                        val hit = ScaffoldPlacement.hit(player, level, target)
                         if (!player.isShiftKeyDown && interactive(level, hit.blockPos)) {
                             sendSneaking(player, true)
                             player.isShiftKeyDown = true
@@ -337,7 +316,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Mio automatic block bridgi
     }
 
     fun limitMovement(movement: Vec3): Vec3 {
-        if (!shouldClipAtLedge() || !movementSync) return movement
+        if (!shouldClipAtLedge()) return movement
         val player = mc.player ?: return movement
         val level = mc.level ?: return movement
         if (!player.onGround()) return movement

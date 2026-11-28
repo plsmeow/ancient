@@ -9,7 +9,7 @@ import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.phys.AABB
 
-class MioScaffoldRenderer(
+class ScaffoldRenderer(
     private val enabled: () -> Boolean,
     private val lineWidth: () -> Double,
     private val fill: () -> Color4b,
