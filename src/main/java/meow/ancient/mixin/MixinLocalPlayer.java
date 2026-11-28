@@ -128,7 +128,7 @@ public class MixinLocalPlayer {
 
         Vec3 flight = FlyTargetModule.INSTANCE.getMotion(player);
         if (flight != null) {
-            player.setDeltaMovement(Vec3.ZERO);
+            player.setDeltaMovement(flight);
             original.call(type, flight);
             return;
         }

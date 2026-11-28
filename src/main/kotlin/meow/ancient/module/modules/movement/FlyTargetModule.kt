@@ -1,40 +1,89 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.gui.material.ThemeManager
 import meow.ancient.client.util.friend.FriendRepository
+import meow.ancient.client.util.movement.EntityExtrapolation
 import meow.ancient.client.util.movement.FlightPathfinder
+import meow.ancient.client.util.movement.HvhTargetPredict
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.AntiBotModule
 import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.render.FreeCameraModule
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.gizmos.GizmoStyle
+import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.player.Player
+import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
-import kotlin.math.sqrt
 
-object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies to a target while routing around blocks") {
+object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a target while routing around blocks") {
+    private const val BLEND = 0.5
+    private const val REPLAN_DISTANCE_SQ = 0.09
+
     private val searchRange by number("Search Range", 64.0, 4.0, 200.0, 1.0, 0, unit = "b")
-    private val speed by number("Speed", 0.8, 0.1, 2.0, 0.1, 1)
-    private val stopDistance by number("Stop Distance", 2.0, 1.0, 5.0, 0.1, 1, unit = "b")
+    val speed by number("Speed", 1.5, 0.1, 15.0, 0.1, 1)
+    val predict by boolean("Predict", true)
+    val predictMode by mode("Predict Mode", "Simple", listOf("Simple", "Extrapolation"), isVisible = { predict })
+    val predictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { predict })
+    val renderPath by boolean("Render Path", true)
 
     private var playerRef: LocalPlayer? = null
     private var levelRef: ClientLevel? = null
     private var target: LivingEntity? = null
+    private var lastTarget: LivingEntity? = null
+    private var renderPredicted: Vec3? = null
+    private var renderRegistered = false
+    private val extrapolator = EntityExtrapolation()
     private var motion: Vec3? = null
     private var route: List<Vec3> = emptyList()
     private var waypoint = 0
     private var plannedTarget = Vec3.ZERO
-    private var plannedStopDistance = 0.0
     private var nextPlan = 0
+    private var actualGoalUntil = 0
 
     fun getMotion(player: LocalPlayer): Vec3? =
         if (isEnabled() && player === playerRef && mc.level === levelRef) motion else null
+
+    override fun onEnable() {
+        super.onEnable()
+        if (!renderRegistered) {
+            LevelRenderEvents.BEFORE_GIZMOS.register { _ ->
+                if (!isEnabled() || !inGame || !renderPath) return@register
+                val currentTarget = target ?: return@register
+                if (!currentTarget.isAlive) return@register
+                val player = mc.player ?: return@register
+
+                val currentRoute = route
+                val pathColor = ThemeManager.currentTheme.primary
+                if (currentRoute.isNotEmpty() && waypoint < currentRoute.size) {
+                    var prev = player.position().add(0.0, 0.2, 0.0)
+                    for (i in waypoint until currentRoute.size) {
+                        val pt = currentRoute[i].add(0.0, 0.2, 0.0)
+                        Gizmos.line(prev, pt, pathColor.with(a = 230).argb, 2.5f).setAlwaysOnTop()
+                        prev = pt
+                    }
+                }
+
+                val targetPos = renderPredicted ?: plannedTarget
+                val halfW = currentTarget.bbWidth / 2.0
+                val targetBox = AABB(
+                    targetPos.x - halfW, targetPos.y, targetPos.z - halfW,
+                    targetPos.x + halfW, targetPos.y + currentTarget.bbHeight, targetPos.z + halfW
+                )
+                Gizmos.cuboid(targetBox, GizmoStyle.stroke(pathColor.with(a = 220).argb, 2.0f)).setAlwaysOnTop()
+            }
+            renderRegistered = true
+        }
+    }
 
     override fun onDisable() = reset()
 
@@ -59,49 +108,112 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies to a target while
 
         val selected = selectTarget(player, level)
         if (target !== selected) {
+            if (lastTarget != null && lastTarget !== selected) {
+                HvhTargetPredict.reset(lastTarget)
+                extrapolator.clear()
+            }
+            lastTarget = selected
             target = selected
+            actualGoalUntil = 0
             clearRoute()
         }
         if (selected == null) {
             motion = null
+            renderPredicted = null
             return
         }
         motion = Vec3.ZERO
         if (mc.gui.screen() != null) return
 
+        val targetPos = if (predict) {
+            if (predictMode == "Extrapolation") {
+                extrapolator.update(selected)
+                extrapolator.getExtrapolatedPos(selected, predictStrength.toFloat(), false)
+            } else {
+                HvhTargetPredict.predict(selected, predictStrength)
+            }
+        } else {
+            selected.position()
+        }
+        renderPredicted = targetPos
+
         val position = player.position()
-        val targetFeet = selected.position()
-        val navigation = FlightPathfinder(level, player, targetFeet, selected.boundingBox.center, stopDistance)
+        var usingActualGoal = player.tickCount < actualGoalUntil
+        var goalPos = if (usingActualGoal) selected.position() else targetPos
+        var navigation = FlightPathfinder(level, player, goalPos)
+        if (!navigation.isPassable(goalPos)) {
+            goalPos = selected.position()
+            navigation = FlightPathfinder(level, player, goalPos)
+            usingActualGoal = true
+        }
         if (navigation.arrived(position)) {
             clearRoute()
+            motion = Vec3.ZERO
             return
         }
 
-        while (waypoint < route.size && position.distanceToSqr(route[waypoint]) <= 1.0e-6) waypoint++
         val currentTick = player.tickCount
-        if (currentTick >= nextPlan && (waypoint == route.size || plannedTarget.distanceToSqr(targetFeet) >= 1.0
-                || plannedStopDistance != stopDistance)) {
-            route = navigation.find(position)
+        val incomplete = route.isNotEmpty() && route[route.size - 1].distanceToSqr(plannedTarget) > 1.0e-6
+        if (currentTick >= nextPlan && (route.isEmpty() || waypoint >= route.size
+                || plannedTarget.distanceToSqr(goalPos) >= REPLAN_DISTANCE_SQ
+                || (incomplete && position.distanceToSqr(route[route.size - 1]) <= 1.0))) {
+            route = navigation.find(position, incomplete)
+            val complete = route.isNotEmpty() && route[route.size - 1].distanceToSqr(goalPos) <= 1.0e-6
+            if (!complete && !usingActualGoal && navigation.searchExhausted()) {
+                actualGoalUntil = currentTick + 20
+                goalPos = selected.position()
+                navigation = FlightPathfinder(level, player, goalPos)
+                route = navigation.find(position, false)
+            }
             waypoint = 0
-            plannedTarget = targetFeet
-            plannedStopDistance = stopDistance
-            nextPlan = currentTick + if (route.isEmpty()) 8 else 4
-            while (waypoint < route.size && position.distanceToSqr(route[waypoint]) <= 1.0e-6) waypoint++
+            plannedTarget = goalPos
+            nextPlan = currentTick + if (route.isEmpty()) 4 else 2
+            if (route.isEmpty()) {
+                motion = Vec3.ZERO
+                return
+            }
         }
-        if (waypoint == route.size) return
-
-        val destination = route[waypoint]
-        val distanceSq = position.distanceToSqr(destination)
-        if (distanceSq < 1.0e-8) return
-        val maxStep = speed
-        val direction = destination.subtract(position)
-        val step = if (distanceSq <= maxStep * maxStep) direction else direction.scale(maxStep / sqrt(distanceSq))
-        if (!navigation.canMoveBy(position, step)) {
-            route = emptyList()
-            waypoint = 0
+        if (route.isEmpty()) {
+            motion = Vec3.ZERO
             return
         }
-        motion = step
+
+        while (waypoint < route.size - 1 && position.distanceToSqr(route[waypoint]) <= 0.01) {
+            waypoint++
+        }
+
+        val toDest = route[waypoint].subtract(position)
+        val dist = toDest.length()
+        if (dist < 1.0e-5) {
+            if (waypoint < route.size - 1) waypoint++
+            motion = Vec3.ZERO
+            return
+        }
+
+        val desired = if (dist <= speed) toDest else toDest.scale(speed / dist)
+        val step = if (dist > speed * 1.5) {
+            val previous = player.deltaMovement
+            val blended = previous.scale(1.0 - BLEND).add(desired.scale(BLEND))
+            val length = blended.length()
+            if (length > speed) blended.scale(speed / length) else if (length > 1.0e-6) blended else desired
+        } else {
+            desired
+        }
+
+        val safe = navigation.clampMove(position, step)
+        if (safe.lengthSqr() >= step.lengthSqr() - 1.0e-9) {
+            motion = safe
+            return
+        }
+
+        val direct = navigation.clampMove(position, desired)
+        if (direct.lengthSqr() >= desired.lengthSqr() - 1.0e-9) {
+            motion = direct
+            return
+        }
+
+        clearRoute()
+        motion = Vec3.ZERO
     }
 
     private fun selectTarget(player: LocalPlayer, level: ClientLevel): LivingEntity? {
@@ -136,10 +248,17 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies to a target while
     }
 
     private fun reset() {
+        if (lastTarget != null) {
+            HvhTargetPredict.reset(lastTarget)
+        }
+        lastTarget = null
         playerRef = null
         levelRef = null
         target = null
         motion = null
+        renderPredicted = null
+        actualGoalUntil = 0
+        extrapolator.clear()
         clearRoute()
     }
 }
