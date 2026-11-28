@@ -1,5 +1,6 @@
 package meow.ancient.client.util.neuro
 
+import meow.ancient.client.config.ClientStorage
 import com.google.gson.JsonArray
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -117,10 +118,8 @@ class NeuroModel private constructor(json: JsonObject) {
         private var activeModelName: String? = null
 
         fun getNeuroDir(): Path {
-            val runDir = mc.gameDirectory.toPath()
-            return runDir.resolve("ancient").resolve("neuro")
+            return ClientStorage.root.toPath().resolve("neuro")
         }
-
         private val validName = Regex("[\\p{L}\\p{N}_.-]+")
 
         fun isValidName(name: String): Boolean = name != "." && name != ".." && validName.matches(name)

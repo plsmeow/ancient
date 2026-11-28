@@ -1,5 +1,6 @@
 package meow.ancient.client.util.staff
 
+import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import meow.ancient.client.extensions.mc
@@ -10,9 +11,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 object StaffRepository {
-    private val dir = File(mc.gameDirectory, "ancient")
+    private val dir = ClientStorage.root
     private val file = File(dir, "staff.json")
-    private val legacyFile = File(".options/staff.json")
+    private val legacyFile = File(runCatching { mc.gameDirectory }.getOrNull() ?: File("."), "ancient/staff.json")
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     val staffList: MutableList<String> = CopyOnWriteArrayList()
@@ -92,6 +93,7 @@ object StaffRepository {
         val targetFile = when {
             file.exists() -> file
             legacyFile.exists() -> legacyFile
+            File(".options/staff.json").exists() -> File(".options/staff.json")
             else -> null
         } ?: return
 

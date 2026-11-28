@@ -23,14 +23,7 @@ object ConfigManager {
     var currentConfig: String = "default"
 
     val configDirectory: File
-        get() {
-            val base = runCatching { mc.gameDirectory }.getOrNull() ?: File(".")
-            val dir = File(base, "ancient/configs")
-            if (!dir.exists()) {
-                dir.mkdirs()
-            }
-            return dir
-        }
+        get() = ClientStorage.configsDir
 
     fun saveCurrentConfig(): Boolean = saveConfig(currentConfig)
 
@@ -255,16 +248,29 @@ object ConfigManager {
 
     fun openDirectory(): Boolean {
         return try {
+            val dir = configDirectory
             if (java.awt.Desktop.isDesktopSupported()) {
-                java.awt.Desktop.getDesktop().open(configDirectory)
+                java.awt.Desktop.getDesktop().open(dir)
                 true
             } else {
-                ProcessBuilder("explorer.exe", configDirectory.absolutePath).start()
+                val os = System.getProperty("os.name", "").lowercase()
+                when {
+                    os.contains("win") -> ProcessBuilder("explorer.exe", dir.absolutePath).start()
+                    os.contains("mac") -> ProcessBuilder("open", dir.absolutePath).start()
+                    else -> ProcessBuilder("xdg-open", dir.absolutePath).start()
+                }
                 true
             }
         } catch (_: Exception) {
             try {
-                ProcessBuilder("explorer.exe", configDirectory.absolutePath).start()
+                val os = System.getProperty("os.name", "").lowercase()
+                if (os.contains("win")) {
+                    ProcessBuilder("explorer.exe", configDirectory.absolutePath).start()
+                } else if (os.contains("mac")) {
+                    ProcessBuilder("open", configDirectory.absolutePath).start()
+                } else {
+                    ProcessBuilder("xdg-open", configDirectory.absolutePath).start()
+                }
                 true
             } catch (_: Exception) {
                 false

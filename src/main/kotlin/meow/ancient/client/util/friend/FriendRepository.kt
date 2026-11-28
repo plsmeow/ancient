@@ -1,5 +1,6 @@
 package meow.ancient.client.util.friend
 
+import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import meow.ancient.client.extensions.mc
@@ -11,9 +12,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 data class Friend(val name: String)
 
 object FriendRepository {
-    private val dir = File(mc.gameDirectory, "ancient")
+    private val dir = ClientStorage.root
     private val file = File(dir, "friends.json")
-    private val legacyFile = File(".options/friends.json")
+    private val legacyFile = File(runCatching { mc.gameDirectory }.getOrNull() ?: File("."), "ancient/friends.json")
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     val friends: MutableList<Friend> = CopyOnWriteArrayList()
@@ -71,6 +72,7 @@ object FriendRepository {
         val targetFile = when {
             file.exists() -> file
             legacyFile.exists() -> legacyFile
+            File(".options/friends.json").exists() -> File(".options/friends.json")
             else -> null
         } ?: return
         try {

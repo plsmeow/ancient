@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material
 
+import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -315,11 +316,15 @@ object ThemeManager {
     }
 
     private fun getFile(): File {
-        val dir = File(mc.gameDirectory, "ancient")
+        val dir = ClientStorage.root
         if (!dir.exists()) dir.mkdirs()
-        return File(dir, "theme.json")
+        val file = File(dir, "theme.json")
+        if (!file.exists()) {
+            val oldFile = File(runCatching { mc.gameDirectory }.getOrNull() ?: File("."), "ancient/theme.json")
+            if (oldFile.exists()) runCatching { oldFile.copyTo(file, overwrite = false) }
+        }
+        return file
     }
-
     fun save() {
         try {
             val file = getFile()

@@ -1,5 +1,6 @@
 package meow.ancient.client.util.macro
 
+import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import com.mojang.blaze3d.platform.InputConstants
@@ -16,9 +17,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 data class Macro(val message: String, val key: Int)
 
 object MacroRepository {
-    private val dir = File(mc.gameDirectory, "ancient")
+    private val dir = ClientStorage.root
     private val file = File(dir, "macros.json")
-    private val legacyFile = File(".options/macros.json")
+    private val legacyFile = File(runCatching { mc.gameDirectory }.getOrNull() ?: File("."), "ancient/macros.json")
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     val macros: MutableList<Macro> = CopyOnWriteArrayList()
@@ -52,6 +53,7 @@ object MacroRepository {
         val targetFile = when {
             file.exists() -> file
             legacyFile.exists() -> legacyFile
+            File(".options/macros.json").exists() -> File(".options/macros.json")
             else -> null
         } ?: return
         try {
