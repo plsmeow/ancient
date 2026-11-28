@@ -32,7 +32,8 @@ object CommandManager : ILoadable {
             TargetCommand,
             StaffCommand,
             NeuroCommand,
-            GpsCommand
+            GpsCommand,
+            TpCommand
         )
         EventManager.register(this)
     }

@@ -142,6 +142,22 @@ object CommandSuggestionProvider {
                     2 -> if (args[0].equals("train", ignoreCase = true)) listOf("auto", "100", "400") else emptyList()
                     else -> emptyList()
                 }
+                "tp" -> when (args.size) {
+                    0 -> mc.level?.players()?.filter { it !== mc.player }?.map { it.name.string } ?: emptyList()
+                    1 -> if (args[0].toDoubleOrNull() == null) {
+                        listOf("simple", "bypass", "step", "vault", "wind")
+                    } else emptyList()
+                    3 -> listOf("simple", "bypass", "step", "vault", "wind")
+                    else -> emptyList()
+                }
+                "hclip" -> when (args.size) {
+                    1 -> listOf("simple", "bypass", "step", "vault", "wind")
+                    else -> emptyList()
+                }
+                "vclip" -> when (args.size) {
+                    1 -> listOf("simple", "bypass", "step", "vault")
+                    else -> emptyList()
+                }
                 else -> emptyList()
             }
         }

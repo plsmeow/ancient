@@ -21,7 +21,7 @@ object TpLootModule : Module(
     category = PLAYER,
     description = "Teleports to selected dropped items, then leaves or returns to the starting position."
 ) {
-    val tpMode = mode("Teleport Type", "Bypass", listOf("Simple", "Step", "Vault", "Bypass"))
+    val tpMode = mode("Teleport Type", "Bypass", listOf("Simple", "Step", "Vault", "Bypass", "Wind"))
     val stepDistance = number("Step Dist", 4.0, 0.1, 10.0, 0.1, 1, isVisible = { tpMode.value == "Step" })
     val bypassPackets = number("Packets", 10.0, 0.0, 50.0, 1.0, 0, isVisible = { tpMode.value == "Bypass" })
     val bypassOnGround = boolean("Bypass On Ground", true, isVisible = { tpMode.value == "Bypass" })
@@ -198,6 +198,7 @@ object TpLootModule : Module(
             "Simple" -> TeleportPath.Type.Simple
             "Step" -> TeleportPath.Type.Step
             "Vault" -> TeleportPath.Type.Vault
+            "Wind" -> TeleportPath.Type.Wind
             else -> TeleportPath.Type.Bypass
         }
         val packets = bypassPackets.value.toInt()
