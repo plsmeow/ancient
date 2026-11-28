@@ -40,7 +40,7 @@ object SpearKillModule : Module(
     val tpBack = boolean("TP Back", false, isVisible = { !retry.value })
     val onlyInstKill = boolean("Only InstKill", false, isVisible = { mode == "Teleport" })
 
-    val teleportTypeSetting = mode("Teleport Type", "Simple", listOf("Simple", "Step", "Vault", "Bypass"), isVisible = { mode == "Teleport" })
+    val teleportTypeSetting = mode("Teleport Type", "Simple", listOf("Simple", "Step", "Vault", "Bypass", "Wind"), isVisible = { mode == "Teleport" })
     val teleportType by teleportTypeSetting
 
     val stepDistance = number("Step Dist", 4.0, 0.1, 10.0, 0.1, 1, isVisible = { mode == "Teleport" && teleportType == "Step" })
@@ -392,6 +392,7 @@ object SpearKillModule : Module(
         val type = when (teleportType) {
             "Step" -> TeleportPath.Type.Step
             "Vault" -> TeleportPath.Type.Vault
+            "Wind" -> TeleportPath.Type.Wind
             else -> TeleportPath.Type.Bypass
         }
         val origin = player.position()

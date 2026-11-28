@@ -5,6 +5,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.inventory.SilentSwapUtil
+import meow.ancient.client.util.movement.WindTpUtil
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.client.util.render.AuraTargetRenderer
 import meow.ancient.client.util.rotation.GCDUtil
@@ -34,8 +35,11 @@ import net.minecraft.world.phys.EntityHitResult
 import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
+import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 
 object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using flight, pearls or wind charges") {
@@ -227,6 +231,7 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         if (!selected) prepared = null
     }
 
+
     private fun handleWindCharge(player: LocalPlayer, level: ClientLevel) {
         val hand = if (player.offhandItem.`is`(Items.WIND_CHARGE)) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
         val slot = if (hand == InteractionHand.OFF_HAND) player.inventory.selectedSlot else InventoryUtil.findHotbarSlot(Items.WIND_CHARGE)
@@ -242,14 +247,18 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         val wallBox = exit.second
 
         val base = RotationManager.getServerRotation()
-        val rotation = GCDUtil.applyGCD(Rotation(player.yRot, 90.0f).normalizeTo(base), base)
-
+        val spot = WindTpUtil.findSpot(player, level, base, wallBox)
+        if (spot == null) {
+            ChatUtil.error("Phase: no valid spot to throw wind charge.")
+            setEnabled(false)
+            return
+        }
         prepared = Prepared(
             player, level, targetPos, wallBox, hand, slot, tick,
-            isWindCharge = true, rotation = rotation
+            isWindCharge = true, rotation = spot.rotation
         )
         visual.show(wallBox, AuraTargetRenderer.Kind.PLACE)
-        RotationManager.setRotation(rotation, moveFix = MoveFixMode.SILENT, gcd = false, keepTicks = 2, returnSpeed = 180f)
+        RotationManager.setRotation(spot.rotation, moveFix = MoveFixMode.SILENT, gcd = false, keepTicks = 2, returnSpeed = 180f)
         val selected = if (silentSlots || hand == InteractionHand.OFF_HAND) SilentSwapUtil.prepareSlot(slot, holdTicks = 3, owner = this)
             else { InventoryUtil.swapToSlot(slot); player.inventory.selectedSlot == slot }
         if (!selected) prepared = null

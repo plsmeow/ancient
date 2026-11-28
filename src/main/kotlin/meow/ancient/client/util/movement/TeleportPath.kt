@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.listener.Listener
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.ClientDisconnectEvent
+import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.module.modules.movement.AirStuckModule
 import meow.ancient.network.SilentPacketQueue
@@ -17,7 +18,7 @@ import java.util.ArrayDeque
 import kotlin.math.sqrt
 
 object TeleportPath : Listener() {
-    enum class Type { Simple, Step, Vault, Bypass }
+    enum class Type { Simple, Step, Vault, Bypass, Wind }
 
     private val positions = ArrayDeque<Vec3>()
     private var owner: Any? = null
@@ -48,6 +49,14 @@ object TeleportPath : Listener() {
         finished: Runnable
     ): Boolean {
         val player = mc.player ?: return false
+        if (type == Type.Wind) {
+            val level = mc.level ?: return false
+            val ok = WindTpUtil.execute(player, level, destination, Rotation(yRot, xRot), ground)
+            if (ok) {
+                finished.run()
+            }
+            return ok
+        }
         if (owner != null || !player.isAlive) return false
         owner = requester
         mover = if (player.isPassenger) player.rootVehicle else player
@@ -107,6 +116,10 @@ object TeleportPath : Listener() {
         if (owner === requester) {
             clear()
         }
+    }
+
+    fun forceClear() {
+        clear()
     }
 
     @Commando
