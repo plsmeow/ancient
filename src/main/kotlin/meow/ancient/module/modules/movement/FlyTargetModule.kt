@@ -26,6 +26,7 @@ import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.min
 import kotlin.math.sin
 
 object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a target while routing around blocks") {
@@ -34,6 +35,8 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a tar
     private const val COOLDOWN_READY = 0.92f
     private const val RETREAT_RECHECK_TICKS = 5
     private const val RETREAT_CLEAR_BONUS = 1000.0
+    private const val RETREAT_SEARCH_RADIUS = 3.0
+    private const val RETREAT_CLIMB = 2.0
     private val RETREAT_HEIGHTS = doubleArrayOf(1.0, 0.5, 0.0)
 
     private val searchRange by number("Search Range", 64.0, 4.0, 200.0, 1.0, 0, unit = "b")
@@ -164,7 +167,20 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a tar
             clearRoute()
         }
         when (phase) {
-            1 -> flyTo(player, level, position, retreatGoal(level, player, position, targetPos, player.tickCount), null)
+            1 -> {
+                val targetDistance = position.distanceTo(targetPos)
+                if (targetDistance >= leaveDistance) {
+                    cachedRetreatGoal = null
+                    clearRoute()
+                    motion = Vec3.ZERO
+                } else {
+                    flyTo(
+                        player, level, position,
+                        retreatGoal(level, player, position, targetPos, targetDistance, player.tickCount),
+                        null
+                    )
+                }
+            }
             2 -> {
                 if (position.distanceTo(targetPos) <= attackDistance) {
                     clearRoute()
@@ -285,18 +301,20 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a tar
         player: LocalPlayer,
         position: Vec3,
         targetPos: Vec3,
+        targetDistance: Double,
         tick: Int
     ): Vec3 {
         val cached = cachedRetreatGoal
         if (cached != null && tick - cachedRetreatTick < RETREAT_RECHECK_TICKS
-            && position.distanceToSqr(cached) > 1.0) return cached
+            && position.distanceToSqr(cached) > 0.25) return cached
 
-        val up = position.add(0.0, leaveDistance, 0.0)
+        val remaining = leaveDistance - targetDistance
+        val up = position.add(0.0, remaining, 0.0)
         val upNavigation = FlightPathfinder(level, player, up)
         val goal = if (upNavigation.isPassable(up) && upNavigation.isClear(position, up)) {
             up
         } else {
-            retreatCandidate(level, player, position, targetPos) ?: up
+            retreatCandidate(level, player, position, targetPos, targetDistance, remaining) ?: up
         }
         cachedRetreatGoal = goal
         cachedRetreatTick = tick
@@ -307,13 +325,18 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a tar
         level: ClientLevel,
         player: LocalPlayer,
         position: Vec3,
-        targetPos: Vec3
+        targetPos: Vec3,
+        targetDistance: Double,
+        remaining: Double
     ): Vec3? {
+        val radius = min(remaining, RETREAT_SEARCH_RADIUS)
+        if (radius < 1.0e-3) return null
+        val climb = min(remaining, RETREAT_CLIMB)
         val away = horizontalAwayDirection(position, targetPos, player)
         var best: Vec3? = null
         var bestScore = Double.NEGATIVE_INFINITY
         for (heightFactor in RETREAT_HEIGHTS) {
-            val dy = leaveDistance * heightFactor
+            val dy = climb * heightFactor
             for (index in 0 until 8) {
                 val angle = Math.toRadians(index * 45.0)
                 val cosAngle = cos(angle)
@@ -321,13 +344,13 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a tar
                 val dx = away.x * cosAngle - away.z * sinAngle
                 val dz = away.x * sinAngle + away.z * cosAngle
                 val candidate = Vec3(
-                    position.x + dx * leaveDistance,
+                    position.x + dx * radius,
                     position.y + dy,
-                    position.z + dz * leaveDistance
+                    position.z + dz * radius
                 )
                 val navigation = FlightPathfinder(level, player, candidate)
                 if (!navigation.isPassable(candidate)) continue
-                val score = dy + candidate.distanceTo(targetPos) * 0.25
+                val score = dy + candidate.distanceTo(targetPos) - targetDistance
                     + if (navigation.isClear(position, candidate)) RETREAT_CLEAR_BONUS else 0.0
                 if (score > bestScore) {
                     bestScore = score
