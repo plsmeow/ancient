@@ -25,8 +25,6 @@ object ChamsModule : Module(
     val glowStrength by number("Glow Strength", 1.2, 0.1, 3.0, 0.05, 2, isVisible = { glow })
     val lineWidth by number("Line Width", 2.0, 0.5, 6.0, 0.5, 1, isVisible = { outline })
     val fillOpacity by number("Fill Opacity", 0.15, 0.0, 1.0, 0.01, 2, isVisible = { fill })
-    val theme by boolean("Theme", true)
-    val color by color("Color", M3Theme.current.primary, isVisible = { !theme })
 
     private var cachedSelection: Set<String>? = null
     private val selectedTypes = HashSet<EntityType<*>>()
@@ -44,15 +42,15 @@ object ChamsModule : Module(
 
     fun shouldRenderHands(): Boolean = isEnabled() && hands && (outline || fill || glow)
 
-    fun outlineColor(): Color4b = (if (theme) M3Theme.current.primary else color).let {
+    fun outlineColor(): Color4b = M3Theme.current.primary.let {
         if (outline) it else it.alpha(0)
     }
 
-    fun fillColor(): Color4b = (if (theme) M3Theme.current.primary else color).let {
+    fun fillColor(): Color4b = M3Theme.current.primary.let {
         it.alpha(if (fill) (it.a * fillOpacity).toInt() else 0)
     }
 
-    fun glowColor(): Color4b = (if (theme) M3Theme.current.primary else color).let {
+    fun glowColor(): Color4b = M3Theme.current.primary.let {
         if (glow) it else it.alpha(0)
     }
 

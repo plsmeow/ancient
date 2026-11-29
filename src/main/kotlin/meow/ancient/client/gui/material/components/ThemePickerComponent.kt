@@ -23,6 +23,7 @@ class ThemePickerComponent(
     private val pickerWidth = 148f
     private var lastHoverTime = 0L
     private val hoverGracePeriod = 180L
+    private var themeColorSetting: ColorSetting? = null
 
     val isExpanded: Boolean get() = expandAnim.value > 0.01f
 
@@ -33,7 +34,8 @@ class ThemePickerComponent(
     }
 
     private fun isHoveringZone(mouseX: Double, mouseY: Double): Boolean {
-        if (ClickGuiScreen.activeColorPicker != null) return true
+        val activePicker = ClickGuiScreen.activeColorPicker
+        if (activePicker != null && activePicker.setting === themeColorSetting) return true
 
         val margin = 16.0
         val panelHover = mouseX >= x - margin && mouseX <= x + width + margin &&
@@ -416,6 +418,7 @@ class ThemePickerComponent(
         if (mouseX >= accentBtnX && mouseX <= accentBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
             val setting = ColorSetting("Accent", ThemeManager.customPrimary, hasAlpha = false)
             setting.addListener { color -> ThemeManager.setCustomPrimary(color) }
+            themeColorSetting = setting
             ClickGuiScreen.activeColorPicker = ColorPickerWindow(setting, x + pickerWidth + 8f, y)
             return true
         }
@@ -423,6 +426,7 @@ class ThemePickerComponent(
         if (mouseX >= surfaceBtnX && mouseX <= surfaceBtnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
             val setting = ColorSetting("Surface", ThemeManager.customSurface, hasAlpha = false)
             setting.addListener { color -> ThemeManager.setCustomSurface(color) }
+            themeColorSetting = setting
             ClickGuiScreen.activeColorPicker = ColorPickerWindow(setting, x + pickerWidth + 8f, y)
             return true
         }

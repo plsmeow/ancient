@@ -36,7 +36,6 @@ object LightEspModule : Module(
     category = RENDER,
     description = "Highlights illuminated blocks through walls"
 ) {
-    val color = color("Color", M3Theme.current.primary)
     val fill = boolean("Fill", true)
     val lineWidth = number("Line Width", 1.5, 0.5, 5.0, 0.5, 1)
     val allSources = boolean("All Light Sources", false)
@@ -95,7 +94,7 @@ object LightEspModule : Module(
                     snapshot = renderChunks
                 }
 
-                val strokeColor = color.value
+                val strokeColor = M3Theme.current.primary
                 val fillColor = strokeColor.alpha(30)
                 val style = if (fill.value) {
                     GizmoStyle.strokeAndFill(strokeColor.argb, lineWidth.value.toFloat(), fillColor.argb)

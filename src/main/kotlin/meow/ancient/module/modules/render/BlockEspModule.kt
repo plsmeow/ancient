@@ -33,7 +33,6 @@ object BlockEspModule : Module(
         catalog = MinecraftPickerCatalogs.blocks
     )
     val range = number("Range", 64.0, 16.0, 128.0, 1.0, 0)
-    val color = color("Color", M3Theme.current.primary)
     val filled = boolean("Filled", true)
 
     private var registered = false
@@ -73,7 +72,7 @@ object BlockEspModule : Module(
                 val minChunkZ = floor((pz - maxDist) / 16.0).toInt()
                 val maxChunkZ = floor((pz + maxDist) / 16.0).toInt()
 
-                val strokeColor = color.value
+                val strokeColor = M3Theme.current.primary
                 val fillColor = strokeColor.alpha(60)
                 val style = if (filled.value) {
                     GizmoStyle.strokeAndFill(strokeColor.argb, 2f, fillColor.argb)
