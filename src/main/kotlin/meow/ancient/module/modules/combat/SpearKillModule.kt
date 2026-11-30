@@ -23,6 +23,8 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
+import net.minecraft.world.level.ClipContext
+import net.minecraft.world.phys.HitResult
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.acos
 import kotlin.math.ceil
@@ -77,6 +79,9 @@ object SpearKillModule : Module(
         private set
     var lockedPitch: Float = 0f
         private set
+    private val GROUND_Y_OFFSETS = doubleArrayOf(0.0, 1.0, -1.0, 0.5, -0.5, 2.0)
+    private val AIR_Y_OFFSETS = doubleArrayOf(0.0, 0.5, -0.5, 1.0, -1.0)
+    private val ANGLE_OFFSETS = doubleArrayOf(0.0, 0.35, -0.35, 0.7, -0.7)
 
     override fun onEnable() {
         reset()
@@ -304,23 +309,99 @@ object SpearKillModule : Module(
 
     private fun straightStrikePosition(spear: ItemStack): Vec3? {
         val player = mc.player ?: return null
+        val level = mc.level ?: return null
         val box = targetBox ?: return null
-        val origin = player.eyePosition
-        val center = box.center
-        val toCenter = center.subtract(origin)
-        val dist = toCenter.length()
-        val direction = if (dist < 1.0E-6) Vec3.directionFromRotation(lockedPitch, lockedYaw) else toCenter.scale(1.0 / dist)
 
         val attackRange = player.getAttackRangeWith(spear)
-        val minReach = attackRange.effectiveMinRange(player)
-        val maxReach = attackRange.effectiveMaxRange(player)
-        val reach = (minReach + maxReach) * 0.5
+        val minReach = attackRange.effectiveMinRange(player).toDouble()
+        val maxReach = attackRange.effectiveMaxRange(player).toDouble()
+        val idealReach = (minReach + maxReach) * 0.5
 
-        val targetEntity = target ?: return null
-        val rayLength = 512.0 + box.xsize + box.ysize + box.zsize
-        val hit = box.clip(origin, origin.add(direction.scale(rayLength))).orElse(null)
-        val eye = if (hit != null) hit.subtract(direction.scale(reach)) else center.subtract(direction.scale(reach + targetEntity.bbWidth * 0.5))
-        return eye.add(0.0, -player.eyeHeight.toDouble(), 0.0)
+        val targetCenterX = (box.minX + box.maxX) * 0.5
+        val targetCenterZ = (box.minZ + box.maxZ) * 0.5
+        val targetCenter = box.center
+
+        val isVault = mode == "Teleport" && teleportType == "Vault"
+        if (isVault) {
+            val destY = box.maxY + idealReach - player.eyeHeight.toDouble()
+            return Vec3(targetCenterX, destY, targetCenterZ)
+        }
+
+        val dx = player.x - targetCenterX
+        val dz = player.z - targetCenterZ
+        val horizDist = Math.hypot(dx, dz)
+
+        val (baseDirX, baseDirZ) = if (horizDist < 1.0E-4) {
+            val look = Vec3.directionFromRotation(0f, lockedYaw)
+            val lx = -look.x
+            val lz = -look.z
+            val lDist = Math.hypot(lx, lz)
+            if (lDist < 1.0E-4) 1.0 to 0.0 else (lx / lDist) to (lz / lDist)
+        } else {
+            (dx / horizDist) to (dz / horizDist)
+        }
+
+        val targetRadius = maxOf(0.1, minOf(box.xsize, box.zsize) * 0.5)
+        val horizontalStandoff = targetRadius + idealReach
+
+        val isFromAbove = player.y > box.maxY + 1.5 && mode == "Motion"
+        val baseDestY = if (isFromAbove) {
+            val fullDist = Math.sqrt(dx * dx + (player.y - box.minY) * (player.y - box.minY) + dz * dz)
+            val unitY = if (fullDist > 1.0E-4) (player.y - box.minY) / fullDist else 1.0
+            box.minY + unitY * (targetRadius + idealReach)
+        } else {
+            box.minY
+        }
+
+        val idealPos = Vec3(targetCenterX + baseDirX * horizontalStandoff, baseDestY, targetCenterZ + baseDirZ * horizontalStandoff)
+        val yOffsets = if (isFromAbove) AIR_Y_OFFSETS else GROUND_Y_OFFSETS
+
+        for (angle in ANGLE_OFFSETS) {
+            val dirX: Double
+            val dirZ: Double
+            if (angle == 0.0) {
+                dirX = baseDirX
+                dirZ = baseDirZ
+            } else {
+                val cosA = kotlin.math.cos(angle)
+                val sinA = kotlin.math.sin(angle)
+                dirX = baseDirX * cosA - baseDirZ * sinA
+                dirZ = baseDirX * sinA + baseDirZ * cosA
+            }
+
+            val candX = targetCenterX + dirX * horizontalStandoff
+            val candZ = targetCenterZ + dirZ * horizontalStandoff
+
+            for (yOff in yOffsets) {
+                val candidate = Vec3(candX, baseDestY + yOff, candZ)
+                val body = player.boundingBox.move(candidate.subtract(player.position()))
+                if (body.intersects(box) || !level.noCollision(player, body)) continue
+
+                val eyePos = candidate.add(0.0, player.eyeHeight.toDouble(), 0.0)
+                val hitVec = box.clip(eyePos, targetCenter).orElse(null)
+                val distToHit = if (hitVec != null) eyePos.distanceTo(hitVec) else eyePos.distanceTo(targetCenter) - targetRadius
+                if (distToHit < minReach || distToHit > maxReach + 0.5) continue
+
+                val rayHit = level.clip(
+                    ClipContext(
+                        eyePos,
+                        targetCenter,
+                        ClipContext.Block.COLLIDER,
+                        ClipContext.Fluid.NONE,
+                        player
+                    )
+                )
+                if (rayHit.type != HitResult.Type.MISS) {
+                    if (rayHit.location.distanceToSqr(eyePos) < eyePos.distanceToSqr(targetCenter) - 0.25) {
+                        continue
+                    }
+                }
+
+                return candidate
+            }
+        }
+
+        return idealPos
     }
 
     private fun straightTeleportPosition(spear: ItemStack): Vec3? {
@@ -363,7 +444,7 @@ object SpearKillModule : Module(
     }
 
     private fun updateTeleportDestination(spear: ItemStack) {
-        val destination = straightTeleportPosition(spear) ?: straightStrikePosition(spear)
+        val destination = straightTeleportPosition(spear)
         if (destination == null) {
             if (TeleportPath.active(this)) TeleportPath.cancel(this)
             pendingTeleport = null
@@ -383,9 +464,15 @@ object SpearKillModule : Module(
     private fun teleport(position: Vec3): Boolean {
         if (phase != Phase.Return && onlyInstKill.value && !canInstKill(position)) return false
         val player = mc.player ?: return false
+        val destEye = position.add(0.0, player.eyeHeight.toDouble(), 0.0)
+        val strikeRot = calculateAim(destEye)
+        lockedYaw = strikeRot.yaw
+        lockedPitch = strikeRot.pitch
+        TeleportPath.aim(this, lockedYaw, lockedPitch)
         if (teleportType == "Simple") {
             if (startPos == null && phase == Phase.Approach) startPos = player.position()
             player.setPos(position.x, position.y, position.z)
+            lockAim()
             arrived()
             return true
         }
@@ -424,13 +511,13 @@ object SpearKillModule : Module(
         targetBox = targetEntity.boundingBox.move(predictionOffset)
     }
 
-    private fun updateAim() {
-        val box = targetBox ?: return
-        val player = mc.player ?: return
+    private fun calculateAim(fromEye: Vec3): Rotation {
+        val player = mc.player ?: return Rotation(0f, 0f)
+        val box = targetBox ?: return Rotation(player.yRot, player.xRot)
         val aim = box.center
-        val deltaX = aim.x - player.x
-        val deltaY = aim.y - player.eyeY
-        val deltaZ = aim.z - player.z
+        val deltaX = aim.x - fromEye.x
+        val deltaY = aim.y - fromEye.y
+        val deltaZ = aim.z - fromEye.z
         val horizontalDistance = Math.sqrt(deltaX * deltaX + deltaZ * deltaZ)
 
         val targetYaw = Math.toDegrees(Math.atan2(-deltaX, deltaZ)).toFloat()
@@ -439,9 +526,14 @@ object SpearKillModule : Module(
         val baseYaw = if (silent.value) RotationManager.getServerRotation().yaw else player.yRot
         val basePitch = if (silent.value) RotationManager.getServerRotation().pitch else player.xRot
 
-        val fixed = GCDUtil.applyGCD(Rotation(targetYaw, targetPitch), Rotation(baseYaw, basePitch))
-        lockedYaw = fixed.yaw
-        lockedPitch = fixed.pitch
+        return GCDUtil.applyGCD(Rotation(targetYaw, targetPitch), Rotation(baseYaw, basePitch))
+    }
+
+    private fun updateAim() {
+        val player = mc.player ?: return
+        val rot = calculateAim(player.eyePosition)
+        lockedYaw = rot.yaw
+        lockedPitch = rot.pitch
     }
 
     private fun lockAim() {
