@@ -39,6 +39,7 @@ import meow.ancient.module.modules.movement.HighJumpModule
 import meow.ancient.module.modules.movement.GrimGlideModule
 import meow.ancient.module.modules.movement.ElytraMotionModule
 import meow.ancient.module.modules.movement.AutoSprintModule
+import meow.ancient.module.modules.movement.BlinkModule
 import meow.ancient.module.modules.movement.DragonFlyModule
 import meow.ancient.module.modules.movement.GroundSpoofModule
 import meow.ancient.module.modules.movement.InventoryMoveModule
@@ -109,6 +110,7 @@ object ModuleManager : ILoadable {
             AimAssistModule,
             AutoLungeModule,
             AutoSprintModule,
+            BlinkModule,
             ScaffoldModule,
             GroundSpoofModule,
             AirStuckModule,

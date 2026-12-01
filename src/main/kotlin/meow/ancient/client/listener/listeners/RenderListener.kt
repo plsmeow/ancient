@@ -33,6 +33,7 @@ import meow.ancient.module.modules.render.TagsModule
 import meow.ancient.module.modules.other.TestModule
 import meow.ancient.module.modules.render.HideModule
 import meow.ancient.module.modules.combat.CrystalAuraModule
+import meow.ancient.module.modules.movement.BlinkModule
 import net.minecraft.client.DeltaTracker
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
@@ -88,6 +89,7 @@ object RenderListener : Listener() {
             }
             GpsRenderer.render(partialTicks)
             CrystalAuraModule.renderDiagnostics(guiGraphics)
+            BlinkModule.renderTicksOverlay()
             if (isOpenGLActive()) {
                 if (TagsModule.isEnabled()) TagsModule.onOverlayRender(event)
                 if (HudModule.isEnabled()) HudModule.onOverlay(event)

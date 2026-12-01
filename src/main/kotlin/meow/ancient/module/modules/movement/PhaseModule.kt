@@ -43,19 +43,19 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using flight, pearls or wind charges") {
-    val modeSetting = mode("Mode", "Pearl", listOf("Pearl", "WindCharge Vanilla", "Vanilla"))
+    val modeSetting = mode("Mode", "Pearl", listOf("Pearl", "WindCharge Vanilla", "Vanilla", "Blink"))
     val mode by modeSetting
 
-    private val searchRange by number("Search Range", 1.0, 0.5, 2.0, 0.1, 1, isVisible = { mode == "Pearl" })
+    private val searchRange by number("Search Range", 1.0, 0.5, 2.0, 0.1, 1, isVisible = { mode == "Pearl" || mode == "Blink" })
     private val maxWallThickness by number("Max Thickness", 8.5, 1.0, 9.0, 0.5, 1, isVisible = { mode == "WindCharge Vanilla" })
     private val impulseDelay by number("Impulse Delay", 2.0, 1.0, 5.0, 1.0, 0, isVisible = { mode == "WindCharge Vanilla" })
     private val horizontalSpeed by number("Horizontal Speed", 0.8, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
     private val riseSpeed by number("Rise Speed", 0.5, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
     private val descendSpeed by number("Descend Speed", 0.5, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Vanilla" })
-    private val autoDisable by boolean("Auto Disable", true, isVisible = { mode != "Vanilla" })
-    private val onlyOnGround by boolean("Only On Ground", true, isVisible = { mode != "Vanilla" })
-    private val silentSlots by boolean("Silent Slots", true, isVisible = { mode != "Vanilla" })
-    private val render by boolean("Render", true, isVisible = { mode != "Vanilla" })
+    private val autoDisable by boolean("Auto Disable", true, isVisible = { mode == "Pearl" || mode == "WindCharge Vanilla" })
+    private val onlyOnGround by boolean("Only On Ground", true, isVisible = { mode == "Pearl" || mode == "WindCharge Vanilla" })
+    private val silentSlots by boolean("Silent Slots", true, isVisible = { mode == "Pearl" || mode == "WindCharge Vanilla" })
+    private val render by boolean("Render", true, isVisible = { mode == "Pearl" || mode == "WindCharge Vanilla" })
     private val visual = AuraTargetRenderer({ isEnabled() && render }, { 16.0 })
 
     private data class Prepared(
@@ -80,6 +80,11 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
     private var tick = 0
     private var throwAccepted = false
     private var blockPushUntil = 0
+    private var blinkStarted = false
+    private var blinkEntered = false
+    private var blinkNoPhysics = false
+    private var blinkPreviousNoPhysics = false
+    private var blinkPreviousBox: AABB? = null
 
     fun isPreparingThrow() = isEnabled() && prepared != null
 
@@ -111,6 +116,7 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         mc.level?.getBlockCollisions(player, player.boundingBox.deflate(0.002))?.iterator()?.hasNext() == true
 
     private fun reset() {
+        releaseBlink(send = false)
         prepared = null
         activeWindCharge = null
         windChargeTicks = 0
@@ -124,9 +130,75 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         SilentSwapUtil.releasePreparedSlot(this)
     }
 
+    private fun releaseBlink(send: Boolean) {
+        if (!blinkStarted) return
+        blinkStarted = false
+        blinkEntered = false
+        if (send) BlinkModule.endExternal() else BlinkModule.abortExternal()
+        val player = mc.player
+        if (blinkNoPhysics && player != null) player.noPhysics = blinkPreviousNoPhysics
+        blinkNoPhysics = false
+        blinkPreviousBox = null
+    }
+
+    private fun handleBlink(player: LocalPlayer, level: ClientLevel) {
+        if (blinkStarted) {
+            if (!BlinkModule.isEnabled()) {
+                releaseBlink(send = false)
+                return
+            }
+            if (!canBlink(player)) {
+                releaseBlink(send = true)
+                return
+            }
+            val current = player.boundingBox
+            val swept = blinkPreviousBox?.let { current.minmax(it) } ?: current
+            blinkPreviousBox = current
+            val colliding = level.getBlockCollisions(player, swept.deflate(0.02)).iterator().hasNext()
+            if (colliding) blinkEntered = true
+            else if (blinkEntered) releaseBlink(send = true)
+            return
+        }
+        if (!canBlink(player)) return
+        if (!player.onGround() && !player.verticalCollision) return
+        if (!player.input.hasForwardImpulse() && player.deltaMovement.horizontalDistanceSqr() < 1.0E-4) return
+        val direction = movementDirection(player) ?: return
+        if (!wallAhead(player, level, direction, searchRange)) return
+        blinkStarted = true
+        blinkEntered = false
+        blinkPreviousBox = player.boundingBox
+        blinkPreviousNoPhysics = player.noPhysics
+        blinkNoPhysics = true
+        player.noPhysics = true
+        BlinkModule.beginExternal()
+        if (!BlinkModule.isEnabled()) releaseBlink(send = false)
+    }
+
+    private fun canBlink(player: LocalPlayer): Boolean =
+        player.connection.connection.isConnected && player.isAlive && !player.isSpectator && !player.isPassenger
+            && !FreeCameraModule.isEnabled() && mc.gui.screen() == null && !player.isUsingItem
+            && player.containerMenu === player.inventoryMenu && player.containerMenu.carried.isEmpty
+            && !InventoryMoveModule.isInventoryActionSlowed()
+
+    private fun movementDirection(player: LocalPlayer): Vec3? {
+        val velocity = player.deltaMovement
+        val velocityLength = hypot(velocity.x, velocity.z)
+        if (velocityLength > 1.0E-3) return Vec3(velocity.x / velocityLength, 0.0, velocity.z / velocityLength)
+        val look = player.lookAngle
+        val lookLength = hypot(look.x, look.z)
+        if (lookLength < 1.0E-4) return null
+        return Vec3(look.x / lookLength, 0.0, look.z / lookLength)
+    }
+
+    private fun wallAhead(player: LocalPlayer, level: ClientLevel, direction: Vec3, distance: Double): Boolean {
+        val shift = direction.scale(distance)
+        val box = player.boundingBox.move(shift.x, 0.0, shift.z)
+        return level.getBlockCollisions(player, box).iterator().hasNext()
+    }
+
     override fun onEnable() {
         reset()
-        if (mode == "Vanilla") return
+        if (mode == "Vanilla" || mode == "Blink") return
         val player = mc.player ?: return
         val expectedItem = if (mode == "WindCharge Vanilla") Items.WIND_CHARGE else Items.ENDER_PEARL
         val name = if (mode == "WindCharge Vanilla") "wind charge" else "ender pearl"
@@ -137,6 +209,7 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
     }
 
     override fun onDisable() {
+        releaseBlink(send = true)
         prepared = null
         activeWindCharge = null
         windChargeTicks = 0
@@ -146,10 +219,13 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
     }
 
     @Commando
-    fun onDisconnect(event: ClientDisconnectEvent) = reset()
+    fun onDisconnect(event: ClientDisconnectEvent) {
+        reset()
+    }
 
     @Commando(priority = 127)
     fun onUpdate(event: PlayerUpdateEvent) {
+        if (mode != "Blink" && blinkStarted) releaseBlink(send = true)
         if (mode == "Vanilla") {
             if (playerRef != null) reset()
             return
@@ -165,6 +241,10 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
             sentFeet = player.position()
         }
         tick++
+        if (mode == "Blink") {
+            handleBlink(player, level)
+            return
+        }
         if (!player.connection.connection.isConnected || !player.isAlive || player.isSpectator || player.isPassenger
             || FreeCameraModule.isEnabled() || mc.gui.screen() != null || player.isUsingItem
             || player.containerMenu !== player.inventoryMenu || !player.containerMenu.carried.isEmpty
