@@ -54,36 +54,40 @@ object SpeedModule : Module(
 
 
     val vanillaSpeed by number("Speed", 1.18, 1.05, 20.0, 0.05, 2, isVisible = { mode == "Vanilla" })
-    val waterFix by boolean("Water Fix", false, isVisible = { mode == "Vanilla" })
-    val hvhTarget by boolean("HvH Target", false, isVisible = { mode == "Vanilla" })
-    val hvhPredictMode by mode("Predict Mode", "Simple", listOf("Simple", "Extrapolation"), isVisible = { mode == "Vanilla" && hvhTarget })
-    val hvhPredictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { mode == "Vanilla" && hvhTarget })
-    val hvhRender by boolean("Render Predict", true, isVisible = { mode == "Vanilla" && hvhTarget })
-    val leave by boolean("Leave", false, isVisible = { mode == "Vanilla" && hvhTarget })
-    val leaveDistance by number("Leave Dist", 8.0, 4.0, 20.0, 0.5, 1, unit = "b", isVisible = { mode == "Vanilla" && hvhTarget && leave })
-    val attackDistance by number("Attack Dist", 4.0, 1.0, 6.0, 0.1, 1, unit = "b", isVisible = { mode == "Vanilla" && hvhTarget && leave })
+    val targetMode by mode("Target", "Off", listOf("Off", "Default", "Circle"), isVisible = { mode == "Vanilla" })
+    val hvhPredictMode by mode("Predict Mode", "Simple", listOf("Simple", "Extrapolation"), isVisible = { mode == "Vanilla" && targetMode != "Off" })
+    val hvhPredictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { mode == "Vanilla" && targetMode != "Off" })
+    val hvhRender by boolean("Render Predict", true, isVisible = { mode == "Vanilla" && targetMode != "Off" })
+    val leave by boolean("Leave", false, isVisible = { mode == "Vanilla" && targetMode == "Default" })
+    val leaveDistance by number("Leave Dist", 8.0, 4.0, 20.0, 0.5, 1, unit = "b", isVisible = { mode == "Vanilla" && targetMode == "Default" && leave })
+    val attackDistance by number("Attack Dist", 4.0, 1.0, 6.0, 0.1, 1, unit = "b", isVisible = { mode == "Vanilla" && targetMode == "Default" && leave })
+    val circleRadius by number("Circle Radius", 3.0, 1.0, 6.0, 0.1, 1, unit = "b", isVisible = { mode == "Vanilla" && targetMode == "Circle" })
 
     val metaHvhSpeed by number("Base Speed", 0.36, 0.1, 1.0, 0.01, 2, isVisible = { mode == "MetaHVH" })
     val metaHvhTarget by boolean("HvH Target", false, isVisible = { mode == "MetaHVH" })
     val metaHvhPredictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { mode == "MetaHVH" && metaHvhTarget })
     val hvhSearchRange by number(
         "HVH Search Range", 200.0, 1.0, 200.0, 1.0, 0, unit = "b",
-        isVisible = { (mode == "Vanilla" && hvhTarget) || (mode == "MetaHVH" && metaHvhTarget) }
+        isVisible = { (mode == "Vanilla" && targetMode != "Off") || (mode == "MetaHVH" && metaHvhTarget) }
     )
 
     private const val VANILLA_DEFAULT_SPEED = 0.2873
     private const val HVH_TARGET_ZONE = 0.6
+    private const val CIRCLE_WALL_SWITCH_TICKS = 8
 
     private var lastHvhTarget: LivingEntity? = null
     private var renderTarget: LivingEntity? = null
     private var renderPredicted: Vec3? = null
     private var renderLeaveTarget: Vec3? = null
     private var renderRegistered = false
+    private var circleDirection = 1
+    private var lastCircleInput = 0
+    private var circleSwitchCooldown = 0
 
     private val extrapolator = EntityExtrapolation()
 
     fun targetSearchRange(): Double =
-        if (isEnabled() && ((mode == "Vanilla" && hvhTarget) || (mode == "MetaHVH" && metaHvhTarget))) {
+        if (isEnabled() && ((mode == "Vanilla" && targetMode != "Off") || (mode == "MetaHVH" && metaHvhTarget))) {
             hvhSearchRange
         } else {
             0.0
@@ -93,7 +97,7 @@ object SpeedModule : Module(
         super.onEnable()
         if (!renderRegistered) {
             LevelRenderEvents.BEFORE_GIZMOS.register { _ ->
-                if (!isEnabled() || !inGame || mode != "Vanilla" || !hvhTarget || !hvhRender) return@register
+                if (!isEnabled() || !inGame || mode != "Vanilla" || targetMode == "Off" || !hvhRender) return@register
                 val target = renderTarget ?: return@register
                 val predicted = renderPredicted ?: return@register
                 if (!target.isAlive) return@register
@@ -133,6 +137,9 @@ object SpeedModule : Module(
         renderTarget = null
         renderPredicted = null
         renderLeaveTarget = null
+        circleDirection = 1
+        lastCircleInput = 0
+        circleSwitchCooldown = 0
         extrapolator.clear()
 
         super.onDisable()
@@ -151,7 +158,6 @@ object SpeedModule : Module(
 
     private fun handleVanilla() {
         val player = mc.player ?: return
-        if (!MoveUtil.isMoving()) return
 
         var speed = vanillaSpeed * VANILLA_DEFAULT_SPEED
         val speedEffect = player.getEffect(MobEffects.SPEED)
@@ -160,92 +166,142 @@ object SpeedModule : Module(
             speed += speed * value
         }
 
-        if (waterFix && player.isInWater) {
-            speed = 4.5 * VANILLA_DEFAULT_SPEED
+        val target = if (HitAuraModule.isEnabled()) HitAuraModule.currentTarget else null
+
+        if (targetMode == "Circle" && target != null) {
+            resetTargetPrediction(target)
+            handleCircle(player, target, predictedTargetPosition(target), speed)
+            return
         }
 
-        if (hvhTarget) {
-            val target = HitAuraModule.currentTarget
-            if (HitAuraModule.isEnabled() && target != null) {
-                if (lastHvhTarget != null && lastHvhTarget !== target) {
-                    HvhTargetPredict.reset(lastHvhTarget)
-                    extrapolator.clear()
-                }
-                lastHvhTarget = target
+        if (!MoveUtil.isMoving()) return
 
-                val toTarget = target.position().subtract(player.position())
-                val horizontalDistSq = toTarget.x * toTarget.x + toTarget.z * toTarget.z
+        if (targetMode == "Default" && target != null) {
+            resetTargetPrediction(target)
+            val toTarget = target.position().subtract(player.position())
+            val horizontalDistSq = toTarget.x * toTarget.x + toTarget.z * toTarget.z
+            val targetPos = predictedTargetPosition(target)
+            val cooldownReady = player.getAttackStrengthScale(0.5f) >= 0.92f
 
-                val targetPos = if (hvhPredictMode == "Extrapolation") {
-                    extrapolator.update(target)
-                    extrapolator.getExtrapolatedPos(target, hvhPredictStrength.toFloat(), false)
-                } else {
-                    HvhTargetPredict.predict(target, hvhPredictStrength)
-                }
-
-                val cooldownReady = player.getAttackStrengthScale(0.5f) >= 0.92f
-
-                if (leave && !cooldownReady) {
-                    val desiredDist = leaveDistance
-                    if (horizontalDistSq < desiredDist * desiredDist) {
-                        val fromTarget = player.position().subtract(targetPos)
-                        val dir = getDirectionToPoint(Vec3.ZERO, Vec3(fromTarget.x, 0.0, fromTarget.z), speed)
-                        player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
-                        renderTarget = target
-                        renderPredicted = targetPos
-                        val len = hypot(fromTarget.x, fromTarget.z)
-                        renderLeaveTarget = if (len < 1.0e-6) targetPos else {
-                            val k = desiredDist / len
-                            Vec3(targetPos.x - fromTarget.x * k, targetPos.y, targetPos.z - fromTarget.z * k)
-                        }
-                        return
-                    }
-                } else if (leave) {
-                    val desiredDist = attackDistance
-                    if (horizontalDistSq > desiredDist * desiredDist) {
-                        val dir = getDirectionToPoint(player.position(), targetPos, speed)
-                        player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
-                        renderTarget = target
-                        renderPredicted = targetPos
-                        val pdx = targetPos.x - player.x
-                        val pdz = targetPos.z - player.z
-                        val plen = hypot(pdx, pdz)
-                        renderLeaveTarget = if (plen < 1.0e-6) player.position() else {
-                            val k = desiredDist / plen
-                            Vec3(player.x + pdx * k, player.y, player.z + pdz * k)
-                        }
-                        return
-                    }
-                    player.deltaMovement = Vec3(0.0, player.deltaMovement.y, 0.0)
+            if (leave && !cooldownReady) {
+                val desiredDist = leaveDistance
+                if (horizontalDistSq < desiredDist * desiredDist) {
+                    val fromTarget = player.position().subtract(targetPos)
+                    val dir = getDirectionToPoint(Vec3.ZERO, Vec3(fromTarget.x, 0.0, fromTarget.z), speed)
+                    player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
                     renderTarget = target
                     renderPredicted = targetPos
-                    renderLeaveTarget = null
+                    val len = hypot(fromTarget.x, fromTarget.z)
+                    renderLeaveTarget = if (len < 1.0e-6) targetPos else {
+                        val k = desiredDist / len
+                        Vec3(targetPos.x - fromTarget.x * k, targetPos.y, targetPos.z - fromTarget.z * k)
+                    }
                     return
                 }
-
-                val dx = targetPos.x - player.x
-                val dz = targetPos.z - player.z
-                val distToPoint = sqrt(dx * dx + dz * dz)
-
-                if (distToPoint <= HVH_TARGET_ZONE) {
-                    player.deltaMovement = Vec3(0.0, player.deltaMovement.y, 0.0)
-                } else {
-                    val moveSpeed = min(speed, distToPoint)
-                    val dir = getDirectionToPoint(player.position(), targetPos, moveSpeed)
+            } else if (leave) {
+                val desiredDist = attackDistance
+                if (horizontalDistSq > desiredDist * desiredDist) {
+                    val dir = getDirectionToPoint(player.position(), targetPos, speed)
                     player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
+                    renderTarget = target
+                    renderPredicted = targetPos
+                    val pdx = targetPos.x - player.x
+                    val pdz = targetPos.z - player.z
+                    val plen = hypot(pdx, pdz)
+                    renderLeaveTarget = if (plen < 1.0e-6) player.position() else {
+                        val k = desiredDist / plen
+                        Vec3(player.x + pdx * k, player.y, player.z + pdz * k)
+                    }
+                    return
                 }
-
+                player.deltaMovement = Vec3(0.0, player.deltaMovement.y, 0.0)
                 renderTarget = target
                 renderPredicted = targetPos
                 renderLeaveTarget = null
                 return
             }
+
+            val dx = targetPos.x - player.x
+            val dz = targetPos.z - player.z
+            val distToPoint = sqrt(dx * dx + dz * dz)
+
+            if (distToPoint <= HVH_TARGET_ZONE) {
+                player.deltaMovement = Vec3(0.0, player.deltaMovement.y, 0.0)
+            } else {
+                val moveSpeed = min(speed, distToPoint)
+                val dir = getDirectionToPoint(player.position(), targetPos, moveSpeed)
+                player.deltaMovement = Vec3(dir[0], player.deltaMovement.y, dir[1])
+            }
+
+            renderTarget = target
+            renderPredicted = targetPos
+            renderLeaveTarget = null
+            return
         }
 
         val change = transformVanillaStrafe(speed, player)
         player.deltaMovement = Vec3(change[0], player.deltaMovement.y, change[1])
         renderTarget = null
         renderPredicted = null
+        renderLeaveTarget = null
+    }
+
+    private fun resetTargetPrediction(target: LivingEntity) {
+        if (lastHvhTarget != null && lastHvhTarget !== target) {
+            HvhTargetPredict.reset(lastHvhTarget)
+            extrapolator.clear()
+            circleDirection = 1
+            lastCircleInput = 0
+            circleSwitchCooldown = 0
+        }
+        lastHvhTarget = target
+    }
+
+    private fun predictedTargetPosition(target: LivingEntity): Vec3 {
+        return if (hvhPredictMode == "Extrapolation") {
+            extrapolator.update(target)
+            extrapolator.getExtrapolatedPos(target, hvhPredictStrength.toFloat(), false)
+        } else {
+            HvhTargetPredict.predict(target, hvhPredictStrength)
+        }
+    }
+
+    private fun handleCircle(player: LocalPlayer, target: LivingEntity, targetPos: Vec3, speed: Double) {
+        val dx = player.x - targetPos.x
+        val dz = player.z - targetPos.z
+        var angle = Math.atan2(dz, dx)
+        val angularStep = speed / circleRadius
+
+        val input = player.input.movementSideways
+        val inputDirection = when {
+            input > 0.01f -> 1
+            input < -0.01f -> -1
+            else -> 0
+        }
+        if (inputDirection != 0 && inputDirection != lastCircleInput) circleDirection = inputDirection
+        lastCircleInput = inputDirection
+
+        if (circleSwitchCooldown > 0) circleSwitchCooldown--
+        if (player.horizontalCollision && circleSwitchCooldown <= 0) {
+            circleDirection = -circleDirection
+            circleSwitchCooldown = CIRCLE_WALL_SWITCH_TICKS
+        }
+
+        angle += circleDirection * angularStep
+        val destinationX = targetPos.x + cos(angle) * circleRadius
+        val destinationZ = targetPos.z + sin(angle) * circleRadius
+        val moveX = destinationX - player.x
+        val moveZ = destinationZ - player.z
+        val distance = hypot(moveX, moveZ)
+        val moveSpeed = min(speed, distance)
+        player.deltaMovement = if (moveSpeed < 1.0e-6) {
+            Vec3(0.0, player.deltaMovement.y, 0.0)
+        } else {
+            Vec3(moveX / distance * moveSpeed, player.deltaMovement.y, moveZ / distance * moveSpeed)
+        }
+
+        renderTarget = target
+        renderPredicted = targetPos
         renderLeaveTarget = null
     }
 
