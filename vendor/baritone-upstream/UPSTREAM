@@ -1,9 +1,0 @@
-Project: Baritone
-Repository: https://github.com/cabaletta/baritone.git
-Branch: 26.3
-Revision: 5bb372eff0cf0da68f7c29f3917ed8d4828e5288
-License: GNU Lesser General Public License version 3 or later (see LICENSE)
-
-The source snapshot is retained as the Java differential-test oracle.
-Production Kotlin sources are relocated to meow.ancient.client.navigation.baritone.
-The upstream build, loader entrypoints and Java sources are not production inputs.
