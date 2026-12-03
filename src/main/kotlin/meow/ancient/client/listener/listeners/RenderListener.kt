@@ -9,6 +9,8 @@ import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.interfaces.IRenderable
 import meow.ancient.client.listener.Listener
+import meow.ancient.client.navigation.BaritoneIntegration
+import meow.ancient.client.navigation.baritone.utils.IRenderer
 import meow.ancient.client.render.main.ChromaLoaders
 import meow.ancient.client.render.main.ChromaRenderer
 import meow.ancient.client.render.main.blend.DstFactor
@@ -62,6 +64,13 @@ object RenderListener : Listener() {
         if (isOpenGLActive()) {
             ensureChromaInitialized()
             ensureShaderLibsRegistered()
+        }
+        IRenderer.init()
+        LevelRenderEvents.BEFORE_GIZMOS.register { context ->
+            if (HideModule.isActive) return@register
+            val player = mc.player ?: return@register
+            val baritone = BaritoneIntegration.forPlayer(player) ?: return@register
+            IRenderer.renderPass(context, baritone)
         }
         LevelRenderEvents.END_MAIN.register { context ->
             if (!inGame) return@register

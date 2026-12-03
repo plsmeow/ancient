@@ -123,7 +123,11 @@ class TargetSelector {
 
         if (!RotationUtil.isInFov(entity, fov)) return false
 
-        if (!throughWalls && !positionAuraReachable && RayTraceUtil.findVisiblePoint(entity, maxRange) == null) return false
+        if (!throughWalls && !positionAuraReachable) {
+            val visibilityRange = minOf(maxRange,
+                localPlayer.eyePosition.distanceTo(entity.boundingBox.center) + entity.bbWidth + entity.bbHeight)
+            if (RayTraceUtil.findVisiblePoint(entity, visibilityRange) == null) return false
+        }
 
         return true
     }

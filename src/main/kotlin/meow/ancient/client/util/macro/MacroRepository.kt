@@ -4,7 +4,7 @@ import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.reflect.TypeToken
 import com.mojang.blaze3d.platform.InputConstants
-import meow.ancient.client.command.CommandManager
+import meow.ancient.client.command.ClientCommandRouter
 import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.event.EventManager
@@ -82,15 +82,11 @@ object MacroRepository {
         for (macro in macros) {
             if (macro.key != key) continue
             val msg = macro.message
-            val prefix = CommandManager.prefix
-            if (msg.startsWith(prefix)) {
-                CommandManager.execute(msg.substring(prefix.length))
+            if (ClientCommandRouter.execute(msg)) continue
+            if (msg.startsWith("/")) {
+                player.connection.sendCommand(msg.removePrefix("/"))
             } else {
-                if (msg.startsWith("/")) {
-                    player.connection.sendCommand(msg.removePrefix("/"))
-                } else {
-                    player.connection.sendChat(msg)
-                }
+                player.connection.sendChat(msg)
             }
         }
     }

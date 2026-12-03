@@ -1,5 +1,7 @@
 package meow.ancient.mixin;
 
+import meow.ancient.client.navigation.BaritoneIntegration;
+import meow.ancient.client.navigation.baritone.api.event.events.type.EventState;
 import meow.ancient.event.EventManager;
 import meow.ancient.client.util.inventory.SlownessManager;
 import meow.ancient.client.util.inventory.SilentSwapUtil;
@@ -9,12 +11,16 @@ import meow.ancient.event.events.PacketReceiveEvent;
 import meow.ancient.event.events.PacketSendEvent;
 import meow.ancient.event.events.PacketSentEvent;
 import io.netty.channel.ChannelFutureListener;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,6 +28,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Connection.class)
 public class MixinConnection {
+    @Shadow private Channel channel;
+    @Shadow @Final private PacketFlow receiving;
+
+    @Inject(method = "sendPacket", at = @At("HEAD"))
+    private void ancient$baritoneBeforeSend(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
+        if (receiving == PacketFlow.CLIENTBOUND) BaritoneIntegration.packet((Connection) (Object) this, packet, EventState.PRE, true);
+    }
+
+    @Inject(method = "sendPacket", at = @At("RETURN"))
+    private void ancient$baritoneAfterSend(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
+        if (receiving == PacketFlow.CLIENTBOUND) BaritoneIntegration.packet((Connection) (Object) this, packet, EventState.POST, true);
+    }
+
+    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/network/Connection;genericsFtw(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketListener;)V"))
+    private void ancient$baritoneBeforeReceive(ChannelHandlerContext context, Packet<?> packet, CallbackInfo ci) {
+        if (receiving == PacketFlow.CLIENTBOUND) BaritoneIntegration.packet((Connection) (Object) this, packet, EventState.PRE, false);
+    }
+
+    @Inject(method = "channelRead0(Lio/netty/channel/ChannelHandlerContext;Lnet/minecraft/network/protocol/Packet;)V", at = @At("RETURN"))
+    private void ancient$baritoneAfterReceive(ChannelHandlerContext context, Packet<?> packet, CallbackInfo ci) {
+        if (channel.isOpen() && receiving == PacketFlow.CLIENTBOUND) BaritoneIntegration.packet((Connection) (Object) this, packet, EventState.POST, false);
+    }
+
     @Unique
     private int lastServerSlot = -1;
     @Inject(

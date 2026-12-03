@@ -57,7 +57,7 @@ object CommandSuggestionProvider {
         if (quoted && position > start + 1 && input[position - 1] == '"') {
             end = position
         } else {
-            while (end < input.length && if (quoted) input[end] != '"' else !input[end].isWhitespace()) end++
+            while ((start < position || position == prefix.length) && end < input.length && if (quoted) input[end] != '"' else !input[end].isWhitespace()) end++
             if (quoted && end < input.length) end++
         }
         val range = StringRange.between(start, end)

@@ -2,16 +2,17 @@ package meow.ancient.client.command
 
 import meow.ancient.client.command.impl.*
 import meow.ancient.client.interfaces.ILoadable
-import meow.ancient.module.modules.render.HideModule
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.PacketSendEvent
 import net.minecraft.network.protocol.game.ServerboundChatCommandPacket
+import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket
 import net.minecraft.network.protocol.game.ServerboundChatPacket
 import sweetie.evaware.flora.api.Commando
 
 object CommandManager : ILoadable {
     var prefix: String = "."
+    private val tokenPattern = Regex("\"([^\"]*)\"|(\\S+)")
 
     val commands: MutableList<Command> = ArrayList()
 
@@ -24,6 +25,7 @@ object CommandManager : ILoadable {
             ToggleCommand,
             ListCommand,
             PrefixCommand,
+            BaritonePrefixCommand,
             VClipCommand,
             HClipCommand,
             SayCommand,
@@ -49,9 +51,16 @@ object CommandManager : ILoadable {
         }
     }
 
+    internal fun commandName(input: String, offset: Int): String? {
+        var start = offset
+        while (start < input.length && input[start].isWhitespace()) start++
+        val match = tokenPattern.find(input, start) ?: return null
+        return match.groups[1]?.value ?: match.groups[2]?.value
+    }
+
     fun parseTokens(input: String): List<String> {
         val tokens = ArrayList<String>()
-        val matcher = Regex("\"([^\"]*)\"|(\\S+)").findAll(input)
+        val matcher = tokenPattern.findAll(input)
         for (match in matcher) {
             tokens.add(match.groups[1]?.value ?: match.groups[2]!!.value)
         }
@@ -86,22 +95,15 @@ object CommandManager : ILoadable {
 
     @Commando
     fun onPacketSend(event: PacketSendEvent) {
-        if (HideModule.isActive) return
-        val packet = event.packet
-        if (packet is ServerboundChatPacket) {
-            val message = packet.message
-            if (message.startsWith(prefix)) {
-                event.cancel = true
-                val raw = message.substring(prefix.length)
-                execute(raw)
-            }
-        } else if (packet is ServerboundChatCommandPacket) {
-            val command = packet.command
-            if (command.startsWith(prefix)) {
-                event.cancel = true
-                val raw = command.substring(prefix.length)
-                execute(raw)
-            }
+        val input = when (val packet = event.packet) {
+            is ServerboundChatPacket -> packet.message
+            is ServerboundChatCommandPacket -> packet.command
+            is ServerboundChatCommandSignedPacket -> packet.command
+            else -> return
+        }
+        if (ClientCommandRouter.route(input) != null) {
+            event.cancel = true
+            ClientCommandRouter.execute(input)
         }
     }
 }

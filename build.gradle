@@ -23,6 +23,71 @@ loom {
 	accessWidenerPath = file("src/main/resources/ancient.accesswidener")
 }
 
+sourceSets {
+	schematicaApi {
+		java.srcDir 'vendor/baritone-upstream/src/schematica_api/java'
+		compileClasspath += configurations.compileClasspath
+	}
+	baritoneOracle {
+		java.srcDirs = ['vendor/baritone-upstream/src/api/java', 'vendor/baritone-upstream/src/main/java', 'src/baritoneOracle/java']
+		java.exclude { it.file == file('vendor/baritone-upstream/src/api/java/baritone/api/BaritoneAPI.java') }
+		compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output + sourceSets.schematicaApi.output
+		runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
+	}
+	main {
+		compileClasspath += sourceSets.schematicaApi.output
+	}
+	test {
+		compileClasspath += sourceSets.baritoneOracle.output
+		runtimeClasspath += sourceSets.baritoneOracle.output
+	}
+}
+
+def baritoneApiClassIndex = layout.buildDirectory.dir('generated/baritone-api-index')
+tasks.register('indexBaritoneApi') {
+	dependsOn tasks.named('compileBaritoneOracleJava')
+	inputs.files(sourceSets.baritoneOracle.output.classesDirs)
+	outputs.dir(baritoneApiClassIndex)
+	doLast {
+		def names = []
+		sourceSets.baritoneOracle.output.classesDirs.files.each { root ->
+			fileTree(root).matching { include 'baritone/api/**/*.class' }.files.each { entry ->
+				names.add(root.toPath().relativize(entry.toPath()).toString().replace(File.separatorChar, '.' as char).replaceAll(/\.class$/, ''))
+			}
+		}
+		def output = baritoneApiClassIndex.get().file('baritone-api-classes.txt').asFile
+		output.parentFile.mkdirs()
+		output.text = names.sort().join('\n') + '\n'
+	}
+}
+
+tasks.named('processTestResources') {
+	dependsOn tasks.named('indexBaritoneApi')
+	from(baritoneApiClassIndex)
+}
+
+tasks.register('verifyBaritonePortCoverage') {
+	def originalRoots = ['vendor/baritone-upstream/src/api/java/baritone', 'vendor/baritone-upstream/src/main/java/baritone']
+	def destination = file('src/main/kotlin/meow/ancient/client/navigation/baritone')
+	inputs.files(originalRoots.collect { fileTree(it) { include '**/*.java'; exclude '**/package-info.java' } })
+	inputs.dir(destination)
+	doLast {
+		def missing = []
+		originalRoots.each { rootName ->
+			def root = file(rootName)
+			fileTree(root).matching { include '**/*.java'; exclude '**/package-info.java' }.files.each { source ->
+				def relative = root.toPath().relativize(source.toPath()).toString().replaceAll(/\.java$/, '.kt')
+				if (!new File(destination, relative).isFile()) missing.add(relative)
+			}
+		}
+		if (!missing.isEmpty()) throw new GradleException('Missing pinned Baritone Kotlin sources: ' + missing.sort().join(', '))
+	}
+}
+
+tasks.named('check') {
+	dependsOn tasks.named('verifyBaritonePortCoverage')
+}
+
 dependencies {
 	// minecraft
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
@@ -40,6 +105,9 @@ dependencies {
 	// lombok
 	compileOnly "org.projectlombok:lombok:${project.lombok_version}"
 	annotationProcessor "org.projectlombok:lombok:${project.lombok_version}"
+	compileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+	baritoneOracleCompileOnly 'com.google.code.findbugs:jsr305:3.0.2'
+	testImplementation 'junit:junit:4.13.2'
 }
 
 processResources {
@@ -51,20 +119,32 @@ processResources {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 }
 
 tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
 	compilerOptions {
-		jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+		jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_25)
 	}
 }
 
 java {
 	withSourcesJar()
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(25)
+	}
 
-	sourceCompatibility = JavaVersion.VERSION_21
-	targetCompatibility = JavaVersion.VERSION_21
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+tasks.named('sourcesJar') {
+	from('vendor/baritone-upstream/LICENSE') {
+		rename { 'LICENSE-Baritone' }
+	}
+	from('vendor/baritone-upstream/UPSTREAM') {
+		into 'META-INF/baritone'
+	}
 }
 
 jar {
@@ -72,6 +152,12 @@ jar {
 
 	from("LICENSE") {
 		rename { "${it}_${inputs.properties.archivesName}"}
+	}
+	from('vendor/baritone-upstream/LICENSE') {
+		rename { 'LICENSE-Baritone' }
+	}
+	from('vendor/baritone-upstream/UPSTREAM') {
+		into 'META-INF/baritone'
 	}
 }
 

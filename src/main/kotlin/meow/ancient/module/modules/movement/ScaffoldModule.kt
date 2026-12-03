@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.action.ActionCoordinator
@@ -91,6 +92,24 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places block
     private var accepted = false
 
     fun hasPendingAction(): Boolean = isEnabled() && !executed && targets.isNotEmpty()
+    fun isSafeWalkActive(): Boolean = isEnabled() && safeWalk
+
+    fun hasUsableBlocks(): Boolean {
+        if (!isEnabled()) return false
+        val player = mc.player ?: return false
+        val level = mc.level ?: return false
+        return findSlot(player, level) != -1
+    }
+
+    fun selectBlockSlot(select: Boolean): Boolean {
+        if (!isEnabled()) return false
+        val player = mc.player ?: return false
+        val level = mc.level ?: return false
+        val found = findSlot(player, level)
+        if (found == -1) return false
+        if (select) player.inventory.selectedSlot = found
+        return true
+    }
 
     private fun releaseRotation() {
         rotation = null
@@ -145,6 +164,13 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places block
             world = level
             tellyY = player.y
         }
+        if (BaritoneIntegration.shouldPauseScaffold(player)) {
+            clearPlan()
+            releaseRotation()
+            planned = false
+            executed = false
+            return
+        }
         clearPlan()
         planned = false
         executed = false
@@ -182,6 +208,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places block
         planned = true
         val player = mc.player ?: return
         val level = mc.level ?: return
+        if (BaritoneIntegration.shouldPauseScaffold(player)) return
         if (player !== playerContext || level !== world || !available()) return
         if (!player.input.keyPresses.jump() || player.horizontalCollision) tellyY = player.y
         slot = findSlot(player, level)
@@ -233,6 +260,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places block
         if (executed || !ready || !available() || !ActionCoordinator.canAct(this)) return
         val player = mc.player ?: return
         val level = mc.level ?: return
+        if (BaritoneIntegration.shouldPauseScaffold(player)) return
         if (player !== playerContext || level !== world || SilentSwapUtil.serverSlot != slot) return
         executed = true
         ActionCoordinator.withOwner(ActionCoordinator.resolveOwner(this)) {
@@ -304,7 +332,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places block
             input.right(), input.jump(), shift, input.sprint())))
     }
 
-    fun shouldClipAtLedge(): Boolean = isEnabled() && safeWalk && mc.player?.isPassenger == false
+    fun shouldClipAtLedge(): Boolean = isEnabled() && safeWalk && mc.player?.isPassenger == false && !BaritoneIntegration.shouldPauseScaffold(mc.player)
 
     fun edgeDepth(original: Float): Float {
         if (!shouldClipAtLedge()) return original

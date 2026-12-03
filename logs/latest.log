@@ -1,0 +1,23 @@
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region -1,2 to disk /tmp/ancient-legacy-cache8269898393867342630
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region -1,2 to disk /tmp/ancient-legacy-cache13664219354577291108
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region -1,2 to disk /tmp/ancient-legacy-cache17822935941580538891
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region 0,0 to disk /tmp/ancient-region-roundtrip11687698287705280031
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loading region 0,0 from disk /tmp/ancient-region-roundtrip11687698287705280031
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loaded region successfully in 2ms
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region 0,0 to disk /tmp/ancient-region-roundtrip3352524787772904051
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loading region 0,0 from disk /tmp/ancient-region-roundtrip3352524787772904051
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loaded region successfully in 1ms
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region 0,0 to disk /tmp/ancient-region-roundtrip4459495653829514806
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loading region 0,0 from disk /tmp/ancient-region-roundtrip4459495653829514806
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loaded region successfully in 1ms
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saving region 0,0 to disk /tmp/ancient-region-roundtrip7051081279692404238
+[19:39:01] [Test worker/INFO]: [STDOUT]: Saved region successfully
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loading region 0,0 from disk /tmp/ancient-region-roundtrip7051081279692404238
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loaded region successfully in 2ms
+[19:39:01] [Test worker/INFO]: [STDOUT]: Loading region 0,0 from disk /tmp/ancient-region-roundtrip7051081279692404238

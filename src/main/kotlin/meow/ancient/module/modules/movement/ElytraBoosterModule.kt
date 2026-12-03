@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
@@ -64,8 +65,7 @@ object ElytraBoosterModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player ?: return
         trackPlayer(player)
-        if (!isGrimSteering()) return
-
+        if (BaritoneIntegration.isElytraFlying(player) || !isGrimSteering()) return
         val previousLook = Entity.calculateViewVector(lastPitch, lastYaw)
         val angle = GrimElytraBoost.minimalCorrection(RotationManager.clientYaw, RotationManager.clientPitch, previousLook)
         RotationManager.setRotation(Rotation(angle.yaw, angle.pitch), moveFix = MoveFixMode.SILENT, keepTicks = 0)
@@ -163,35 +163,52 @@ object ElytraBoosterModule : Module(
         resumeTick = 0
     }
 
-    fun getSpeedXZ(): Double {
-        if (mode == "Grim") return 1.5
-        val player = mc.player ?: return 1.5
-        return if (mode == "Bravo") {
-            val pitch = normalizeAngle(player.xRot)
-            val yaw = normalizeAngle(player.yRot)
-            getBravoSpeedXZ(pitch, yaw).toDouble()
-        } else {
-            calculateBasicSpeed().coerceAtLeast(1.6)
+    private val basicYawCenters = floatArrayOf(45f, 135f, 225f, 315f)
+    fun previousLookVector(): Vec3 = Entity.calculateViewVector(lastPitch, lastYaw)
+
+    internal fun canSimulateGrim(player: LocalPlayer): Boolean = isGrimMode() && canGrimBoost(player)
+
+    internal data class BoostModel(val mode: String, val speed: Float, val gravity: Double, val slowFalling: Boolean) {
+        fun speedXZ(yaw: Float, pitch: Float, falling: Boolean): Double = when (mode) {
+            "Grim" -> 1.5
+            "Bravo" -> getBravoSpeedXZ(normalizeAngle(pitch), normalizeAngle(yaw)).toDouble()
+            else -> calculateBasicSpeed(yaw, pitch, speed, gravity, slowFalling && falling).coerceAtLeast(1.6)
         }
+
+        fun speedY(yaw: Float, pitch: Float, falling: Boolean): Double = when (mode) {
+            "Grim" -> 1.5
+            "Bravo" -> getBravoSpeedY(normalizeAngle(pitch)).toDouble()
+            else -> calculateBasicSpeed(yaw, pitch, speed, gravity, slowFalling && falling).coerceAtLeast(1.6)
+        }
+    }
+
+    internal fun snapshotBoostModel(player: LocalPlayer): BoostModel =
+        BoostModel(mode, speedSetting.value.toFloat(), player.gravity, player.hasEffect(MobEffects.SLOW_FALLING))
+
+    fun getSpeedXZ(): Double {
+        val rotation = RotationManager.getServerRotation()
+        val player = mc.player ?: return 1.5
+        val model = mode
+        if (model == "Grim") return 1.5
+        if (model == "Bravo") return getBravoSpeedXZ(normalizeAngle(rotation.pitch), normalizeAngle(rotation.yaw)).toDouble()
+        return calculateBasicSpeed(rotation.yaw, rotation.pitch, speedSetting.value.toFloat(), player.gravity,
+            player.hasEffect(MobEffects.SLOW_FALLING) && player.deltaMovement.y <= 0.0).coerceAtLeast(1.6)
     }
 
     fun getSpeedY(): Double {
-        if (mode == "Grim") return 1.5
+        val rotation = RotationManager.getServerRotation()
         val player = mc.player ?: return 1.5
-        return if (mode == "Bravo") {
-            val pitch = normalizeAngle(player.xRot)
-            getBravoSpeedY(pitch).toDouble()
-        } else {
-            calculateBasicSpeed().coerceAtLeast(1.6)
-        }
+        val model = mode
+        if (model == "Grim") return 1.5
+        if (model == "Bravo") return getBravoSpeedY(normalizeAngle(rotation.pitch)).toDouble()
+        return calculateBasicSpeed(rotation.yaw, rotation.pitch, speedSetting.value.toFloat(), player.gravity,
+            player.hasEffect(MobEffects.SLOW_FALLING) && player.deltaMovement.y <= 0.0).coerceAtLeast(1.6)
     }
 
-    private fun calculateBasicSpeed(): Double {
-        val player = mc.player ?: return 1.5
-        val yaw = abs((player.yRot - 360f) % 360f)
-        val maxSpeed = speedSetting.value.toFloat()
+    private fun calculateBasicSpeed(rawYaw: Float, rawPitch: Float, maxSpeed: Float, gravity: Double, slowFalling: Boolean): Double {
+        val yaw = abs((rawYaw - 360f) % 360f)
 
-        val centers = floatArrayOf(45f, 135f, 225f, 315f)
+        val centers = basicYawCenters
         var center = centers[0]
         var minDiff = 9999f
 
@@ -206,14 +223,12 @@ object ElytraBoosterModule : Module(
         val diff = abs(yaw - center)
         val speed = maxSpeed - (diff * 0.05f)
 
-        val look = player.lookAngle
-        var oldVelocity = Vec3.directionFromRotation(player.xRot, player.yRot).scale(speed.coerceAtLeast(1.61f).toDouble())
-        val f = player.xRot * (Math.PI.toFloat() / 180.0f)
+        val look = Vec3.directionFromRotation(rawPitch, rawYaw)
+        var oldVelocity = look.scale(speed.coerceAtLeast(1.61f).toDouble())
+        val f = rawPitch * (Math.PI.toFloat() / 180.0f)
         val d = sqrt(look.x * look.x + look.z * look.z)
         val e = sqrt(oldVelocity.x * oldVelocity.x + oldVelocity.z * oldVelocity.z)
-        val bl = player.deltaMovement.y <= 0.0
-        val gravity = player.gravity
-        val g = if (bl && player.hasEffect(MobEffects.SLOW_FALLING)) gravity.coerceAtMost(0.01) else gravity
+        val g = if (slowFalling) gravity.coerceAtMost(0.01) else gravity
         val h = (cos(f.toDouble()) * cos(f.toDouble()))
         oldVelocity = oldVelocity.add(0.0, g * (-1.0 + h * 0.75), 0.0)
 

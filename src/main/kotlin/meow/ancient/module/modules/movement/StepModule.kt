@@ -15,6 +15,8 @@ object StepModule : Module(
     val height = number("Height", 1.25, 1.0, 10.0, 0.25, 2)
 
     private var prevStepHeight = 0.6
+    fun effectiveStepHeight(): Double = if (isEnabled()) height.value.coerceAtLeast(0.6) else 0.6
+
 
     override fun onEnable() {
         val player = mc.player ?: return

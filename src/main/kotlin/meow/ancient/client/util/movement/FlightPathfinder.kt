@@ -3,7 +3,6 @@ package meow.ancient.client.util.movement
 import it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.BlockPos
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import java.util.PriorityQueue
@@ -28,8 +27,8 @@ internal class FlightPathfinder(
         val fScore = gCost + hCost * HEURISTIC_WEIGHT
     }
 
-    private val halfWidth = 0.2999
-    private val height = 1.7999
+    private val halfWidth = player.bbWidth.toDouble() * 0.5
+    private val height = player.bbHeight.toDouble()
     private var exhausted = false
 
     fun arrived(position: Vec3): Boolean = position.distanceToSqr(goal) <= ARRIVE_DISTANCE * ARRIVE_DISTANCE
@@ -45,9 +44,12 @@ internal class FlightPathfinder(
 
     private fun isLineClear(from: Vec3, to: Vec3): Boolean {
         val delta = to.subtract(from)
-        val steps = ceil(delta.length() / LINE_SAMPLE_STEP).toInt().coerceAtLeast(1)
-        for (i in 0..steps) {
-            if (!hasSpace(body(from.add(delta.scale(i.toDouble() / steps))))) return false
+        val distance = delta.length()
+        if (distance > MAX_LINK_DISTANCE) return false
+        val steps = ceil(distance / LINE_SAMPLE_STEP).toInt().coerceAtLeast(1)
+        val step = delta.scale(1.0 / steps)
+        for (i in 0 until steps) {
+            if (!hasSpace(body(from.add(step.scale(i.toDouble()))).expandTowards(step))) return false
         }
         return true
     }
@@ -65,11 +67,15 @@ internal class FlightPathfinder(
     }
 
     fun find(start: Vec3, aggressive: Boolean = false): List<Vec3> {
+        exhausted = false
         if (arrived(start)) return emptyList()
         if (isLineClear(start, goal)) return listOf(goal)
 
+        val startX = floor(start.x).toInt()
+        val startY2 = (start.y * 2.0).roundToInt()
+        val startZ = floor(start.z).toInt()
         val startNode = Node(
-            BlockPos.asLong(floor(start.x).toInt(), (start.y * 2.0).roundToInt(), floor(start.z).toInt()),
+            gridKey(0, 0, 0),
             start,
             0.0,
             start.distanceTo(goal),
@@ -101,16 +107,16 @@ internal class FlightPathfinder(
                 return simplify(path)
             }
 
-            val cx = BlockPos.getX(current.key)
-            val cy2 = BlockPos.getY(current.key)
-            val cz = BlockPos.getZ(current.key)
+            val cx = floor(current.point.x).toInt()
+            val cy2 = (current.point.y * 2.0).roundToInt()
+            val cz = floor(current.point.z).toInt()
 
             for (offset in NEIGHBORS) {
                 val nx = cx + offset[0]
                 val ny2 = cy2 + offset[1]
                 val nz = cz + offset[2]
                 val point = Vec3(nx + 0.5, ny2 * 0.5, nz + 0.5)
-                val key = BlockPos.asLong(nx, ny2, nz)
+                val key = gridKey(nx - startX, ny2 - startY2, nz - startZ)
                 val cost = current.gCost + if (offset[1] == 0) 1.0 else 0.5
                 if (cost >= bestCosts.getOrDefault(key, Double.POSITIVE_INFINITY)) continue
                 if (!isClear(current.point, point)) continue
@@ -134,15 +140,12 @@ internal class FlightPathfinder(
 
     private fun body(point: Vec3): AABB =
         AABB(
-            point.x - halfWidth, point.y + 1.0e-4, point.z - halfWidth,
+            point.x - halfWidth, point.y + 1.0e-7, point.z - halfWidth,
             point.x + halfWidth, point.y + height, point.z + halfWidth
         )
 
     private fun hasSpace(box: AABB): Boolean {
-        val border = level.worldBorder
-        if (box.minY < level.minY || box.maxY > level.maxY
-            || box.minX < border.minX || box.maxX > border.maxX
-            || box.minZ < border.minZ || box.maxZ > border.maxZ) return false
+        if (!withinBounds(box)) return false
 
         val minChunkX = floor(box.minX).toInt() shr 4
         val maxChunkX = floor(box.maxX).toInt() shr 4
@@ -154,6 +157,16 @@ internal class FlightPathfinder(
             }
         }
         return !level.getBlockCollisions(player, box).iterator().hasNext()
+            && level.getEntityCollisions(player, box).isEmpty()
+    }
+
+    fun isWithinBounds(point: Vec3): Boolean = withinBounds(body(point))
+
+    private fun withinBounds(box: AABB): Boolean {
+        val border = level.worldBorder
+        return box.minY >= level.minY && box.maxY <= level.maxY
+            && box.minX >= border.minX && box.maxX <= border.maxX
+            && box.minZ >= border.minZ && box.maxZ <= border.maxZ
     }
 
     private fun routeTo(goal: Node): MutableList<Vec3> {
@@ -193,11 +206,16 @@ internal class FlightPathfinder(
         return simplified
     }
 
+    private fun gridKey(x: Int, y2: Int, z: Int): Long =
+        ((x.toLong() and 0x1FFFFF) shl 42) or
+            ((y2.toLong() and 0x1FFFFF) shl 21) or (z.toLong() and 0x1FFFFF)
+
     private companion object {
         const val ARRIVE_DISTANCE = 0.12
         const val NODE_LIMIT = 8192
         const val FINAL_LINK_DISTANCE = 4.0
         const val LINE_SAMPLE_STEP = 0.3
+        const val MAX_LINK_DISTANCE = 64.0
         const val BISECT_STEPS = 5
         const val PLAN_TIME_BUDGET_NANOS = 8_000_000L
         const val LONG_PLAN_BUDGET_NANOS = 16_000_000L

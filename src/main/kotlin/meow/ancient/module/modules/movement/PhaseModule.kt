@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.inventory.InventoryUtil
@@ -82,15 +83,17 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
     private var blockPushUntil = 0
     private var blinkStarted = false
     private var blinkEntered = false
-    private var blinkNoPhysics = false
-    private var blinkPreviousNoPhysics = false
     private var blinkPreviousBox: AABB? = null
 
     fun isPreparingThrow() = isEnabled() && prepared != null
 
+    fun isBlinkCollisionActive(): Boolean =
+        isEnabled() && mode == "Blink" && blinkStarted && BlinkModule.isEnabled()
+
     fun getVanillaMotion(player: LocalPlayer): Vec3? {
         if (!isEnabled() || mode != "Vanilla" || player !== mc.player || mc.level == null || !player.isAlive
-            || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()) return null
+            || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()
+            || BaritoneIntegration.isControllingMovement(player)) return null
         if (mc.gui.screen() != null) return Vec3.ZERO
 
         val options = mc.options
@@ -135,9 +138,6 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         blinkStarted = false
         blinkEntered = false
         if (send) BlinkModule.endExternal() else BlinkModule.abortExternal()
-        val player = mc.player
-        if (blinkNoPhysics && player != null) player.noPhysics = blinkPreviousNoPhysics
-        blinkNoPhysics = false
         blinkPreviousBox = null
     }
 
@@ -156,20 +156,13 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
             blinkPreviousBox = current
             val colliding = level.getBlockCollisions(player, swept.deflate(0.02)).iterator().hasNext()
             if (colliding) blinkEntered = true
-            else if (blinkEntered) releaseBlink(send = true)
+            else if (blinkEntered || !blinkObstacleAhead(player, level)) releaseBlink(send = true)
             return
         }
-        if (!canBlink(player)) return
-        if (!player.onGround() && !player.verticalCollision) return
-        if (!player.input.hasForwardImpulse() && player.deltaMovement.horizontalDistanceSqr() < 1.0E-4) return
-        val direction = movementDirection(player) ?: return
-        if (!wallAhead(player, level, direction, searchRange)) return
+        if (!canBlink(player) || !blinkObstacleAhead(player, level)) return
         blinkStarted = true
         blinkEntered = false
         blinkPreviousBox = player.boundingBox
-        blinkPreviousNoPhysics = player.noPhysics
-        blinkNoPhysics = true
-        player.noPhysics = true
         BlinkModule.beginExternal()
         if (!BlinkModule.isEnabled()) releaseBlink(send = false)
     }
@@ -181,18 +174,33 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
             && !InventoryMoveModule.isInventoryActionSlowed()
 
     private fun movementDirection(player: LocalPlayer): Vec3? {
+        val options = mc.options
+        val forward = (if (options.keyUp.isDown) 1.0 else 0.0) - (if (options.keyDown.isDown) 1.0 else 0.0)
+        val strafe = (if (options.keyLeft.isDown) 1.0 else 0.0) - (if (options.keyRight.isDown) 1.0 else 0.0)
+        if (forward != 0.0 || strafe != 0.0) {
+            val yaw = Math.toRadians(player.yRot.toDouble()) + atan2(-strafe, forward)
+            return Vec3(-sin(yaw), 0.0, cos(yaw))
+        }
         val velocity = player.deltaMovement
-        val velocityLength = hypot(velocity.x, velocity.z)
-        if (velocityLength > 1.0E-3) return Vec3(velocity.x / velocityLength, 0.0, velocity.z / velocityLength)
-        val look = player.lookAngle
-        val lookLength = hypot(look.x, look.z)
-        if (lookLength < 1.0E-4) return null
-        return Vec3(look.x / lookLength, 0.0, look.z / lookLength)
+        val length = hypot(velocity.x, velocity.z)
+        return if (length > 1.0E-3) Vec3(velocity.x / length, 0.0, velocity.z / length) else null
+    }
+
+    private fun blinkObstacleAhead(player: LocalPlayer, level: ClientLevel): Boolean {
+        val direction = movementDirection(player)
+        if (direction != null && wallAhead(player, level, direction, searchRange)) return true
+        val vertical = when {
+            mc.options.keyShift.isDown -> -searchRange
+            mc.options.keyJump.isDown -> searchRange
+            else -> return false
+        }
+        val box = player.boundingBox.expandTowards(0.0, vertical, 0.0).deflate(0.002)
+        return level.getBlockCollisions(player, box).iterator().hasNext()
     }
 
     private fun wallAhead(player: LocalPlayer, level: ClientLevel, direction: Vec3, distance: Double): Boolean {
         val shift = direction.scale(distance)
-        val box = player.boundingBox.move(shift.x, 0.0, shift.z)
+        val box = player.boundingBox.expandTowards(shift.x, 0.0, shift.z).deflate(0.002)
         return level.getBlockCollisions(player, box).iterator().hasNext()
     }
 
@@ -234,6 +242,13 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         visual.beginTick()
         val player = mc.player ?: return
         val level = mc.level ?: return
+        if (BaritoneIntegration.isControllingMovement(player)) {
+            releaseBlink(send = true)
+            prepared = null
+            activeWindCharge = null
+            windChargeTicks = 0
+            return
+        }
         if (playerRef !== player || levelRef !== level) {
             reset()
             playerRef = player

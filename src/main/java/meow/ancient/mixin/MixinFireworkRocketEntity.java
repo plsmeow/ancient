@@ -1,5 +1,7 @@
 package meow.ancient.mixin;
 
+import java.util.OptionalInt;
+import meow.ancient.client.navigation.baritone.utils.accessor.IFireworkRocketEntity;
 import meow.ancient.client.util.rotation.MoveFixMode;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
@@ -7,16 +9,34 @@ import meow.ancient.module.modules.movement.ElytraBoosterModule;
 import meow.ancient.module.modules.movement.ElytraFlyModule;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.FireworkRocketEntity;
 import net.minecraft.world.phys.Vec3;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(FireworkRocketEntity.class)
-public abstract class MixinFireworkRocketEntity {
+public abstract class MixinFireworkRocketEntity implements IFireworkRocketEntity {
+    @Shadow @Final private static EntityDataAccessor<OptionalInt> DATA_ATTACHED_TO_TARGET;
+    @Shadow private LivingEntity attachedToEntity;
+
+    @Override
+    public LivingEntity getBoostedEntity() {
+        if (attachedToEntity == null) {
+            FireworkRocketEntity rocket = (FireworkRocketEntity) (Object) this;
+            OptionalInt target = rocket.getEntityData().get(DATA_ATTACHED_TO_TARGET);
+            if (target.isPresent() && rocket.level().getEntity(target.getAsInt()) instanceof LivingEntity living) {
+                attachedToEntity = living;
+            }
+        }
+        return attachedToEntity;
+    }
+
     @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
     private void redirectBoost(LivingEntity entity, Vec3 vanillaVelocity) {
         if (entity == Minecraft.getInstance().player) {

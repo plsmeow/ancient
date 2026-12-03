@@ -84,6 +84,13 @@ object RotationManager : Listener() {
             localPlayer.xRot = finalRot.pitch
         }
     }
+    fun setClientRotation(rotation: Rotation) {
+        val owner = ActionCoordinator.resolveOwner()
+        if (rotationOwner != owner.name || !ActionCoordinator.canAct(owner)) return
+        val player = mc.player ?: return
+        player.yRot = rotation.yaw
+        player.xRot = rotation.pitch
+    }
 
     fun resetImmediate() {
         currentRotation = null

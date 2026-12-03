@@ -35,3 +35,6 @@ accessible field net/minecraft/world/level/block/state/BlockBehaviour hasCollisi
 accessible field net/minecraft/client/KeyMapping key Lcom/mojang/blaze3d/platform/InputConstants$Key;
 accessible field net/minecraft/client/player/ClientInput moveVector Lnet/minecraft/world/phys/Vec2;
 mutable field net/minecraft/client/player/ClientInput moveVector Lnet/minecraft/world/phys/Vec2;
+
+accessible class net/minecraft/client/multiplayer/ClientChunkCache$Storage
+accessible class net/minecraft/world/level/chunk/PalettedContainer$Data

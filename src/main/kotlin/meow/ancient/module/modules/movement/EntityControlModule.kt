@@ -2,6 +2,7 @@ package meow.ancient.module.modules.movement
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.event.events.ClientDisconnectEvent
@@ -67,6 +68,7 @@ object EntityControlModule : Module(
     fun controls(entity: Entity): Boolean {
         if (!isEnabled()) return false
         val player = mc.player ?: return false
+        if (BaritoneIntegration.isControllingMovement(player)) return false
         if (mc.level == null || entity.level() !== mc.level || !player.isAlive || entity.isRemoved
             || !entity.isAlive || player.vehicle !== entity || player.rootVehicle !== entity) return false
         val controller = entity.controllingPassenger

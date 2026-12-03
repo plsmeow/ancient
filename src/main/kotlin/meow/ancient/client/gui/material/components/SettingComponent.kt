@@ -58,10 +58,10 @@ abstract class SettingComponent(val setting: Setting<*>) : GuiComponent {
         }
 
         var truncated = text
-        while (truncated.isNotEmpty() && font.width("$truncated...", textSize) > maxWidth) {
+        while (truncated.isNotEmpty() && font.width(truncated, textSize) > maxWidth) {
             truncated = truncated.dropLast(1)
         }
-        return FittedText("$truncated...", textSize)
+        return FittedText(truncated, textSize)
     }
 
     class MarqueeText {
@@ -99,27 +99,24 @@ abstract class SettingComponent(val setting: Setting<*>) : GuiComponent {
                 return
             }
 
-            if (!isHovered) {
+            val offset = if (!isHovered) {
                 scrollTime = 0f
-                val trimmed = fitStart(font, text, maxWidth, size)
-                font.drawString(matrix, trimmed, x, y, size, color, false, pipeline)
-                return
+                0f
+            } else {
+                val overflow = totalW - maxWidth
+                val pause = 0.7f
+                val travel = maxOf(1.25f, overflow / 32f)
+                val cycle = 2f * (pause + travel)
+                val delta = if (dt.isFinite()) dt.coerceIn(0f, 0.1f) else 0f
+                scrollTime = (scrollTime + delta) % cycle
+                when {
+                    scrollTime < pause -> 0f
+                    scrollTime < pause + travel -> overflow * ease((scrollTime - pause) / travel)
+                    scrollTime < 2f * pause + travel -> overflow
+                    else -> overflow * (1f - ease((scrollTime - 2f * pause - travel) / travel))
+                }
             }
 
-            val overflow = totalW - maxWidth
-            val pause = 0.7f
-            val travel = maxOf(1.25f, overflow / 32f)
-            val cycle = 2f * (pause + travel)
-            val delta = if (dt.isFinite()) dt.coerceIn(0f, 0.1f) else 0f
-            scrollTime = (scrollTime + delta) % cycle
-            val offset = when {
-                scrollTime < pause -> 0f
-                scrollTime < pause + travel -> overflow * ease((scrollTime - pause) / travel)
-                scrollTime < 2f * pause + travel -> overflow
-                else -> overflow * (1f - ease((scrollTime - 2f * pause - travel) / travel))
-            }
-
-            // Move the complete label at subpixel precision; clip instead of replacing whole characters.
             ScissorUtil.withScissor(x, y - 2f, maxWidth, font.getLineHeight(size) + 4f) {
                 font.drawString(matrix, text, x - offset, y, size, color, false, pipeline)
             }
@@ -130,15 +127,6 @@ abstract class SettingComponent(val setting: Setting<*>) : GuiComponent {
             return t * t * t * (t * (t * 6f - 15f) + 10f)
         }
 
-        private fun fitStart(font: Font, text: String, maxWidth: Float, size: Float): String {
-            var len = text.length
-            while (len > 0) {
-                val candidate = text.substring(0, len) + "…"
-                if (font.width(candidate, size) <= maxWidth) return candidate
-                len--
-            }
-            return ""
-        }
 
     }
 }

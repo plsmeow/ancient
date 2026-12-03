@@ -2,6 +2,8 @@ package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import meow.ancient.client.navigation.BaritoneIntegration;
+import meow.ancient.client.navigation.baritone.api.event.events.type.EventState;
 import meow.ancient.client.util.rotation.RotationManager;
 import meow.ancient.client.util.action.ActionCoordinator;
 import meow.ancient.client.util.inventory.SilentSwapUtil;
@@ -24,10 +26,13 @@ import net.minecraft.client.player.LocalPlayer;
 import meow.ancient.module.modules.player.NoPushModule;
 import meow.ancient.module.modules.player.PacketMineModule;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.player.Abilities;
+import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LocalPlayer.class)
@@ -43,14 +48,40 @@ public class MixinLocalPlayer {
         SilentSwapUtil.INSTANCE.onTickStart();
         RotationManager.INSTANCE.onPreUpdate();
         EventManager.INSTANCE.post(PlayerUpdateEvent.INSTANCE);
+        BaritoneIntegration.beforePlayerUpdate();
         RotationManager.INSTANCE.onPostUpdate();
         InventoryMoveModule.INSTANCE.applySlownessInput(((LocalPlayer) (Object) this).input);
         if (VelocityModule.INSTANCE.shouldFreezeTick()) ci.cancel();
     }
 
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/AbstractClientPlayer;tick()V", shift = At.Shift.AFTER))
+    private void ancient$baritonePlayerUpdate(CallbackInfo ci) {
+        BaritoneIntegration.playerUpdate((LocalPlayer) (Object) this, EventState.PRE);
+    }
+
     @Inject(method = "tick", at = @At("TAIL"))
     private void onTickEnd(CallbackInfo ci) {
         EventManager.INSTANCE.post(PlayerTickEndEvent.INSTANCE);
+    }
+
+    @Redirect(method = "aiStep", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Abilities;mayfly:Z"))
+    private boolean ancient$baritoneMayFly(Abilities abilities) {
+        return !BaritoneIntegration.isWalking((LocalPlayer) (Object) this) && abilities.mayfly;
+    }
+
+    @Redirect(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))
+    private boolean ancient$baritoneSprint(Input input) {
+        return BaritoneIntegration.sprint((LocalPlayer) (Object) this, input.sprint());
+    }
+
+    @Redirect(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;tryToStartFallFlying()Z"))
+    private boolean ancient$baritoneFallFlying(LocalPlayer player) {
+        return !BaritoneIntegration.isWalking(player) && player.tryToStartFallFlying();
+    }
+
+    @Inject(method = "rideTick", at = @At("HEAD"))
+    private void ancient$baritoneRideTick(CallbackInfo ci) {
+        BaritoneIntegration.ridingUpdate((LocalPlayer) (Object) this);
     }
 
     @Inject(method = "sendChanges", at = @At("HEAD"))
@@ -130,6 +161,12 @@ public class MixinLocalPlayer {
         if (flight != null) {
             player.setDeltaMovement(flight);
             original.call(type, flight);
+            return;
+        }
+        Vec3 baritoneMotion = BaritoneIntegration.motion(player);
+        if (baritoneMotion != null) {
+            player.setDeltaMovement(baritoneMotion);
+            original.call(type, baritoneMotion);
             return;
         }
         original.call(type, ScaffoldModule.INSTANCE.limitMovement(movement));

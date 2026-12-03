@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
@@ -44,6 +45,7 @@ object ElytraRecastModule : Module(
     @Commando(priority = -128)
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player ?: return
+        if (BaritoneIntegration.isControllingMovement(player)) return
         if (!rotations || !canRecast(player) || !mc.options.keyJump.isDown ||
             (!player.isFallFlying && player.onGround()) || ElytraFlyModule.isEnabled() ||
             ElytraBoosterModule.isGrimSteering() ||
@@ -62,6 +64,10 @@ object ElytraRecastModule : Module(
     fun onInputUpdate(input: ClientInput) {
         val player = mc.player ?: return
         if (!isEnabled() || player.input !== input || owner !== player) return
+        if (BaritoneIntegration.isControllingMovement(player)) {
+            recastInput.reset(player.isFallFlying, input.keyPresses.jump())
+            return
+        }
         val keys = input.keyPresses
         val jump = recastInput.jumpForTick(canRecast(player) && mc.options.keyJump.isDown,
             player.isFallFlying, player.onGround(), keys.jump(), player.lastSentInput.jump())
@@ -74,6 +80,11 @@ object ElytraRecastModule : Module(
     // Called after the entire LocalPlayer.aiStep, including landing and glide-state updates.
     fun onAfterMovement(player: LocalPlayer) {
         if (!isEnabled() || mc.player !== player) return
+        if (BaritoneIntegration.isControllingMovement(player)) {
+            owner = player
+            recastInput.reset(player.isFallFlying, player.input.keyPresses.jump())
+            return
+        }
         if (owner !== player) {
             owner = player
             recastInput.reset(player.isFallFlying, player.input.keyPresses.jump())

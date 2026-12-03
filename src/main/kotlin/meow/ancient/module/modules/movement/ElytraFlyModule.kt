@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.client.util.rotation.MoveFixMode
@@ -67,15 +68,25 @@ object ElytraFlyModule : Module(
             nextFireworkTick = tick
             return
         }
-        if (rotations && !PacketMineModule.hasTarget() &&
+        val baritoneFlying = BaritoneIntegration.isElytraFlying(player)
+        if (!baritoneFlying && rotations && !PacketMineModule.hasTarget() &&
             !(HitAuraModule.isEnabled() && HitAuraModule.currentTarget != null)) steer()
-        if (getMotion(player)?.lengthSqr() != 0.0) useFirework(player)
+        if (!baritoneFlying && getMotion(player)?.lengthSqr() != 0.0) useFirework(player)
     }
+
+    fun canControl(player: LocalPlayer): Boolean = isEnabled() && canFly(player)
+
+    fun usesFireworks(): Boolean = fireworks
+
+    fun controlledSpeeds(): Pair<Double, Double> = horizontalSpeed to verticalSpeed
 
     // Applied after vanilla glide physics, immediately before its setDeltaMovement and move calls.
     // Camera-relative WASD is normalized so diagonal movement has the same horizontal speed.
     fun getMotion(player: LocalPlayer): Vec3? {
         if (!isEnabled() || !canFly(player)) return null
+        if (BaritoneIntegration.isElytraFlying(player)) {
+            return BaritoneIntegration.elytraFlyMotion(player) ?: Vec3.ZERO
+        }
         val forward = forwardInput()
         val sideways = sidewaysInput()
         val vertical = verticalInput()

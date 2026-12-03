@@ -1,6 +1,7 @@
 package meow.ancient
 
 import meow.ancient.client.command.CommandManager
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.config.AutoSaveManager
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.client.gui.material.ThemeManager
@@ -38,6 +39,7 @@ object Ancient : ClientModInitializer {
 		}
 		ClientLifecycleEvents.CLIENT_STOPPING.register {
 			SlownessManager.clear()
+            BaritoneIntegration.shutdown()
 			stopNeuroRecording()
 			AutoSaveManager.saveAll()
 		}
@@ -45,6 +47,7 @@ object Ancient : ClientModInitializer {
 		ModuleManager.load()
 		CommandManager.load()
 		ConfigManager.loadLastConfig()
+        BaritoneIntegration.init()
 
 		Runtime.getRuntime().addShutdownHook(Thread {
 			stopNeuroRecording()

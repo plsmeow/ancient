@@ -59,8 +59,9 @@ object BlinkModule : Module(
     private enum class PendingAction { ATTACK, BREAK, PLACE, USE }
 
     private val cancelKey = keybind("Cancel Key", InputConstants.UNKNOWN.value)
-    private val limitTicks = number("Limit", 100.0, 1.0, 2000.0, 1.0, 0, "t")
-    private val limitMode = mode("Limit Mode", "Disable", listOf("Disable", "Restart"))
+    private val tickLimit = boolean("Tick Limit", true)
+    private val limitTicks = number("Limit", 100.0, 1.0, 2000.0, 1.0, 0, "t", isVisible = { tickLimit.value })
+    private val limitMode = mode("Limit Mode", "Disable", listOf("Disable", "Restart"), isVisible = { tickLimit.value })
     private val releaseOnAction = boolean("Release on Actions", true)
     private val renderOrigin = boolean("Origin Box", true)
     private val renderFill = boolean("Origin Fill", true, isVisible = { renderOrigin.value })
@@ -104,8 +105,10 @@ object BlinkModule : Module(
 
     fun beginExternal() {
         val wasEnabled = isEnabled()
-        if (!wasEnabled) setEnabled(true)
-        if (!wasEnabled) externalOwned = true
+        if (!wasEnabled) {
+            externalOwned = true
+            setEnabled(true, false)
+        }
         if (isEnabled() && !active && pendingAction == null) beginBlink()
     }
 
@@ -113,8 +116,7 @@ object BlinkModule : Module(
         if (active) release()
         pendingAction = null
         if (externalOwned) {
-            externalOwned = false
-            setEnabled(false)
+            setEnabled(false, false)
         } else if (isEnabled()) {
             beginBlink()
         }
@@ -127,8 +129,7 @@ object BlinkModule : Module(
         pendingAction = null
         originBox = null
         if (externalOwned) {
-            externalOwned = false
-            setEnabled(false)
+            setEnabled(false, false)
         }
     }
 
@@ -175,9 +176,9 @@ object BlinkModule : Module(
             return
         }
         ticks++
-        if (ticks < limitTicks.value.toInt()) return
+        if (!tickLimit.value || ticks < limitTicks.value.toInt()) return
         release()
-        if (limitMode.value == "Restart") beginBlink() else setEnabled(false)
+        if (limitMode.value == "Restart") beginBlink() else setEnabled(false, !externalOwned)
     }
 
     @Commando
@@ -254,7 +255,7 @@ object BlinkModule : Module(
             player.deltaMovement = Vec3.ZERO
             player.resetFallDistance()
         }
-        setEnabled(false)
+        setEnabled(false, !externalOwned)
     }
 
     private fun canResume(action: PendingAction): Boolean = when (action) {

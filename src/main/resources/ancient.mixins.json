@@ -2,7 +2,7 @@
     "required": true,
     "minVersion": "0.8",
     "package": "meow.ancient.mixin",
-    "compatibilityLevel": "JAVA_21",
+    "compatibilityLevel": "JAVA_25",
     "priority": 1337,
     "mixinPriority": 1337,
     "client": [
@@ -64,7 +64,17 @@
         "MixinLightmapRenderStateExtractor",
         "MixinItemStackLayerRenderState",
         "MixinEquipmentLayerRenderer",
-        "MixinChatLineRenderer"
+        "MixinChatLineRenderer",
+        "baritone.MixinBlockStateBase",
+        "baritone.MixinChunkStorage",
+        "baritone.MixinClientChunkCache",
+        "baritone.MixinClientPacketListener",
+        "baritone.MixinItemStack",
+        "baritone.MixinLootContextBuilder",
+        "baritone.MixinLootTable",
+        "baritone.MixinPalettedContainer",
+        "baritone.MixinPalettedContainerData",
+        "baritone.MixinVec3i"
     ],
     "mixins": [
     ],

@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
@@ -57,16 +58,16 @@ object NoWebModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player ?: return
         if (mc.level == null) return
-        if (player.isSpectator || player.abilities.flying) return
+        if (player.isSpectator || player.abilities.flying || InventoryMoveModule.isInventoryActionSlowed()) return
         if (!isInsideCobweb()) return
 
-        val forward = player.input.movementForward
-        val strafe = player.input.movementSideways
-        val up = mc.options.keyJump.isDown
-        val down = mc.options.keyShift.isDown
+        val forward = BaritoneIntegration.effectiveForward(player)
+        val strafe = BaritoneIntegration.effectiveSideways(player)
+        val up = BaritoneIntegration.effectiveJump(player)
+        val down = BaritoneIntegration.effectiveSneak(player)
         if (forward == 0.0f && strafe == 0.0f && !up && !down) return
 
-        val dir = inputDirection(forward, strafe, player.yRot)
+        val dir = inputDirection(forward, strafe, BaritoneIntegration.effectiveMovementYaw(player))
         val targetSpeed = 0.2873 * strength
         val y = if (up) upSpeed else if (down) -downSpeed else 0.0
         player.deltaMovement = Vec3(dir.x * targetSpeed, y, dir.z * targetSpeed)

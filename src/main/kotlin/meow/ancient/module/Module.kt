@@ -28,6 +28,10 @@ open class Module(
     }
 
     override fun setEnabled(value: Boolean) {
+        setEnabled(value, true)
+    }
+
+    protected fun setEnabled(value: Boolean, notify: Boolean) {
         if (value == enabled) return
 
         val previousState = enabled
@@ -44,7 +48,7 @@ open class Module(
         } finally {
             toggleDepth--
         }
-        if (outermost && enabled != previousState) {
+        if (notify && outermost && enabled != previousState) {
             HudNotificationCenter.moduleToggled(name, enabled)
             meow.ancient.module.modules.render.ClientSoundsModule.play(enabled)
         }
