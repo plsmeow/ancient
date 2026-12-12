@@ -106,7 +106,7 @@ class AttackExecutor(
         val grimRotation = if (strategy is Grim1204Rotation)
             grimAttackRotation(target) ?: return wait(WaitReason.ROTATION) else null
         // Packet-only Grim can prepare a hit without pointing the ordinary movement packets at it.
-        if ((rayTrace || strategy is Grim1204Rotation)
+        if ((rayTrace || strategy is Grim1204Rotation || strategy is NeuroRotation)
             && !lookingAt(target, range, throughWalls && !HitAuraModule.wallCheck, grimRotation)) return wait(WaitReason.ROTATION)
         return true
     }
@@ -253,7 +253,7 @@ class AttackExecutor(
                 }
             }
             // The actual accepted angle, rather than the prepared aim, authorizes the attack.
-            if ((rayTrace || grim != null) && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
+            if ((rayTrace || grim != null || neuro != null) && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
             gameMode.ensureHasSentCarriedItem()
             executed = sendAccepted(player, ServerboundAttackPacket(target.id))
             if (!executed) return wait(WaitReason.PRIORITY)

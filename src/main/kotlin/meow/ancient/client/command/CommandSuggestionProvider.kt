@@ -22,7 +22,7 @@ object CommandSuggestionProvider {
 
     fun getUsage(input: String): String? {
         val prefix = CommandManager.prefix
-        if (!input.startsWith(prefix)) return null
+        if (!CommandManager.matchesPrefix(input, prefix)) return null
         val commandName = CommandManager.parseTokens(input.substring(prefix.length)).firstOrNull() ?: return null
         val cmd = CommandManager.getCommand(commandName) ?: return null
         return "Usage: $prefix${cmd.syntax}"
@@ -30,7 +30,7 @@ object CommandSuggestionProvider {
 
     fun getSuggestions(input: String, cursor: Int): Suggestions? {
         val prefix = CommandManager.prefix
-        if (prefix.isEmpty() || !input.startsWith(prefix)) return null
+        if (!CommandManager.matchesPrefix(input, prefix)) return null
         val position = cursor.coerceIn(0, input.length)
         if (position < prefix.length) return Suggestions(StringRange.at(position), emptyList())
 
@@ -57,7 +57,7 @@ object CommandSuggestionProvider {
         if (quoted && position > start + 1 && input[position - 1] == '"') {
             end = position
         } else {
-            while ((start < position || position == prefix.length) && end < input.length && if (quoted) input[end] != '"' else !input[end].isWhitespace()) end++
+            while (end < input.length && if (quoted) input[end] != '"' else !input[end].isWhitespace()) end++
             if (quoted && end < input.length) end++
         }
         val range = StringRange.between(start, end)

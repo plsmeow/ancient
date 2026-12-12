@@ -1,7 +1,6 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
-import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.MovementInputEvent
@@ -38,7 +37,7 @@ object DragonFlyModule : Module(
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player
-        if (player == null || mc.level == null || !player.abilities.flying || BaritoneIntegration.isControllingMovement(player)) {
+        if (player == null || mc.level == null || !player.abilities.flying) {
             restoreFlyingSpeed()
             return
         }
@@ -63,7 +62,7 @@ object DragonFlyModule : Module(
     fun onInput(event: MovementInputEvent) {
         val player = mc.player ?: return
         if (mc.level == null || event.input !== player.input || !player.abilities.flying
-            || !instantMotion || AirStuckModule.isEnabled() || BaritoneIntegration.isControllingMovement(player)) return
+            || !instantMotion || AirStuckModule.isEnabled()) return
         if (InventoryMoveModule.isInventoryActionSlowed()) {
             InventoryMoveModule.applySlownessInput(event.input)
             return

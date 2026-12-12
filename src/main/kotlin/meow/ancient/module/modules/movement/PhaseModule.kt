@@ -1,7 +1,6 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
-import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.inventory.InventoryUtil
@@ -92,8 +91,7 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
 
     fun getVanillaMotion(player: LocalPlayer): Vec3? {
         if (!isEnabled() || mode != "Vanilla" || player !== mc.player || mc.level == null || !player.isAlive
-            || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()
-            || BaritoneIntegration.isControllingMovement(player)) return null
+            || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()) return null
         if (mc.gui.screen() != null) return Vec3.ZERO
 
         val options = mc.options
@@ -242,13 +240,6 @@ object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using fligh
         visual.beginTick()
         val player = mc.player ?: return
         val level = mc.level ?: return
-        if (BaritoneIntegration.isControllingMovement(player)) {
-            releaseBlink(send = true)
-            prepared = null
-            activeWindCharge = null
-            windChargeTicks = 0
-            return
-        }
         if (playerRef !== player || levelRef !== level) {
             reset()
             playerRef = player

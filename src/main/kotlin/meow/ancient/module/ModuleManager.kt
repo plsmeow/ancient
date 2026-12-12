@@ -26,6 +26,7 @@ import meow.ancient.module.modules.combat.AimAssistModule
 import meow.ancient.module.modules.movement.StepModule
 import meow.ancient.module.modules.movement.ScaffoldModule
 import meow.ancient.module.modules.movement.PhaseModule
+import meow.ancient.module.modules.movement.WindChargeAbuseModule
 import meow.ancient.module.modules.player.FastExpModule
 import meow.ancient.module.modules.movement.AirStuckModule
 import meow.ancient.module.modules.movement.ElytraBoosterModule
@@ -131,6 +132,7 @@ object ModuleManager : ILoadable {
             NoWebModule,
             StepModule,
             PhaseModule,
+            WindChargeAbuseModule,
             NoDelayModule,
             FastExpModule,
             ElytraHelperModule,

@@ -5,8 +5,7 @@ import meow.ancient.client.interfaces.ILoadable
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.PacketSendEvent
-import net.minecraft.network.protocol.game.ServerboundChatCommandPacket
-import net.minecraft.network.protocol.game.ServerboundChatCommandSignedPacket
+import meow.ancient.module.modules.render.HideModule
 import net.minecraft.network.protocol.game.ServerboundChatPacket
 import sweetie.evaware.flora.api.Commando
 
@@ -25,7 +24,6 @@ object CommandManager : ILoadable {
             ToggleCommand,
             ListCommand,
             PrefixCommand,
-            BaritonePrefixCommand,
             VClipCommand,
             HClipCommand,
             SayCommand,
@@ -49,13 +47,6 @@ object CommandManager : ILoadable {
         return commands.firstOrNull { cmd ->
             cmd.name.equals(lower, ignoreCase = true) || cmd.aliases.any { it.equals(lower, ignoreCase = true) }
         }
-    }
-
-    internal fun commandName(input: String, offset: Int): String? {
-        var start = offset
-        while (start < input.length && input[start].isWhitespace()) start++
-        val match = tokenPattern.find(input, start) ?: return null
-        return match.groups[1]?.value ?: match.groups[2]?.value
     }
 
     fun parseTokens(input: String): List<String> {
@@ -93,17 +84,16 @@ object CommandManager : ILoadable {
         }
     }
 
+    fun matchesPrefix(input: String, prefix: String): Boolean =
+        prefix.isNotEmpty() && !input.startsWith('/') && input.startsWith(prefix)
+
     @Commando
     fun onPacketSend(event: PacketSendEvent) {
-        val input = when (val packet = event.packet) {
-            is ServerboundChatPacket -> packet.message
-            is ServerboundChatCommandPacket -> packet.command
-            is ServerboundChatCommandSignedPacket -> packet.command
-            else -> return
-        }
-        if (ClientCommandRouter.route(input) != null) {
-            event.cancel = true
-            ClientCommandRouter.execute(input)
-        }
+        if (HideModule.isActive) return
+        val packet = event.packet as? ServerboundChatPacket ?: return
+        val currentPrefix = prefix
+        if (!matchesPrefix(packet.message, currentPrefix)) return
+        event.cancel = true
+        execute(packet.message.substring(currentPrefix.length))
     }
 }

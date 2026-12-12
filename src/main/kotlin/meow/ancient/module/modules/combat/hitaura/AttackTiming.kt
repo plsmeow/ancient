@@ -24,30 +24,21 @@ internal object AttackTiming {
         !localSprinting && !serverSprinting && !movementSprinting
 }
 
-/** Aura.autoCrit/getAttackCooldown/getHitTicks from Pan4ur/ThunderHack-Recode (49c76bcc). */
+/** Aura crit policy and cooldown threshold from Pan4ur/ThunderHack-Recode (49c76bcc). */
 internal object ThunderHackTiming {
     const val COOLDOWN_THRESHOLD = 0.9f
-    const val HIT_TICKS = 11
-    const val PREPARATION_TICKS = 1
 
     fun requiresCrit(onlyCrits: Boolean, smartCrits: Boolean, smash: Boolean, blocked: Boolean,
                      jump: Boolean): Boolean =
         onlyCrits && !smash && !blocked && !(smartCrits && !jump)
 
-    fun critical(fall: Double, onGround: Boolean): Boolean =
-        !onGround && fall.isFinite() && fall > 0.0 && !(fall > 1.0 && fall < 1.14)
+    fun canPrepareCrit(onGround: Boolean, jump: Boolean): Boolean = !onGround || jump
+
+    fun canPrepareSprintReset(requiresCrit: Boolean, onGround: Boolean, jump: Boolean, geometryReady: Boolean): Boolean =
+        if (requiresCrit) canPrepareCrit(onGround, jump) else geometryReady
 
     fun charged(ticks: Int, attackSpeed: Double): Boolean =
         AttackTiming.charge(ticks, attackSpeed) >= COOLDOWN_THRESHOLD
-}
-
-internal class AttackTickClock {
-    private var remaining = 0
-
-    fun reset() { remaining = 0 }
-    fun tick() { if (remaining > 0) remaining-- }
-    fun clicked(ticks: Int) { remaining = ticks.coerceAtLeast(0) }
-    fun ready(ahead: Int = 0): Boolean = remaining <= ahead.coerceAtLeast(0)
 }
 
 /** Real time limits charge even when client ticks run faster or another accepted action resets it. */

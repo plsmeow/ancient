@@ -1,7 +1,6 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
-import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
@@ -83,47 +82,6 @@ object SpeedModule : Module(
 
     private val extrapolator = EntityExtrapolation()
 
-    fun isOverridingHorizontalSpeed(): Boolean = isEnabled() && mode != "Contact"
-
-    fun effectiveHorizontalSpeed(player: LocalPlayer? = mc.player): Double? {
-        if (!isEnabled()) return null
-        return when (mode) {
-            "Vanilla" -> {
-                var speed = vanillaSpeed * VANILLA_DEFAULT_SPEED
-                val speedEffect = player?.getEffect(MobEffects.SPEED)
-                if (speedEffect != null) {
-                    speed += speed * ((speedEffect.amplifier + 1) * 0.205)
-                }
-                speed
-            }
-            "MetaHVH" -> {
-                val base = metaHvhSpeed.toFloat()
-                val offhandName = player?.offhandItem?.hoverName?.string ?: ""
-                var applied = 0.0f
-                val speedEffect = player?.getEffect(MobEffects.SPEED)
-                if (speedEffect != null) {
-                    val amplifier = speedEffect.amplifier
-                    if (amplifier == 1) {
-                        applied = base * 1.155f
-                        if (offhandName.contains("Ломтик Дыни")) {
-                            applied = 0.41755f
-                        }
-                    } else if (amplifier == 0) {
-                        applied = base
-                    }
-                } else {
-                    applied = base * 0.68f
-                }
-                if (player?.hasEffect(MobEffects.SLOWNESS) == true) {
-                    applied *= 0.835f
-                }
-                applied.toDouble()
-            }
-            "Vulcan" -> 0.40
-            else -> null
-        }
-    }
-
     fun targetSearchRange(): Double =
         if (isEnabled() && ((mode == "Vanilla" && targetMode != "Off") || (mode == "MetaHVH" && metaHvhTarget))) {
             Double.POSITIVE_INFINITY
@@ -185,10 +143,7 @@ object SpeedModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!inGame || InventoryMoveModule.isInventoryActionSlowed() || (NoWebModule.isEnabled() && NoWebModule.isInsideCobweb())) return
-        val player = mc.player ?: return
-        if (BaritoneIntegration.isControllingFlight(player) ||
-            BaritoneIntegration.isPaused() && meow.ancient.client.navigation.AncientBaritone.api.getPathingBehavior().hasPath()) return
+        if (!inGame) return
         when (mode) {
             "Vulcan" -> handleVulcan()
             "Vanilla" -> handleVanilla()
@@ -205,13 +160,6 @@ object SpeedModule : Module(
         if (speedEffect != null) {
             val value = (speedEffect.amplifier + 1) * 0.205
             speed += speed * value
-        }
-        if (BaritoneIntegration.isWalking(player) && !BaritoneIntegration.isPaused()) {
-            renderTarget = null
-            renderPredicted = null
-            renderLeaveTarget = null
-            BaritoneIntegration.speedMovement(player, speed)?.let { player.deltaMovement = it }
-            return
         }
 
         renderTarget = null
@@ -379,14 +327,6 @@ object SpeedModule : Module(
 
     private fun handleVulcan() {
         val player = mc.player ?: return
-        if (BaritoneIntegration.isWalking(player) && !BaritoneIntegration.isPaused()) {
-            if (BaritoneIntegration.shouldPauseVulcanSpeed(player)) return
-            if (!player.onGround() || player.horizontalCollision) return
-            val motion = BaritoneIntegration.speedMovement(player, 0.40) ?: return
-            player.jumpFromGround()
-            player.deltaMovement = Vec3(motion.x, 0.1, motion.z)
-            return
-        }
         if (vulcanOnlyWhileMoving && !MoveUtil.isMoving()) return
         if (!player.onGround() || player.horizontalCollision) return
         if (mc.options.keyJump.isDown) return
@@ -424,10 +364,6 @@ object SpeedModule : Module(
 
         if (!player.onGround()) {
             applied *= 1.435f
-        }
-        if (BaritoneIntegration.isWalking(player) && !BaritoneIntegration.isPaused()) {
-            BaritoneIntegration.speedMovement(player, applied.toDouble())?.let { player.deltaMovement = it }
-            return
         }
 
         if (metaHvhTarget) {
@@ -479,12 +415,6 @@ object SpeedModule : Module(
 
         val motionBoost = boost * 0.01 * contactCount
         if (motionBoost <= 0.0) return
-        if (BaritoneIntegration.isWalking(player) && !BaritoneIntegration.isPaused()) {
-            val velocity = player.deltaMovement
-            val speed = hypot(velocity.x, velocity.z) + motionBoost
-            BaritoneIntegration.speedMovement(player, speed)?.let { player.deltaMovement = it }
-            return
-        }
 
         val nearest = if (onlyWithAura && auraTarget != null) auraTarget else findNearestTarget(targetRange, player, level)
         if (nearest == null) return

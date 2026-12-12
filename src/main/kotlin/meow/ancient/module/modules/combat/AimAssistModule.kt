@@ -81,12 +81,17 @@ object AimAssistModule : Module(
 
     @Commando
     private fun onUpdate(event: PlayerUpdateEvent) {
-        val player = mc.player ?: return
+        val player = mc.player ?: run {
+            neuroRotation.reset()
+            return
+        }
+        if (mode != "Neuro") neuroRotation.reset()
 
         if (onlyMouse) {
             val mouseActive = mc.options.keyAttack.isDown || mc.options.keyUse.isDown
             if (!mouseActive) {
                 lastMouseActive = false
+                neuroRotation.reset()
                 return
             }
             if (!lastMouseActive) {
@@ -98,7 +103,10 @@ object AimAssistModule : Module(
         val target = targetSelector.updateTarget(
             range, fov.toFloat(), TargetPriority.DISTANCE, TargetMode.SWITCH,
             targetsSetting, false, true
-        ) ?: return
+        ) ?: run {
+            neuroRotation.reset()
+            return
+        }
 
         val aimPoint = target.position().add(0.0, target.eyeHeight * 0.9, 0.0)
         val ideal = RotationUtil.getRotationToVec(aimPoint, player.eyePosition)
@@ -107,7 +115,7 @@ object AimAssistModule : Module(
         val deltaPitch = ideal.pitch - current.pitch
         val totalAngle = sqrt(deltaYaw * deltaYaw + deltaPitch * deltaPitch)
 
-        if (totalAngle < 0.5f) return
+        if (mode != "Neuro" && totalAngle < 0.5f) return
 
         val result = when (mode) {
             "Simple" -> calculateSimple(current, deltaYaw, deltaPitch)
@@ -196,6 +204,7 @@ object AimAssistModule : Module(
     override fun onDisable() {
         super.onDisable()
         resetHumanizeState()
+        neuroRotation.reset()
         tickCounter = 0
         targetSelector.reset()
     }

@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.combat.CritTimings
 import meow.ancient.client.util.combat.ServerCritState
 import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
+import net.minecraft.client.player.LocalPlayer
 
 class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
     fun reset() {}
@@ -18,23 +19,23 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         if (smashReady || !onlyCrits) return true
         val player = mc.player ?: return false
         if (!requiresCritical(player, onlyCrits, smartCrits, smashReady)) return true
-        if (thunderHackTiming) return ThunderHackTiming.critical(player.fallDistance, player.onGround())
-        val sprintWillStop = sprintResetMode == SprintResetMode.PACKET
-            || sprintResetMode != SprintResetMode.OFF && !player.isSprinting
-        if (CritTimings.critNow(player, sprintWillStop)) return true
-        return false
+        val sprintWillStop = sprintResetMode != SprintResetMode.OFF &&
+            (thunderHackTiming || sprintResetMode == SprintResetMode.PACKET || !player.isSprinting)
+        return CritTimings.critNow(player, sprintWillStop)
     }
 
     fun shouldPrepareAttack(onlyCrits: Boolean, smartCrits: Boolean, smashReady: Boolean = false): Boolean {
         if (smashReady || !onlyCrits) return true
         val player = mc.player ?: return false
         if (!requiresCritical(player, onlyCrits, smartCrits, smashReady)) return true
-        return !player.onGround() || player.input.keyPresses.jump()
+        return ThunderHackTiming.canPrepareCrit(player.onGround(), isJumping(player))
     }
 
-    private fun requiresCritical(player: net.minecraft.client.player.LocalPlayer, onlyCrits: Boolean,
-                                 smartCrits: Boolean, smash: Boolean): Boolean {
-        val jump = mc.options.keyJump.isDown || player.input.keyPresses.jump()
+    private fun isJumping(player: LocalPlayer): Boolean =
+        mc.options.keyJump.isDown || player.input.keyPresses.jump()
+
+    private fun requiresCritical(player: LocalPlayer, onlyCrits: Boolean, smartCrits: Boolean, smash: Boolean): Boolean {
+        val jump = isJumping(player)
         val blocked = CritTimings.isCritBlocked(player)
         if (thunderHackTiming) return ThunderHackTiming.requiresCrit(onlyCrits, smartCrits, smash, blocked, jump)
         return AttackTiming.requiresCrit(onlyCrits, smartCrits, smash, blocked, player.onGround(), jump,
@@ -47,9 +48,13 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         return CritTimings.shouldStopSprinting(player, willClickNextTick)
     }
 
-    fun shouldPrepareSprintReset(onlyCrits: Boolean, smartCrits: Boolean, ready: Boolean, smash: Boolean): Boolean {
+    fun shouldPrepareSprintReset(
+        onlyCrits: Boolean, smartCrits: Boolean, ready: Boolean, smash: Boolean, geometryReady: Boolean
+    ): Boolean {
         if (!ready) return false
         val player = mc.player ?: return false
-        return !requiresCritical(player, onlyCrits, smartCrits, smash) || CritTimings.shouldStopSprinting(player, true)
+        return ThunderHackTiming.canPrepareSprintReset(
+            requiresCritical(player, onlyCrits, smartCrits, smash), player.onGround(), isJumping(player), geometryReady
+        )
     }
 }

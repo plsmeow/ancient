@@ -17,16 +17,10 @@ import kotlin.math.roundToLong
 class ClickerProcessor(private val thunderHackTiming: Boolean = false) {
     private val clock = AttackClickClock()
     private val cooldown = AttackCooldownClock()
-    private val hitDelay = AttackTickClock()
 
     fun reset() {
         clock.reset()
         cooldown.reset()
-        hitDelay.reset()
-    }
-
-    fun onUpdate() {
-        hitDelay.tick()
     }
 
     fun onPacketSent(packet: Packet<*>) {
@@ -50,14 +44,13 @@ class ClickerProcessor(private val thunderHackTiming: Boolean = false) {
         if (!inGame) return false
         val localPlayer = mc.player ?: return false
         val ticksAhead = if (preparingNextAttack)
-            predictionTicks.coerceIn(1, AttackTiming.SPRINT_PREPARATION_TICKS) else 0
+            predictionTicks.coerceAtLeast(1) else 0
         val lookahead = ticksAhead * 50_000_000L
         val now = System.nanoTime()
         if (!clock.ready(now, lookahead)) return false
 
         return when (clickMode) {
             ClickMode.MODE_1_9 -> {
-                if (thunderHackTiming && !hitDelay.ready(ticksAhead)) return false
                 val actual = localPlayer.getAttribute(Attributes.ATTACK_SPEED) ?: return false
                 val speed = if (weapon == null || ItemStack.matches(weapon, localPlayer.mainHandItem)) actual.value else {
                     PacketMineToolSpeed.attributeValue(actual, Attributes.ATTACK_SPEED, localPlayer.mainHandItem, weapon)
@@ -82,7 +75,6 @@ class ClickerProcessor(private val thunderHackTiming: Boolean = false) {
     ) {
         val delay = if (clickMode == ClickMode.MODE_1_8) computeNext18Delay(cps, randomize, randomSpread) else 45L
         clock.clicked(System.nanoTime(), delay)
-        if (thunderHackTiming && clickMode == ClickMode.MODE_1_9) hitDelay.clicked(ThunderHackTiming.HIT_TICKS)
     }
 
     private fun computeNext18Delay(cps: Double, randomize: Boolean, randomSpread: Double): Long {

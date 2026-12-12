@@ -8,18 +8,6 @@
 
 NextGen версия Ancient Client.
 
-## Модули движения
-
-- **Speed → Vanilla / MetaHVH → HvH Target**: `HVH Search Range` расширяет поиск цели HitAura, не увеличивая дальность наведения или удара.
-- **Fly Target**: плавно летит к цели HitAura (или ближайшему игроку вне друзей и ботов) с предиктом Simple/Extrapolation, рендером пути и облетом препятствий. Работает автономно или совместно с `Flight`.
-- **Phase → Vanilla**: движение сквозь блоки без жемчуга или ветряного заряда. `Horizontal Speed` задаёт скорость WASD, `Rise Speed` — подъём по пробелу, `Descend Speed` — спуск по Shift.
-
-## Конфигурация
-
-Клиент хранит конфигурации и данные глобально вне каталога игры:
-- **Linux / macOS**: `~/.config/.ancient`
-- **Windows**: `%LOCALAPPDATA%\Microsoft\Windows\.ancient` со скрытым системным атрибутом.
-
 ## Требования
 
 - Minecraft **26.3**

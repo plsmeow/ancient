@@ -64,17 +64,7 @@
         "MixinLightmapRenderStateExtractor",
         "MixinItemStackLayerRenderState",
         "MixinEquipmentLayerRenderer",
-        "MixinChatLineRenderer",
-        "baritone.MixinBlockStateBase",
-        "baritone.MixinChunkStorage",
-        "baritone.MixinClientChunkCache",
-        "baritone.MixinClientPacketListener",
-        "baritone.MixinItemStack",
-        "baritone.MixinLootContextBuilder",
-        "baritone.MixinLootTable",
-        "baritone.MixinPalettedContainer",
-        "baritone.MixinPalettedContainerData",
-        "baritone.MixinVec3i"
+        "MixinChatLineRenderer"
     ],
     "mixins": [
     ],

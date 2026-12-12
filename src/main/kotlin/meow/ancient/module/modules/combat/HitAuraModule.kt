@@ -230,6 +230,15 @@ object HitAuraModule : Module(
         nameMapper = { it.displayName },
         description = ""
     )
+    val neuroSpeed by number(
+        name = "Neuro Speed",
+        value = 1.0,
+        min = 0.1,
+        max = 2.0,
+        step = 0.05,
+        precision = 2,
+        isVisible = { rotationMode == RotationMode.NEURO }
+    )
     val neuroSnap by boolean(
         name = "Neuro Snap",
         value = false,
@@ -259,7 +268,7 @@ object HitAuraModule : Module(
         precision = 0,
         unit = "°",
         description = "",
-        isVisible = { rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 }
+        isVisible = { rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 && rotationMode != RotationMode.NEURO }
     )
     val gcdFix by boolean(
         name = "GCD Fix",
@@ -404,7 +413,6 @@ object HitAuraModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         attackExecutor.cancelPreparation(releaseWeapon = false)
         predictedAimPoint = null
-        clickerProcessor.onUpdate()
         sprintResetProcessor.onUpdate()
         if (!ActionCoordinator.canAct(this)) {
             attackExecutor.cancelPreparation()
@@ -466,7 +474,8 @@ object HitAuraModule : Module(
                 false
             }
 
-            val readyNextAttack = attackExecutor.shouldPrepareAttack(
+            val sprintLead = AttackTiming.SPRINT_PREPARATION_TICKS
+            val sprintWindow = attackExecutor.shouldPrepareAttack(
                 target = target,
                 attackRange = maxReach,
                 clickMode = cMode,
@@ -475,7 +484,7 @@ object HitAuraModule : Module(
                 cpsSpread = cpsSpread,
                 onlyCrits = onlyCrits,
                 smartCrits = smartCrits,
-                ticksAhead = ThunderHackTiming.PREPARATION_TICKS
+                ticksAhead = sprintLead
             )
             val overrideAimPoint = if (elytraTarget && player.isFallFlying && elytraPredict) {
                 val targetVel = target.deltaMovement
@@ -501,7 +510,7 @@ object HitAuraModule : Module(
                 rotationSpeed = rotationSpeed.toFloat(),
                 gcdEnabled = gcdFix,
                 moveFixMode = moveFixMode,
-                shouldSnapNow = readyNextAttack,
+                shouldSnapNow = sprintWindow,
                 overrideAimPoint = overrideAimPoint,
                 visibilityRange = effectiveAimRange
             )
@@ -510,10 +519,9 @@ object HitAuraModule : Module(
                 && rotMode != RotationMode.GRIM_1204
             // Check the accepted pose; packet-only Grim checks its prepared ray before spoofing it.
             val geometryReady = attackExecutor.geometryReady(target, maxReach, enforceRayTrace, throughWalls)
-            val prepareSprint = !attackExecutor.isBreakingShield(target) && weaponPrepared && geometryReady
+            val prepareSprint = !attackExecutor.isBreakingShield(target) && weaponPrepared
                 && criticalProcessor.shouldPrepareSprintReset(
-                    onlyCrits, smartCrits, readyNextAttack,
-                    AutoMaceModule.isSmashReady(ThunderHackTiming.PREPARATION_TICKS)
+                    onlyCrits, smartCrits, sprintWindow, AutoMaceModule.isSmashReady(sprintLead), geometryReady
                 )
             if (prepareSprint) sprintResetProcessor.prepareAttack(sprintMode, true)
             else sprintResetProcessor.cancelPreparation()
@@ -525,8 +533,8 @@ object HitAuraModule : Module(
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
+            if (!geometryReady) return@safeRun
             try {
-                if (!geometryReady) return@safeRun
                 if (!attackExecutor.shouldPrepareAttack(target, maxReach, cMode, cps, cpsRandomization,
                         cpsSpread, onlyCrits, smartCrits, 0, sprintMode)) return@safeRun
                 if (!attackExecutor.prepareAttack(target, maxReach)) return@safeRun
@@ -562,7 +570,6 @@ object HitAuraModule : Module(
             sprintResetProcessor.reset()
             return
         }
-        // Publish the stop for next tick's attack; attacks themselves run before physics.
         sprintResetProcessor.onPreMovement()
     }
 

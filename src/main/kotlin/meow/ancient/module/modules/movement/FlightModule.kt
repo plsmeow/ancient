@@ -1,7 +1,6 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
-import meow.ancient.client.navigation.BaritoneIntegration
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
@@ -59,7 +58,7 @@ object FlightModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         val player = mc.player ?: return
-        if (FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla") || BaritoneIntegration.isControllingMovement(player)) {
+        if (FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
             movementOverridden = true
             return
         }

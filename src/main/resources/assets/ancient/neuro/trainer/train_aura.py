@@ -10,7 +10,7 @@ os.environ["PYTHONWARNINGS"] = "ignore"
 warnings.filterwarnings("ignore")
 import numpy as np
 
-from common import (MIX, compare, detector_auc, export, quantize, runs_of, squash, step,
+from common import (MIX, compare, detector_auc, export, squash, step,
                     stream_stats, train_policy, unsquash, verify, windows, wrap)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -24,8 +24,8 @@ MIN_LEN = 24
 FREEZE_CUT = 40
 MAX_RUN = float(FREEZE_CUT)
 ERROR_STEPS = 65
-DEFAULTS = (0.70, 4, 0.45)
-KNOB = (DEFAULTS, (0.70, 1, 0.45), (0.70, 8, 0.45), (0.70, 4, 1.00))
+TEMPERATURE = 0.85
+OFFSET_SCALE = 0.45
 
 NUMERIC = ("gcd", "yaw", "pitch", "dyaw", "dpitch", "rx", "ry", "rz", "bw", "bh", "dist", "on", "atk")
 COLUMNS = ("t", "clean", "has", "tid") + NUMERIC
@@ -63,7 +63,7 @@ def geometry(rows):
 
     return dict(
         dyaw=dyaw, dpitch=dpitch, gcd=col("gcd"), dist=col("dist"), on=col("on"),
-        since=since, run=run,
+        since=since, run=run, yaw=yaw, pitch=pitch, target_yaw=tyaw, target_pitch=tpitch,
         size_yaw=np.maximum(np.degrees(np.arctan2(bw / 2.0, flat)), MIN_SIZE),
         size_pitch=np.maximum(np.degrees(np.arctan2(bh / 2.0, flat)), MIN_SIZE),
         ey=wrap(tyaw - yaw), ep=tpitch - pitch,
@@ -234,72 +234,155 @@ def quantile(table, u):
     return float(table[i] + (table[i + 1] - table[i]) * (q - i))
 
 
-def rollout(model, episode, rng, temp=1.0, keep=1, scale=0.0, error=None):
+class Controller:
+    def __init__(self, rng, error):
+        self.rng = rng
+        self.error = error
+        self.desired_offset_yaw = self.desired_offset_pitch = 0.0
+        self.offset_ticks = 0
+        self.pick_offset()
+        self.offset_yaw = self.desired_offset_yaw
+        self.offset_pitch = self.desired_offset_pitch
+        self.noise_yaw = float(rng.standard_normal())
+        self.noise_pitch = float(rng.standard_normal())
+        self.velocity_yaw = self.velocity_pitch = 0.0
+        self.acceleration_yaw = self.acceleration_pitch = 0.0
+        self.remainder_yaw = self.remainder_pitch = 0.0
+        self.frozen_ticks = 0
+
+    def pick_offset(self):
+        radius = min(max(OFFSET_SCALE * quantile(self.error, self.rng.random()), 0.0), 0.6)
+        angle = self.rng.random() * 2.0 * math.pi
+        self.desired_offset_yaw = radius * math.cos(angle)
+        self.desired_offset_pitch = radius * math.sin(angle)
+        self.offset_ticks = int(self.rng.integers(8, 21))
+
+    @staticmethod
+    def limit_vector(yaw, pitch, cap):
+        magnitude = math.hypot(yaw, pitch)
+        if magnitude > cap:
+            scale = cap / magnitude
+            return yaw * scale, pitch * scale
+        return yaw, pitch
+
+    @staticmethod
+    def limit_speed(yaw, pitch, yaw_cap, pitch_cap):
+        magnitude = math.hypot(yaw / yaw_cap, pitch / pitch_cap)
+        if magnitude > 1.0:
+            return yaw / magnitude, pitch / magnitude
+        return yaw, pitch
+
+    def advance(self, output, current_pitch, ey, ep, vy, vp, size_yaw, size_pitch,
+                gcd, speed=1.0):
+        mu, sigma, freeze, rho, weight = output
+        size_yaw, size_pitch = max(size_yaw, MIN_SIZE), max(size_pitch, MIN_SIZE)
+        gcd = gcd if math.isfinite(gcd) and gcd > 0.0 else 0.015
+        speed = min(max(speed, 0.1), 2.0)
+        yaw_cap, pitch_cap = 55.0 * speed, 32.0 * speed
+        acceleration_cap, jerk_cap = 8.0 * speed, 4.0 * speed
+
+        self.offset_ticks -= 1
+        if self.offset_ticks <= 0:
+            self.pick_offset()
+        self.offset_yaw += 0.12 * (self.desired_offset_yaw - self.offset_yaw)
+        self.offset_pitch += 0.12 * (self.desired_offset_pitch - self.offset_pitch)
+        self.noise_yaw = 0.6 * self.noise_yaw + 0.8 * self.rng.standard_normal()
+        self.noise_pitch = 0.6 * self.noise_pitch + 0.8 * self.rng.standard_normal()
+
+        pick = self.rng.random() * float(weight.sum())
+        component = len(weight) - 1
+        for index, probability in enumerate(weight):
+            pick -= float(probability)
+            if pick < 0.0:
+                component = index
+                break
+        correlation = float(rho[component])
+        zy = self.noise_yaw
+        zp = correlation * zy + math.sqrt(max(0.0, 1.0 - correlation * correlation)) * self.noise_pitch
+        sampled_yaw = squash(mu[component, 0] + TEMPERATURE * sigma[component, 0] * zy, LIMITS[0])
+        sampled_pitch = squash(mu[component, 1] + TEMPERATURE * sigma[component, 1] * zp, LIMITS[1])
+
+        control_yaw = ey - self.offset_yaw * size_yaw
+        control_pitch = ep - self.offset_pitch * size_pitch
+        recovery = min(max((math.hypot(control_yaw / size_yaw, control_pitch / size_pitch) - 1.0) / 3.0,
+                           0.0), 1.0)
+        desired_yaw = (sampled_yaw + recovery * (control_yaw * 0.35 - sampled_yaw)) * speed
+        desired_pitch = (sampled_pitch + recovery * (control_pitch * 0.35 - sampled_pitch)) * speed
+        if (abs(ey) <= size_yaw and abs(ep) <= size_pitch
+                and math.hypot(vy / size_yaw, vp / size_pitch) < 0.35
+                and self.frozen_ticks < FREEZE_CUT and self.rng.random() < freeze):
+            desired_yaw = desired_pitch = 0.0
+        desired_yaw, desired_pitch = self.limit_speed(desired_yaw, desired_pitch, yaw_cap, pitch_cap)
+        acceleration_yaw, acceleration_pitch = self.limit_vector(
+            desired_yaw - self.velocity_yaw, desired_pitch - self.velocity_pitch, acceleration_cap)
+        jerk_yaw, jerk_pitch = self.limit_vector(
+            acceleration_yaw - self.acceleration_yaw,
+            acceleration_pitch - self.acceleration_pitch, jerk_cap)
+        acceleration_yaw, acceleration_pitch = self.limit_vector(
+            self.acceleration_yaw + jerk_yaw, self.acceleration_pitch + jerk_pitch, acceleration_cap)
+        proposed_yaw, proposed_pitch = self.limit_speed(
+            self.velocity_yaw + acceleration_yaw, self.velocity_pitch + acceleration_pitch,
+            yaw_cap, pitch_cap)
+
+        requested_yaw = proposed_yaw + self.remainder_yaw
+        requested_pitch = proposed_pitch + self.remainder_pitch
+        yaw_counts = math.floor(requested_yaw / gcd + 0.5)
+        pitch_counts = math.floor(requested_pitch / gcd + 0.5)
+        self.remainder_yaw = requested_yaw - yaw_counts * gcd
+        self.remainder_pitch = requested_pitch - pitch_counts * gcd
+        min_pitch_counts = math.ceil((-90.0 - current_pitch) / gcd)
+        max_pitch_counts = math.floor((90.0 - current_pitch) / gcd)
+        pitch_counts = min(max(pitch_counts, min_pitch_counts), max_pitch_counts)
+        applied_yaw, applied_pitch = yaw_counts * gcd, pitch_counts * gcd
+        if ((pitch_counts <= min_pitch_counts and self.remainder_pitch < 0.0)
+                or (pitch_counts >= max_pitch_counts and self.remainder_pitch > 0.0)):
+            self.remainder_pitch = 0.0
+        self.acceleration_yaw = applied_yaw - self.velocity_yaw
+        self.acceleration_pitch = applied_pitch - self.velocity_pitch
+        self.velocity_yaw, self.velocity_pitch = applied_yaw, applied_pitch
+        self.frozen_ticks = min(self.frozen_ticks + 1, FREEZE_CUT) \
+            if applied_yaw == 0.0 and applied_pitch == 0.0 else 0
+        return applied_yaw, applied_pitch
+
+
+def rollout(model, episode, rng, error, speed=1.0):
     n = len(episode["ey"])
-    gcd = episode["gcd"][0]
     ey, ep = np.zeros(n), np.zeros(n)
     dyaw, dpitch = np.zeros(n), np.zeros(n)
     ey[:3], ep[:3] = episode["ey"][:3], episode["ep"][:3]
-    dyaw[:3], dpitch[:3] = episode["dyaw"][:3], episode["dpitch"][:3]
-    hidden, run = None, 0.0
+    yaw, pitch = float(episode["yaw"][2]), float(episode["pitch"][2])
+    hidden = None
+    controller = Controller(rng, error)
     for i in range(3, n):
         on = 1.0 if abs(ey[i - 1]) <= episode["size_yaw"][i - 1] \
                     and abs(ep[i - 1]) <= episode["size_pitch"][i - 1] else 0.0
         s = state_of(episode, i, ey[i - 1], ep[i - 1], ey[i - 2], ep[i - 2],
-                     dyaw[i - 1], dpitch[i - 1], dyaw[i - 2], dpitch[i - 2], on, run)
+                     dyaw[i - 1], dpitch[i - 1], dyaw[i - 2], dpitch[i - 2], on,
+                     controller.frozen_ticks)
         mu, sigma, freeze, rho, weight, hidden = step(model, features(*s), hidden)
-
-        drift_yaw = wrap(ey[i - 1] + episode["vyaw"][i])
-        drift_pitch = ep[i - 1] + episode["vpitch"][i]
-        forced = run >= MAX_RUN
-        if not forced and rng.random() < freeze:
-            step_yaw, step_pitch = 0.0, 0.0
-        else:
-            want = scale * quantile(error, rng.random()) if error is not None else 0.0
-            size_yaw = max(episode["size_yaw"][i], 1e-3)
-            size_pitch = max(episode["size_pitch"][i], 1e-3)
-            edges = np.cumsum(weight)
-            best = None
-            for _ in range(keep):
-                m = min(int(np.searchsorted(edges, rng.random() * edges[-1])), len(weight) - 1)
-                blend = math.sqrt(max(0.0, 1.0 - rho[m] * rho[m]))
-                zy = rng.standard_normal()
-                zp = rho[m] * zy + blend * rng.standard_normal()
-                move = (float(quantize(squash(mu[m, 0] + temp * sigma[m, 0] * zy, LIMITS[0]), gcd)),
-                        float(quantize(squash(mu[m, 1] + temp * sigma[m, 1] * zp, LIMITS[1]), gcd)))
-                left = abs(math.hypot(wrap(drift_yaw - move[0]) / size_yaw,
-                                      (drift_pitch - move[1]) / size_pitch) - want)
-                if best is None or left < best[0]:
-                    best = (left, move)
-            step_yaw, step_pitch = best[1]
-
-        if forced and step_yaw == 0.0 and step_pitch == 0.0:
-            if abs(drift_yaw) >= abs(drift_pitch):
-                step_yaw = math.copysign(gcd, drift_yaw)
-            else:
-                step_pitch = math.copysign(gcd, drift_pitch)
-
-        run = run + 1 if step_yaw == 0.0 and step_pitch == 0.0 else 0.0
+        step_yaw, step_pitch = controller.advance(
+            (mu, sigma, freeze, rho, weight), pitch,
+            wrap(episode["target_yaw"][i] - yaw), episode["target_pitch"][i] - pitch,
+            episode["vyaw"][i], episode["vpitch"][i],
+            episode["size_yaw"][i], episode["size_pitch"][i], episode["gcd"][i], speed)
+        yaw = wrap(yaw + step_yaw)
+        pitch += step_pitch
         dyaw[i], dpitch[i] = step_yaw, step_pitch
-        ey[i] = wrap(drift_yaw - step_yaw)
-        ep[i] = drift_pitch - step_pitch
+        ey[i] = wrap(episode["target_yaw"][i] - yaw)
+        ep[i] = episode["target_pitch"][i] - pitch
     return dyaw, dpitch, ey, ep
 
 
 def measure(model, episodes, error, real):
-    print(f"\n{'Доводка':>9}{'Сэмплов':>9}{'Темп':>7}{'на цели':>10}{'AUC':>8}")
-    out = []
-    for row, (temp, keep, scale) in enumerate(KNOB, start=1):
-        rng = np.random.default_rng(row)
-        parts = [rollout(model, e, rng, temp=temp, keep=keep, scale=scale, error=error)
-                 for e in episodes]
-        share = ontarget(episodes, np.concatenate([p[2] for p in parts]),
-                         np.concatenate([p[3] for p in parts]))
-        fake = np.concatenate([windows(p[0], p[1]) for p in parts])
-        score = float(np.mean([detector_auc(real, fake, seed=s) for s in (1, 2, 3)]))
-        print(f"{100 * (1 - scale):>8.0f}%{keep:>9}{temp:>7.2f}{100 * share:>9.0f}%{score:>8.3f}")
-        out.append(parts)
-    return out
+    rng = np.random.default_rng(1)
+    parts = [rollout(model, e, rng, error) for e in episodes]
+    share = ontarget(episodes, np.concatenate([p[2] for p in parts]),
+                     np.concatenate([p[3] for p in parts]))
+    fake = np.concatenate([windows(p[0], p[1]) for p in parts])
+    score = float(np.mean([detector_auc(real, fake, seed=s) for s in (1, 2, 3)]))
+    print(f"\nконтроллер: температура {TEMPERATURE:.2f}, сэмплов 1, "
+          f"на цели {100 * share:.0f}%, диагностический AUC {score:.3f}")
+    return parts
 
 
 def ontarget(episodes, errors_yaw, errors_pitch):
@@ -363,13 +446,14 @@ def main():
     print(f"\nрука: луч в хитбоксе {100 * hand_on:.0f}%, |ошибка| <= 1 хитбокса {100 * hand_box:.0f}%")
 
     error = residuals(episodes)
-    picked = measure(best_model, episodes, error, real_windows)[0]
+    picked = measure(best_model, episodes, error, real_windows)
     fake_dy = np.concatenate([p[0] for p in picked])
     fake_dp = np.concatenate([p[1] for p in picked])
     print()
     compare("рука", stream_stats(real_dy, real_dp), "модель", stream_stats(fake_dy, fake_dp))
 
-    count = export(best_model, args.out, FEATURES, LIMITS, KNOB, FREEZE_CUT, error)
+    count = export(best_model, args.out, FEATURES, LIMITS,
+                   ((TEMPERATURE, 1, OFFSET_SCALE),), FREEZE_CUT, error)
     gap = verify(best_model, args.out, sequences[0][0][:12])
     print(f"\nвыгружено {count} весов в {args.out}, сверка раскладки {gap:.2e}")
     return 0

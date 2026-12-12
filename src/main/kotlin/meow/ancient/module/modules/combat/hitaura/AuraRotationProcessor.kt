@@ -79,6 +79,9 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
     ): Rotation {
         tickCounter++
         if (previousMode != rotationMode) {
+            if (previousMode == RotationMode.NEURO || rotationMode == RotationMode.NEURO) {
+                getStrategy(RotationMode.NEURO).reset()
+            }
             if (previousMode == RotationMode.ADVANCED || rotationMode == RotationMode.ADVANCED) {
                 getStrategy(RotationMode.ADVANCED).reset()
             }
