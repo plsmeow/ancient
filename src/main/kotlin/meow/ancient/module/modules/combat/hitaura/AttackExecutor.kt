@@ -14,6 +14,7 @@ import meow.ancient.module.modules.combat.AutoMaceModule
 import meow.ancient.module.modules.combat.BreachSwapModule
 import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.combat.MaceKillModule
+import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.combat.TpAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.AdvancedRotation
@@ -119,7 +120,7 @@ class AttackExecutor(
         if (releaseWeapon) SilentSwapUtil.releasePreparedSlot(HitAuraModule)
     }
 
-    fun isBreakingShield(target: LivingEntity): Boolean = HitAuraModule.breakShield
+    fun isBreakingShield(target: LivingEntity): Boolean = HitAuraModule.breakShield && !MaceTargetModule.isDivingAt(target)
         && ShieldBreakProcessor.isTargetBlocking(target) && ShieldBreakProcessor.findAxeInHotbar() >= 0
 
     private fun weaponSlot(target: LivingEntity, ticksAhead: Int = 0): Int {
@@ -224,6 +225,9 @@ class AttackExecutor(
             if (preparation == AutoMaceModule.AttackPreparation.WAITING) return wait(WaitReason.SLOT)
             val slot = weaponSlot(target)
             if (SilentSwapUtil.serverSlot != slot) return wait(WaitReason.SLOT)
+            val flightSmash = MaceTargetModule.isDivingAt(target)
+            if (flightSmash && (preparation != AutoMaceModule.AttackPreparation.READY ||
+                    !player.inventory.getItem(slot).`is`(Items.MACE))) return wait(WaitReason.SLOT)
             if (breakingShield) previousAxeSlot = ShieldBreakProcessor.swapToAxe(target)
             else if (preparation != AutoMaceModule.AttackPreparation.READY && BreachSwapModule.isActive())
                 previousBreachSlot = BreachSwapModule.swapToBreachMace()
@@ -254,11 +258,20 @@ class AttackExecutor(
             }
             // The actual accepted angle, rather than the prepared aim, authorizes the attack.
             if ((rayTrace || grim != null || neuro != null) && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
-            gameMode.ensureHasSentCarriedItem()
-            executed = sendAccepted(player, ServerboundAttackPacket(target.id))
+            executed = if (flightSmash) SilentSwapUtil.withServerSelection {
+                if (!AutoMaceModule.flightSmashReady(player) || !player.mainHandItem.`is`(Items.MACE) ||
+                    SilentSwapUtil.serverSlot != slot) return@withServerSelection false
+                gameMode.ensureHasSentCarriedItem()
+                val sent = sendAccepted(player, ServerboundAttackPacket(target.id))
+                if (sent) player.attack(target)
+                sent
+            } else {
+                gameMode.ensureHasSentCarriedItem()
+                sendAccepted(player, ServerboundAttackPacket(target.id))
+            }
             if (!executed) return wait(WaitReason.PRIORITY)
             // Local effects and cooldown are applied only after all packet cancellation checks pass.
-            player.attack(target)
+            if (!flightSmash) player.attack(target)
             player.resetAttackStrengthTicker()
             player.swing(InteractionHand.MAIN_HAND, player.inventory.getItem(slot).attackAnimation, false)
             neuro?.notifyAttack()

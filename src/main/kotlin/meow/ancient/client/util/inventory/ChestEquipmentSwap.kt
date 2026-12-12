@@ -104,18 +104,7 @@ class ChestEquipmentSwap {
             return false
         }
         if (!canSwap(player)) return false
-        if (bridgeSlot < 0) {
-            if (matches(player.getItemBySlot(EquipmentSlot.CHEST), originalElytra)
-                && matches(player.inventory.getItem(sourceSlot), equippedChestplate)) {
-                clear()
-                return true
-            }
-            if (!matches(player.getItemBySlot(EquipmentSlot.CHEST), equippedChestplate)
-                || !matches(player.inventory.getItem(sourceSlot), originalElytra)) {
-                clear()
-                return false
-            }
-        }
+        if (bridgeSlot < 0 && !hasChestToRestore(player)) return owner == null
         val source = InventoryActionSource.INVENTORY
         if (!InventoryMoveModule.beginInventoryAction(source)) {
             preparingInventory = true
@@ -124,16 +113,7 @@ class ChestEquipmentSwap {
         preparingInventory = false
         try {
             if (bridgeSlot >= 0 && !recoverBridge(player)) return false
-            if (matches(player.getItemBySlot(EquipmentSlot.CHEST), originalElytra)
-                && matches(player.inventory.getItem(sourceSlot), equippedChestplate)) {
-                clear()
-                return true
-            }
-            if (!matches(player.getItemBySlot(EquipmentSlot.CHEST), equippedChestplate)
-                || !matches(player.inventory.getItem(sourceSlot), originalElytra)) {
-                clear()
-                return false
-            }
+            if (!hasChestToRestore(player)) return owner == null
             val chestSlot = player.inventoryMenu.getSlot(6)
             if (!chestSlot.mayPickup(player) || !chestSlot.mayPlace(player.inventory.getItem(sourceSlot))) return false
             exchangeChest(player, sourceSlot)
@@ -156,6 +136,25 @@ class ChestEquipmentSwap {
         if (restorePending) restoreElytra()
     }
 
+    private fun hasChestToRestore(player: LocalPlayer): Boolean {
+        val chest = player.getItemBySlot(EquipmentSlot.CHEST)
+        if (!matches(chest, equippedChestplate)) {
+            clear()
+            return false
+        }
+        if (matches(player.inventory.getItem(sourceSlot), originalElytra)) return true
+
+        var locatedSlot = -1
+        for (slot in 0 until 36) {
+            if (!matches(player.inventory.getItem(slot), originalElytra)) continue
+            if (locatedSlot >= 0) return false
+            locatedSlot = slot
+        }
+        if (locatedSlot < 0) return false
+        sourceSlot = locatedSlot
+        return true
+    }
+
     private fun hasSameOwner(): Boolean = mc.player === owner
         && mc.player?.connection === connection
         && connection?.connection?.isConnected == true
@@ -175,7 +174,7 @@ class ChestEquipmentSwap {
         if (!hasSameOwner() || !canSwap(player)) return
         if (slot in 0..8) {
             try {
-                InventoryUtil.clickSlot(6, slot)
+                InventoryUtil.clickSlotDirect(6, slot)
             } finally {
                 if (hasSameOwner() && canSwap(player)) InventoryUtil.closeInventory()
             }
@@ -187,12 +186,12 @@ class ChestEquipmentSwap {
         bridgeSlot = bridge
         try {
             try {
-                InventoryUtil.clickSlot(slot, bridge)
+                if (!InventoryUtil.clickSlotDirect(slot, bridge)) return
             } finally {
                 if (!ItemStack.matches(player.inventory.getItem(slot), originalBridge)) bridgeSlot = -1
             }
             if (bridgeSlot >= 0 && hasSameOwner() && canSwap(player)) {
-                InventoryUtil.clickSlot(6, bridge)
+                InventoryUtil.clickSlotDirect(6, bridge)
             }
         } finally {
             try {
@@ -217,7 +216,7 @@ class ChestEquipmentSwap {
         if (!matches(displaced, originalElytra) && !matches(displaced, equippedChestplate)) return false
         if (mc.gameMode == null) return false
         try {
-            InventoryUtil.clickSlot(sourceSlot, bridge)
+            InventoryUtil.clickSlotDirect(sourceSlot, bridge)
         } finally {
             if (ItemStack.matches(player.inventory.getItem(bridge), originalBridge)) {
                 bridgeSlot = -1

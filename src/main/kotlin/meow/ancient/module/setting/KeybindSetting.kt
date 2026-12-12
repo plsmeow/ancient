@@ -27,23 +27,21 @@ class KeybindSetting(
         const val MOUSE_OFFSET = -100
 
         @JvmStatic
-        fun isMouseButton(key: Int): Boolean = (key in -108..-101) || (key in -8..-2)
+        fun isMouseButton(key: Int): Boolean = (key in MOUSE_OFFSET - 7..MOUSE_OFFSET) || (key in -7..-2)
 
         @JvmStatic
-        fun toMouseButton(key: Int): Int = if (key <= -100) -key - 100 else -key
+        fun toMouseButton(key: Int): Int = if (key <= MOUSE_OFFSET) MOUSE_OFFSET - key else -key
 
         @JvmStatic
-        fun fromMouseButton(button: Int): Int = if (button < 0) button else -100 - button
+        fun fromMouseButton(button: Int): Int = if (button < 0) button else MOUSE_OFFSET - button
 
         fun formatKey(key: Int): String {
             if (key == InputConstants.UNKNOWN.value || key == 0 || key == -1) return "NONE"
             if (isMouseButton(key)) {
-                val btn = toMouseButton(key)
-                return when (btn) {
-                    InputConstants.MOUSE_BUTTON_LEFT -> "MOUSE1"
-                    InputConstants.MOUSE_BUTTON_RIGHT -> "MOUSE2"
-                    InputConstants.MOUSE_BUTTON_MIDDLE -> "MOUSE3"
-                    else -> "MOUSE$btn"
+                return when (val button = toMouseButton(key)) {
+                    in 0..2 -> "MOUSE${button + 1}"
+                    3 -> "MOUSE_BACK"
+                    else -> "MOUSE$button"
                 }
             }
             if (key <= 0) return "NONE"
@@ -81,32 +79,17 @@ class KeybindSetting(
             if (trimmed.isEmpty() || trimmed == "NONE" || trimmed == "CLEAR" || trimmed == "0") {
                 return InputConstants.UNKNOWN.value
             }
-            if (trimmed.startsWith("MOUSE") || (trimmed.startsWith("M") && trimmed.length > 1 && (trimmed[1].isDigit() || trimmed[1] == '_'))) {
-                val numStr = trimmed.removePrefix("MOUSE").removePrefix("M").removePrefix("_")
-                val btn = numStr.toIntOrNull()
-                if (btn != null && btn in 1..8) {
-                    val mcBtn = when (btn) {
-                        1 -> InputConstants.MOUSE_BUTTON_LEFT
-                        2 -> InputConstants.MOUSE_BUTTON_RIGHT
-                        3 -> InputConstants.MOUSE_BUTTON_MIDDLE
-                        else -> btn
-                    }
-                    return fromMouseButton(mcBtn)
-                }
-            }
-            if (trimmed.startsWith("BUTTON")) {
-                val btn = trimmed.removePrefix("BUTTON").removePrefix("_").toIntOrNull()
-                if (btn != null && btn in 1..8) {
-                    val mcBtn = when (btn) {
-                        1 -> InputConstants.MOUSE_BUTTON_LEFT
-                        2 -> InputConstants.MOUSE_BUTTON_RIGHT
-                        3 -> InputConstants.MOUSE_BUTTON_MIDDLE
-                        else -> btn
-                    }
-                    return fromMouseButton(mcBtn)
-                }
+            val mouseNumber = when {
+                trimmed.startsWith("MOUSE") -> trimmed.removePrefix("MOUSE")
+                trimmed.startsWith("BUTTON") -> trimmed.removePrefix("BUTTON")
+                trimmed.startsWith("M") -> trimmed.removePrefix("M")
+                else -> null
+            }?.removePrefix("_")?.toIntOrNull()
+            if (mouseNumber != null && mouseNumber in 1..7) {
+                return fromMouseButton(if (mouseNumber <= 3) mouseNumber - 1 else mouseNumber)
             }
             return when (trimmed) {
+                "MOUSE_BACK" -> fromMouseButton(3)
                 "MIDDLE", "MIDDLE_CLICK" -> fromMouseButton(InputConstants.MOUSE_BUTTON_MIDDLE)
                 "RSHIFT", "RIGHT_SHIFT" -> InputConstants.KEY_RSHIFT
                 "LSHIFT", "LEFT_SHIFT", "SHIFT" -> InputConstants.KEY_LSHIFT

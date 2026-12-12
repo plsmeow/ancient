@@ -1,7 +1,11 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import meow.ancient.client.listener.listeners.RenderListener;
 import meow.ancient.client.gui.hud.HudElement;
+import meow.ancient.module.modules.render.CrosshairModule;
 import meow.ancient.module.modules.render.HudModule;
 import meow.ancient.module.modules.render.NoRenderModule;
 import net.minecraft.resources.Identifier;
@@ -45,6 +49,18 @@ public class MixinHud {
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void onCrosshair(GuiGraphicsExtractor guiGraphics, DeltaTracker deltaTracker, CallbackInfo ci) {
         if (NoRenderModule.INSTANCE.noCrosshair()) ci.cancel();
+    }
+
+    @WrapOperation(method = "extractCrosshair", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/GuiGraphicsExtractor;blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIII)V",
+        ordinal = 0))
+    private void replaceCrosshairSprite(GuiGraphicsExtractor graphics, RenderPipeline pipeline, Identifier sprite,
+                                        int x, int y, int width, int height, Operation<Void> original) {
+        if (CrosshairModule.INSTANCE.isEnabled()) {
+            CrosshairModule.INSTANCE.render(graphics);
+        } else {
+            original.call(graphics, pipeline, sprite, x, y, width, height);
+        }
     }
 
     @Inject(method = "extractTitle", at = @At("HEAD"), cancellable = true)

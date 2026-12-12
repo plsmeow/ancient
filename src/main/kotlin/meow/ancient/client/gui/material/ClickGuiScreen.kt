@@ -405,7 +405,7 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             pruneEditors()
             return true
         }
-        if (rawButton >= 4) {
+        if (rawButton > InputConstants.MOUSE_BUTTON_MIDDLE) {
             for (panel in panels) {
                 for (modComp in panel.moduleComponents) {
                     if (modComp.isBinding) {

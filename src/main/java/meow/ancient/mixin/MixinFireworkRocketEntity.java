@@ -3,6 +3,7 @@ package meow.ancient.mixin;
 import meow.ancient.client.util.rotation.MoveFixMode;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
+import meow.ancient.module.modules.combat.MaceTargetModule;
 import meow.ancient.module.modules.movement.ElytraBoosterModule;
 import meow.ancient.module.modules.movement.ElytraFlyModule;
 import net.minecraft.client.player.LocalPlayer;
@@ -21,6 +22,13 @@ public abstract class MixinFireworkRocketEntity {
     private void redirectBoost(LivingEntity entity, Vec3 vanillaVelocity) {
         if (entity == Minecraft.getInstance().player) {
             if (entity instanceof LocalPlayer player) {
+                Rotation flight = MaceTargetModule.INSTANCE.flightRotation(player);
+                if (flight != null) {
+                    Vec3 velocity = player.getDeltaMovement();
+                    Vec3 look = Entity.calculateViewVector(flight.getPitch(), flight.getYaw());
+                    player.setDeltaMovement(velocity.scale(0.5).add(look.scale(0.85)));
+                    return;
+                }
                 Vec3 motion = ElytraFlyModule.INSTANCE.getMotion(player);
                 if (motion != null) {
                     entity.setDeltaMovement(motion);

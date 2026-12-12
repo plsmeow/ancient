@@ -35,7 +35,7 @@ public class MixinKeyboardHandler {
         }
         KeyPressEvent event = new KeyPressEvent(keyEvent.key(), keyEvent.keycode(), action, keyEvent.modifiers());
         EventManager.INSTANCE.post(event);
-        if (event.getCancel()) {
+        if (event.getCancel() || event.getSuppressVanilla()) {
             ci.cancel();
         }
     }

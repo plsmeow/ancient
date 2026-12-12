@@ -41,7 +41,7 @@ public class MixinMouseHandler {
         int key = KeybindSetting.fromMouseButton(buttonInfo.button());
         KeyPressEvent event = new KeyPressEvent(key, 0, action, buttonInfo.modifiers());
         EventManager.INSTANCE.post(event);
-        if (event.getCancel()) {
+        if (event.getCancel() || event.getSuppressVanilla()) {
             ci.cancel();
         }
     }

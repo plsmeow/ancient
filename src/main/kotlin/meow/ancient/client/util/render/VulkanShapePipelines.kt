@@ -95,11 +95,31 @@ object VulkanShapePipelines {
         pipeline
     }
 
+    val CROSSHAIR: RenderPipeline by lazy {
+        val format = VertexFormat.builder(0)
+            .addAttribute("Position", GpuFormat.RGB32_FLOAT)
+            .addAttribute("Color", GpuFormat.RGBA8_UNORM)
+            .addAttribute("UV0", GpuFormat.RG32_FLOAT)
+            .addAttribute("UV3", GpuFormat.RG32_FLOAT)
+            .addAttribute("LineWidth", GpuFormat.R32_FLOAT)
+            .build()
+        val shader = Identifier.fromNamespaceAndPath("ancient", "core/crosshair")
+        val pipeline = RenderPipeline.builder(RenderPipelines.GUI_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/crosshair"))
+            .withVertexShader(shader)
+            .withFragmentShader(shader)
+            .withVertexBinding(0, format)
+            .build()
+        RenderPipelines.register(pipeline)
+        pipeline
+    }
+
     fun init() {
         RECT_SDF
         BLUR_RECT_SDF
         CORNER_SDF
         M3_SHAPE_SDF
+        CROSSHAIR
         KAWASE_BLUR
     }
 }

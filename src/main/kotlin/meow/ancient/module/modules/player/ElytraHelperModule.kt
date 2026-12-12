@@ -54,7 +54,7 @@ object ElytraHelperModule : Module(
         InventoryMoveModule.cancelInventoryActions(this)
     }
 
-    @Commando
+    @Commando(priority = 1)
     fun onKey(event: KeyPressEvent) {
         if (event.cancel || event.action != InputConstants.PRESS || event.key == InputConstants.UNKNOWN.value) return
         if (mc.gui.screen() != null && KeybindSetting.isMouseButton(event.key)) return
@@ -64,7 +64,8 @@ object ElytraHelperModule : Module(
         val swapRequested = event.key == swapKey
         val rocketRequested = event.key == fireworkKey && player.isFallFlying
         if (!swapRequested && !rocketRequested) return
-        event.cancel = true
+        if (rocketRequested) event.suppressVanilla = true
+        else event.cancel = true
 
         if (swapRequested) swapChestEquipment(player)
         if (rocketRequested) launchFirework(player)

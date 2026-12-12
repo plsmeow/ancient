@@ -8,6 +8,7 @@ import meow.ancient.module.modules.player.NoPushModule;
 import meow.ancient.module.modules.render.SwingAnimationsModule;
 import meow.ancient.module.modules.movement.ElytraFlyModule;
 import meow.ancient.module.modules.movement.ElytraBoosterModule;
+import meow.ancient.module.modules.combat.MaceTargetModule;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +30,7 @@ public class MixinLivingEntity {
         at = @At("RETURN"), cancellable = true)
     private void ancient$elytraMotion(Vec3 velocity, CallbackInfoReturnable<Vec3> cir) {
         if ((Object) this instanceof LocalPlayer player && player == Minecraft.getInstance().player) {
+            if (MaceTargetModule.INSTANCE.flightRotation(player) != null) return;
             Vec3 motion = ElytraFlyModule.INSTANCE.getMotion(player);
             if (motion != null) {
                 cir.setReturnValue(motion);
@@ -77,6 +79,10 @@ public class MixinLivingEntity {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getXRot()F")
     )
     private float redirectFallFlyingPitch(LivingEntity instance) {
+        if (instance instanceof LocalPlayer player) {
+            Rotation flight = MaceTargetModule.INSTANCE.flightRotation(player);
+            if (flight != null) return flight.getPitch();
+        }
         if (instance == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive() && RotationManager.INSTANCE.getActiveMoveFix() != MoveFixMode.OFF) {
             Rotation rot = RotationManager.INSTANCE.getCurrentRotation();
             if (rot != null) {
@@ -91,6 +97,10 @@ public class MixinLivingEntity {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getLookAngle()Lnet/minecraft/world/phys/Vec3;")
     )
     private Vec3 redirectFallFlyingLookAngle(LivingEntity instance) {
+        if (instance instanceof LocalPlayer player) {
+            Rotation flight = MaceTargetModule.INSTANCE.flightRotation(player);
+            if (flight != null) return Entity.calculateViewVector(flight.getPitch(), flight.getYaw());
+        }
         if (instance == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive() && RotationManager.INSTANCE.getActiveMoveFix() != MoveFixMode.OFF) {
             Rotation rot = RotationManager.INSTANCE.getCurrentRotation();
             if (rot != null) {

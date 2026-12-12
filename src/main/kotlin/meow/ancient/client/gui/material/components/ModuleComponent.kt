@@ -279,7 +279,7 @@ class ModuleComponent(val module: Module) : GuiComponent {
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, modifiers: Int): Boolean {
         releaseUnrevealedSettings()
-        if (isBinding && button >= 4) {
+        if (isBinding && button > InputConstants.MOUSE_BUTTON_MIDDLE) {
             module.key = KeybindSetting.fromMouseButton(button)
             isBinding = false
             ConfigManager.saveCurrentConfig()

@@ -11,6 +11,7 @@ import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.mixin.FireworkRocketEntityAccessor
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
+import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.player.PacketMineModule
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
@@ -63,7 +64,7 @@ object ElytraFlyModule : Module(
             owner = player
         }
         tick++
-        if (!canFly(player)) {
+        if (MaceTargetModule.controlledTarget() != null || !canFly(player)) {
             nextFireworkTick = tick
             return
         }

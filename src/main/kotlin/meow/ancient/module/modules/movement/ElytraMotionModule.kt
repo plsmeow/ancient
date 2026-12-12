@@ -6,6 +6,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
+import meow.ancient.module.modules.combat.MaceTargetModule
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
@@ -20,7 +21,7 @@ object ElytraMotionModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         val player = mc.player ?: return
-        val target = HitAuraModule.currentTarget
+        val target = if (MaceTargetModule.controlledTarget() == null) HitAuraModule.currentTarget else null
 
         if (target == null) {
             if (!waitTarget) {

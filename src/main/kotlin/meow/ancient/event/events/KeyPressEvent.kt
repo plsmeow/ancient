@@ -7,4 +7,6 @@ class KeyPressEvent(
     val scancode: Int,
     val action: Int,
     val modifiers: Int
-) : EventCancellable()
+) : EventCancellable() {
+    var suppressVanilla: Boolean = false
+}

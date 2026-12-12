@@ -12,6 +12,7 @@ data class ActionOwner(val name: String, val group: ActionGroup, val priority: I
                 name in setOf("ClickPearl", "ElytraHelper", "Phase", "FtHelper", "HwHelper", "AutoLunge") ->
                     ActionOwner(name, ActionGroup.MANUAL, 1000)
                 name == "SpearKill" -> ActionOwner(name, ActionGroup.COMBAT, 330)
+                name == "MaceTarget" -> ActionOwner(name, ActionGroup.COMBAT, 310, helper = true)
                 name == "AutoPotion" -> ActionOwner(name, ActionGroup.COMBAT, 950)
                 name == "Scaffold" -> ActionOwner(name, ActionGroup.UTILITY, 600)
                 name == "SelfTrap" -> ActionOwner(name, ActionGroup.COMBAT, 440)

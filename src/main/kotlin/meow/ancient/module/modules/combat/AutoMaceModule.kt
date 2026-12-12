@@ -56,6 +56,7 @@ object AutoMaceModule : Module(
     private var returnAtTick = -1
     private var inventoryTransaction: InventoryActionSource? = null
     private var preparingInventory = false
+    private var flightSwapTick = -1
 
     fun isForceReady(target: LivingEntity, ticksAhead: Int = 0): Boolean = force
         && (!syncHurtTime || target.hurtTime <= 1 + ticksAhead.coerceIn(0, 1))
@@ -64,6 +65,26 @@ object AutoMaceModule : Module(
     fun isSmashReady(ticksAhead: Int = 0): Boolean = readyMaceSlot(ticksAhead) != -1
 
     fun readyMaceSlot(ticksAhead: Int = 0): Int = findReadyMaceSlot(ticksAhead)
+
+    internal fun stageFlightSmash(player: LocalPlayer): Boolean {
+        if (chestSwapped || findReadyMaceSlot(1) < 0 || !chestSwap.equipChestplate()) return false
+        chestSwapped = true
+        flightSwapTick = player.tickCount
+        returnPlayer = player
+        returnAtTick = player.tickCount + 5
+        return true
+    }
+
+    internal fun flightSmashReady(player: LocalPlayer): Boolean =
+        flightSwapTick >= 0 && returnPlayer === player && player.tickCount > flightSwapTick &&
+            !player.isFallFlying && !player.onGround() && player.fallDistance > 1.5 &&
+            !player.getItemBySlot(EquipmentSlot.CHEST).`is`(Items.ELYTRA) && isSmashReady()
+
+    internal fun finishFlightSmash(player: LocalPlayer) {
+        if (flightSwapTick >= 0 && returnPlayer === player) {
+            returnAtTick = minOf(returnAtTick, player.tickCount + 1)
+        }
+    }
 
     fun beforeAttack(): AttackPreparation {
         chestSwappedThisAttack = false
@@ -143,13 +164,14 @@ object AutoMaceModule : Module(
         }
     }
 
-    @Commando
+    @Commando(priority = 11)
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player
         if (returnPlayer != null && returnPlayer !== player) {
             chestSwap.reset()
             chestSwapped = false
             returnPlayer = null
+            flightSwapTick = -1
             returnAtTick = -1
             return
         }
@@ -168,6 +190,7 @@ object AutoMaceModule : Module(
         chestSwappedThisAttack = false
         returnPlayer = null
         returnAtTick = -1
+        flightSwapTick = -1
         inventoryTransaction = null
         preparingInventory = false
     }
@@ -182,6 +205,7 @@ object AutoMaceModule : Module(
             chestSwappedThisAttack = false
             returnPlayer = null
             returnAtTick = -1
+            flightSwapTick = -1
         }
     }
 
@@ -209,6 +233,7 @@ object AutoMaceModule : Module(
             chestSwapped = false
             returnPlayer = null
             returnAtTick = -1
+            flightSwapTick = -1
         }
     }
 
@@ -216,14 +241,14 @@ object AutoMaceModule : Module(
         if (!isEnabled()) return -1
         val player = mc.player ?: return -1
         if (mc.level == null || !player.connection.connection.isConnected) return -1
-        if (player.isFallFlying && !elytraHandling) return -1
+        if (player.isFallFlying && !elytraHandling && !MaceTargetModule.isDiving()) return -1
         val predictedFall = player.fallDistance + if (ticksAhead > 0 && !player.onGround())
             (-player.deltaMovement.y).coerceAtLeast(0.0) else 0.0
         if (!GroundSpoofModule.isSpoofingAir() && predictedFall <= 1.5) return -1
-        return findBestMaceSlot(player)
+        return findBestMaceSlot(player, nativeOnly = flightSwapTick >= 0 || MaceTargetModule.isDiving())
     }
 
-    private fun findBestMaceSlot(player: LocalPlayer): Int {
+    private fun findBestMaceSlot(player: LocalPlayer, nativeOnly: Boolean): Int {
         val key = when (macePriority) {
             MacePriority.NONE -> null
             MacePriority.DENSITY -> Enchantments.DENSITY
@@ -237,7 +262,7 @@ object AutoMaceModule : Module(
         var bestLevel = -1
         for (slot in 0 until 9) {
             val stack = player.inventory.getItem(slot)
-            if (stack.isEmpty || (!stack.`is`(Items.MACE) && !stack.hoverName.string.contains("1.21 Mace"))) continue
+            if (stack.isEmpty || (!stack.`is`(Items.MACE) && (nativeOnly || !stack.hoverName.string.contains("1.21 Mace")))) continue
             if (macePriority == MacePriority.NONE) return slot
             val level = enchantment?.let { EnchantmentHelper.getItemEnchantmentLevel(it, stack) } ?: 0
             if (level > bestLevel) {

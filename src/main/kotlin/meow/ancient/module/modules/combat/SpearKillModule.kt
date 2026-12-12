@@ -13,6 +13,7 @@ import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
 import net.minecraft.tags.ItemTags
 import net.minecraft.util.Mth
@@ -26,6 +27,7 @@ import net.minecraft.world.phys.Vec3
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.HitResult
 import sweetie.evaware.flora.api.Commando
+import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.ceil
 import kotlin.math.min
@@ -80,7 +82,6 @@ object SpearKillModule : Module(
     var lockedPitch: Float = 0f
         private set
     private val GROUND_Y_OFFSETS = doubleArrayOf(0.0, 1.0, -1.0, 0.5, -0.5, 2.0)
-    private val AIR_Y_OFFSETS = doubleArrayOf(0.0, 0.5, -0.5, 1.0, -1.0)
     private val ANGLE_OFFSETS = doubleArrayOf(0.0, 0.35, -0.35, 0.7, -0.7)
 
     override fun onEnable() {
@@ -157,7 +158,7 @@ object SpearKillModule : Module(
                     if (player.position().distanceToSqr(destination) < 0.25) {
                         arrived()
                     } else {
-                        moveTowards(destination)
+                        moveTowards(destination, straight = isAirborne(player))
                     }
                 } else {
                     if (motion != null) player.deltaMovement = Vec3.ZERO
@@ -174,13 +175,23 @@ object SpearKillModule : Module(
         return if (phase == Phase.Return) usingSpear() else movementReady()
     }
 
-    private fun moveTowards(destination: Vec3) {
+    private fun isAirborne(player: LocalPlayer): Boolean =
+        !player.onGround() || player.abilities.flying || player.isFallFlying
+
+    private fun moveTowards(destination: Vec3, straight: Boolean = false) {
         val player = mc.player ?: return
         val delta = destination.subtract(player.position())
         if (splitSpeed.value) {
             val horizontalDistance = delta.horizontalDistance()
-            val horizontalScale = if (horizontalDistance < 1.0E-6) 0.0 else min(speedXZ.value, horizontalDistance) / horizontalDistance
-            motion = Vec3(delta.x * horizontalScale, Mth.clamp(delta.y, -speedY.value, speedY.value), delta.z * horizontalScale)
+            if (straight) {
+                val verticalDistance = abs(delta.y)
+                val horizontalScale = if (horizontalDistance > 0.0) speedXZ.value / horizontalDistance else 1.0
+                val verticalScale = if (verticalDistance > 0.0) speedY.value / verticalDistance else 1.0
+                motion = delta.scale(minOf(1.0, horizontalScale, verticalScale))
+            } else {
+                val horizontalScale = if (horizontalDistance < 1.0E-6) 0.0 else min(speedXZ.value, horizontalDistance) / horizontalDistance
+                motion = Vec3(delta.x * horizontalScale, Mth.clamp(delta.y, -speedY.value, speedY.value), delta.z * horizontalScale)
+            }
         } else {
             val distance = delta.length()
             motion = if (distance < 1.0E-6) Vec3.ZERO else delta.scale(min(speed.value, distance) / distance)
@@ -327,6 +338,40 @@ object SpearKillModule : Module(
             return Vec3(targetCenterX, destY, targetCenterZ)
         }
 
+        val origin = player.position()
+        val eyeHeight = player.eyeHeight.toDouble()
+        val targetRadius = maxOf(0.1, minOf(box.xsize, box.zsize) * 0.5)
+
+        fun canStrikeFrom(candidate: Vec3): Boolean {
+            val body = player.boundingBox.move(candidate.subtract(origin))
+            if (body.intersects(box) || !level.noCollision(player, body)) return false
+
+            val eyePos = candidate.add(0.0, eyeHeight, 0.0)
+            val hitVec = box.clip(eyePos, targetCenter).orElse(null)
+            val distToHit = if (hitVec != null) eyePos.distanceTo(hitVec) else eyePos.distanceTo(targetCenter) - targetRadius
+            if (distToHit < minReach || distToHit > maxReach + 0.5) return false
+
+            val rayHit = level.clip(ClipContext(eyePos, targetCenter, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player))
+            return rayHit.type == HitResult.Type.MISS ||
+                rayHit.location.distanceToSqr(eyePos) >= eyePos.distanceToSqr(targetCenter) - 0.25
+        }
+
+        if (isAirborne(player)) {
+            val eye = player.eyePosition
+            val hit = box.clip(eye, targetCenter).orElse(null) ?: return null
+            val direction = targetCenter.subtract(eye).normalize()
+            val distance = eye.distanceTo(hit)
+            val ideal = origin.add(direction.scale(distance - idealReach))
+            if (canStrikeFrom(ideal)) return ideal
+
+            val outerReach = min(maxReach, distance)
+            if (outerReach > idealReach) {
+                val outer = origin.add(direction.scale(distance - outerReach))
+                if (canStrikeFrom(outer)) return outer
+            }
+            return null
+        }
+
         val dx = player.x - targetCenterX
         val dz = player.z - targetCenterZ
         val horizDist = Math.hypot(dx, dz)
@@ -341,20 +386,10 @@ object SpearKillModule : Module(
             (dx / horizDist) to (dz / horizDist)
         }
 
-        val targetRadius = maxOf(0.1, minOf(box.xsize, box.zsize) * 0.5)
         val horizontalStandoff = targetRadius + idealReach
 
-        val isFromAbove = player.y > box.maxY + 1.5 && mode == "Motion"
-        val baseDestY = if (isFromAbove) {
-            val fullDist = Math.sqrt(dx * dx + (player.y - box.minY) * (player.y - box.minY) + dz * dz)
-            val unitY = if (fullDist > 1.0E-4) (player.y - box.minY) / fullDist else 1.0
-            box.minY + unitY * (targetRadius + idealReach)
-        } else {
-            box.minY
-        }
-
+        val baseDestY = box.minY
         val idealPos = Vec3(targetCenterX + baseDirX * horizontalStandoff, baseDestY, targetCenterZ + baseDirZ * horizontalStandoff)
-        val yOffsets = if (isFromAbove) AIR_Y_OFFSETS else GROUND_Y_OFFSETS
 
         for (angle in ANGLE_OFFSETS) {
             val dirX: Double
@@ -372,32 +407,9 @@ object SpearKillModule : Module(
             val candX = targetCenterX + dirX * horizontalStandoff
             val candZ = targetCenterZ + dirZ * horizontalStandoff
 
-            for (yOff in yOffsets) {
+            for (yOff in GROUND_Y_OFFSETS) {
                 val candidate = Vec3(candX, baseDestY + yOff, candZ)
-                val body = player.boundingBox.move(candidate.subtract(player.position()))
-                if (body.intersects(box) || !level.noCollision(player, body)) continue
-
-                val eyePos = candidate.add(0.0, player.eyeHeight.toDouble(), 0.0)
-                val hitVec = box.clip(eyePos, targetCenter).orElse(null)
-                val distToHit = if (hitVec != null) eyePos.distanceTo(hitVec) else eyePos.distanceTo(targetCenter) - targetRadius
-                if (distToHit < minReach || distToHit > maxReach + 0.5) continue
-
-                val rayHit = level.clip(
-                    ClipContext(
-                        eyePos,
-                        targetCenter,
-                        ClipContext.Block.COLLIDER,
-                        ClipContext.Fluid.NONE,
-                        player
-                    )
-                )
-                if (rayHit.type != HitResult.Type.MISS) {
-                    if (rayHit.location.distanceToSqr(eyePos) < eyePos.distanceToSqr(targetCenter) - 0.25) {
-                        continue
-                    }
-                }
-
-                return candidate
+                if (canStrikeFrom(candidate)) return candidate
             }
         }
 

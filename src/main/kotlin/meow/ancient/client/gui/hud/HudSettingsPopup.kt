@@ -111,7 +111,7 @@ object HudSettingsPopup {
 
     fun mouseClicked(x: Double, y: Double, button: Int, modifiers: Int): Boolean {
         if (!isOpen) return false
-        if (button >= 4) {
+        if (button > InputConstants.MOUSE_BUTTON_MIDDLE) {
             for (component in components) {
                 if (component is KeybindComponent && component.isListening) {
                     component.keySetting.set(KeybindSetting.fromMouseButton(button))

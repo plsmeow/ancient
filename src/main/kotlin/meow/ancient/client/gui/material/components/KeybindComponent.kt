@@ -103,7 +103,7 @@ class KeybindComponent(val keySetting: KeybindSetting) : SettingComponent(keySet
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
         if (isListening) {
-            if (button >= 4) {
+            if (button > InputConstants.MOUSE_BUTTON_MIDDLE) {
                 keySetting.set(KeybindSetting.fromMouseButton(button))
                 isListening = false
                 ConfigManager.saveCurrentConfig()

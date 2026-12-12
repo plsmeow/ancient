@@ -12,6 +12,7 @@ import meow.ancient.module.modules.combat.BreachSwapModule
 import meow.ancient.module.modules.combat.CriticalsModule
 import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.combat.MaceKillModule
+import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.combat.TriggerBotModule
 import meow.ancient.module.modules.combat.VelocityModule
 import meow.ancient.module.modules.combat.FreezeModule
@@ -66,6 +67,7 @@ import meow.ancient.module.modules.render.ChamsModule
 import meow.ancient.module.modules.render.CameraTweaksModule
 import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.modules.render.ClientSoundsModule
+import meow.ancient.module.modules.render.CrosshairModule
 import meow.ancient.module.modules.render.FreeCameraModule
 import meow.ancient.module.modules.render.FreeLookModule
 import meow.ancient.module.modules.render.FullBrightModule
@@ -95,6 +97,7 @@ object ModuleManager : ILoadable {
             TriggerBotModule,
             AutoMaceModule,
             MaceKillModule,
+            MaceTargetModule,
             BowBombModule,
             CrossbowExploitModule,
             CriticalsModule,
@@ -152,6 +155,7 @@ object ModuleManager : ILoadable {
             meow.ancient.module.modules.other.NotifierModule,
             ClickGuiModule,
             HudModule,
+            CrosshairModule,
             TagsModule,
             FreeCameraModule,
             FreeLookModule,

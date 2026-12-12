@@ -37,6 +37,7 @@ object AutoLungeModule : Module(
     )
 
     private var lastLunge = 0L
+    private var pendingBindPlayer: LocalPlayer? = null
 
     override fun onEnable() {
         lastLunge = 0L
@@ -44,6 +45,7 @@ object AutoLungeModule : Module(
 
     override fun onDisable() {
         lastLunge = 0L
+        pendingBindPlayer = null
     }
 
     @Commando
@@ -53,12 +55,22 @@ object AutoLungeModule : Module(
         if (mc.gui.screen() != null && KeybindSetting.isMouseButton(event.key)) return
         val player = mc.player ?: return
         if (!canAct(player)) return
-        event.cancel = true
-        lunge(player)
+        val slot = findSpearSlot(player)
+        if (slot < 0) return
+        if (lunge(player, slot)) {
+            event.suppressVanilla = true
+        } else if (event.suppressVanilla) {
+            pendingBindPlayer = player
+        }
     }
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
+        val pending = pendingBindPlayer
+        pendingBindPlayer = null
+        if (pending != null && pending === mc.player && mode == LungeMode.BIND && canAct(pending)) {
+            lunge(pending)
+        }
         if (mode != LungeMode.AUTO) return
         val player = mc.player ?: return
         if (!canAct(player)) return
@@ -72,8 +84,7 @@ object AutoLungeModule : Module(
         return mc.gui.screen() == null
     }
 
-    private fun lunge(player: LocalPlayer): Boolean {
-        val slot = findSpearSlot(player)
+    private fun lunge(player: LocalPlayer, slot: Int = findSpearSlot(player)): Boolean {
         if (slot == -1) return false
         val animation = player.inventory.getItem(slot).attackAnimation
         var executed = false

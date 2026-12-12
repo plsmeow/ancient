@@ -355,7 +355,7 @@ object HitAuraModule : Module(
         private set
 
     val currentTarget: LivingEntity?
-        get() = targetSelector.currentTarget
+        get() = MaceTargetModule.controlledTarget() ?: targetSelector.currentTarget
 
     fun shouldPreventSprint(): Boolean {
         if (!isEnabled()) return false
@@ -433,14 +433,17 @@ object HitAuraModule : Module(
 
             val rotMode = rotationMode
             val maxReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange
+            val flightTarget = MaceTargetModule.controlledTarget()
+            val elytraTargetActive = elytraTarget && player.isFallFlying
             val effectiveAimRange = maxOf(
-                if (player.isFallFlying && elytraTarget) elytraDistance.coerceAtLeast(maxReach) else maxReach + aimRange,
+                if (elytraTargetActive) elytraDistance.coerceAtLeast(maxReach) else maxReach + aimRange,
+                if (flightTarget != null) maxReach + 8.0 else 0.0,
                 TpAuraModule.searchRange
             )
             val priorityMode = priority
             val tMode = targetMode
 
-            val target = targetSelector.updateTarget(
+            val target = flightTarget ?: targetSelector.updateTarget(
                 aimRange = maxOf(effectiveAimRange, SpeedModule.targetSearchRange()),
                 fov = fov.toFloat(),
                 priority = priorityMode,
@@ -461,14 +464,20 @@ object HitAuraModule : Module(
                 if (rotMode == RotationMode.GRIM_1204) rotationProcessor.getStrategy(rotMode).reset()
                 return@safeRun
             }
+            if (flightTarget != null && !MaceTargetModule.isDivingAt(flightTarget)) {
+                attackExecutor.cancelPreparation()
+                sprintResetProcessor.cancelPreparation()
+                return@safeRun
+            }
+            val mayStrike = flightTarget == null || AutoMaceModule.flightSmashReady(player)
 
             val pointMode = aimPoint
             val moveFixMode = moveFix
             val cMode = clickMode
 
             // Hold the selected weapon while it charges; swapping it back every tick restarts server charge.
-            val weaponPrepared = if (RotationUtil.getDistanceToBox(target) <= maxReach
-                || TpAuraModule.getRenderPosition(target) != null) attackExecutor.prepareWeapon(target, 1)
+            val weaponPrepared = if (mayStrike && (RotationUtil.getDistanceToBox(target) <= maxReach
+                || TpAuraModule.getRenderPosition(target) != null)) attackExecutor.prepareWeapon(target, 1)
             else {
                 attackExecutor.cancelPreparation()
                 false
@@ -486,7 +495,7 @@ object HitAuraModule : Module(
                 smartCrits = smartCrits,
                 ticksAhead = sprintLead
             )
-            val overrideAimPoint = if (elytraTarget && player.isFallFlying && elytraPredict) {
+            val overrideAimPoint = if (elytraTargetActive && elytraPredict && target.isFallFlying) {
                 val targetVel = target.deltaMovement
                 target.position().add(
                     targetVel.x * elytraPredictTicks,
@@ -496,7 +505,7 @@ object HitAuraModule : Module(
             } else null
             predictedAimPoint = overrideAimPoint
 
-            if (elytraTarget && elytraFreeze && player.isFallFlying) {
+            if (flightTarget == null && elytraTargetActive && elytraFreeze) {
                 val distToTarget = player.position().distanceTo(target.position())
                 if (distToTarget < 5.0) {
                     player.deltaMovement = net.minecraft.world.phys.Vec3(0.0, player.deltaMovement.y.coerceAtLeast(-0.05), 0.0)
@@ -514,6 +523,10 @@ object HitAuraModule : Module(
                 overrideAimPoint = overrideAimPoint,
                 visibilityRange = effectiveAimRange
             )
+            if (!mayStrike) {
+                sprintResetProcessor.cancelPreparation()
+                return@safeRun
+            }
 
             val enforceRayTrace = rayTrace && !player.isFallFlying && rotMode != RotationMode.NO_ROT
                 && rotMode != RotationMode.GRIM_1204
@@ -529,7 +542,7 @@ object HitAuraModule : Module(
             // ThunderHack runs Aura in tick HEAD: the short fall under a ceiling is still present here.
             // Continuous modes use the last accepted angle; Grim sends and verifies its angle around the hit.
             if (level.getEntity(target.id) !== target || !targetSelector.isValidTarget(target, maxReach,
-                    fov.toFloat(), targets, throughWalls && !wallCheck, friendProtection)) {
+                    if (flightTarget == null) fov.toFloat() else 360f, targets, throughWalls && !wallCheck, friendProtection)) {
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
@@ -550,7 +563,7 @@ object HitAuraModule : Module(
                     sprintResetMode = sprintMode,
                     rayTrace = enforceRayTrace,
                     throughWalls = throughWalls
-                )
+                ).also { if (it && flightTarget != null) MaceTargetModule.onSmash(target) }
             } finally {
                 attackExecutor.cancelPreparation(releaseWeapon = false)
                 when (attackExecutor.waitReason) {

@@ -38,7 +38,7 @@ object InputListener : Listener() {
         if (event.key == InputConstants.UNKNOWN.value) return
         if (KeybindSetting.isMouseButton(event.key)) {
             val button = KeybindSetting.toMouseButton(event.key)
-            if (button < 4 && button != InputConstants.MOUSE_BUTTON_MIDDLE) return
+            if (button < InputConstants.MOUSE_BUTTON_MIDDLE) return
             if (currentScreen === ClickGuiScreen) return
         }
 

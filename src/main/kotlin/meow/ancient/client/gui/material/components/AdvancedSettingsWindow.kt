@@ -413,7 +413,7 @@ class AdvancedSettingsWindow(private val settings: AdvancedRotationSettings) : E
             return
         }
         val listening = keyboardOwner as? KeybindComponent
-        if (button >= 4 && listening?.isListening == true && isInteractive(listening)) {
+        if (button > InputConstants.MOUSE_BUTTON_MIDDLE && listening?.isListening == true && isInteractive(listening)) {
             listening.mouseClicked(mx, my, button, event.modifiers())
             configDirty = true
             saveChanges()
