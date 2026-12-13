@@ -15,8 +15,6 @@ object GroundSpoofModule : Module(
 ) {
     val mode by mode("Mode", "False", listOf("True", "False"))
 
-    fun isSpoofingAir(): Boolean = isEnabled() && mode == "False"
-
     @Commando
     fun onPacket(event: PacketSendEvent) {
         if (!inGame) return

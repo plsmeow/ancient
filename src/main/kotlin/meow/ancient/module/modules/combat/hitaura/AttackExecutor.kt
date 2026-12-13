@@ -123,21 +123,20 @@ class AttackExecutor(
     fun isBreakingShield(target: LivingEntity): Boolean = HitAuraModule.breakShield && !MaceTargetModule.isDivingAt(target)
         && ShieldBreakProcessor.isTargetBlocking(target) && ShieldBreakProcessor.findAxeInHotbar() >= 0
 
-    private fun weaponSlot(target: LivingEntity, ticksAhead: Int = 0): Int {
+    private fun weaponSlot(target: LivingEntity): Int {
         if (isBreakingShield(target)) return ShieldBreakProcessor.findAxeInHotbar()
-        val mace = AutoMaceModule.readyMaceSlot(ticksAhead)
+        val mace = AutoMaceModule.readyMaceSlot()
         if (mace >= 0) return mace
         if (BreachSwapModule.isActive()) return BreachSwapModule.findBreachMaceSlot()
         return mc.player?.inventory?.selectedSlot ?: -1
     }
 
-    private fun smashReady(target: LivingEntity, ticksAhead: Int = 0): Boolean {
+    private fun smashReady(target: LivingEntity): Boolean {
         if (isBreakingShield(target)) return false
-        if (AutoMaceModule.isSmashReady(ticksAhead)) return true
+        if (AutoMaceModule.isSmashReady()) return true
         val player = mc.player ?: return false
-        val slot = weaponSlot(target, ticksAhead)
-        val stack = player.inventory.getItem(slot)
-        return stack.`is`(Items.MACE) && !player.isFallFlying && player.fallDistance > 1.5
+        if (player.onGround() || player.isFallFlying || player.fallDistance <= 1.5) return false
+        return player.inventory.getItem(weaponSlot(target)).`is`(Items.MACE)
     }
 
     private fun canReach(target: LivingEntity, range: Double): Boolean {
@@ -156,10 +155,10 @@ class AttackExecutor(
         if (isBreakingShield(target)) return clickerProcessor.isReadyToBreakShield(ticksAhead) || wait(WaitReason.COOLDOWN)
         val forceMace = AutoMaceModule.isForceReady(target, ticksAhead)
         if (forceMace) return true
-        if (!AutoMaceModule.isSmashReady(ticksAhead) && BreachSwapModule.isActive()
+        if (BreachSwapModule.isActive() && !AutoMaceModule.isSmashReady()
             && !BreachSwapModule.isVirtualCooldownReady(ticksAhead)) return wait(WaitReason.COOLDOWN)
         val player = mc.player ?: return false
-        val slot = weaponSlot(target, ticksAhead)
+        val slot = weaponSlot(target)
         if (slot !in 0..8) return wait(WaitReason.SLOT)
         return clickerProcessor.isReadyToClick(mode, cps, randomize, spread, ticksAhead > 0,
             player.inventory.getItem(slot), ticksAhead) || wait(WaitReason.COOLDOWN)
@@ -171,7 +170,7 @@ class AttackExecutor(
         if (!canReach(target, attackRange)
             || !clickReady(target, clickMode, cps, randomizeCps, cpsSpread, ticksAhead)) return false
         if (!isBreakingShield(target)) {
-            val smash = smashReady(target, ticksAhead)
+            val smash = smashReady(target)
             val critical = if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash)
                 else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintResetMode, smash)
             if (!critical) return wait(WaitReason.CRIT)
@@ -185,8 +184,8 @@ class AttackExecutor(
         && clickReady(target, clickMode, cps, randomizeCps, cpsSpread, 1)
 
     /** Every helper uses this same slot decision, including axe priority over a mace. */
-    fun prepareWeapon(target: LivingEntity, ticksAhead: Int = 0): Boolean {
-        val slot = weaponSlot(target, ticksAhead)
+    fun prepareWeapon(target: LivingEntity): Boolean {
+        val slot = weaponSlot(target)
         if (slot !in 0..8) return wait(WaitReason.SLOT)
         if (!SilentSwapUtil.prepareSlot(slot, 2, HitAuraModule)) return wait(WaitReason.SLOT)
         return true

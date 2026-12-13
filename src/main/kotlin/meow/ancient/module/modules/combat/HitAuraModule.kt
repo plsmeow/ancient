@@ -477,7 +477,7 @@ object HitAuraModule : Module(
 
             // Hold the selected weapon while it charges; swapping it back every tick restarts server charge.
             val weaponPrepared = if (mayStrike && (RotationUtil.getDistanceToBox(target) <= maxReach
-                || TpAuraModule.getRenderPosition(target) != null)) attackExecutor.prepareWeapon(target, 1)
+                || TpAuraModule.getRenderPosition(target) != null)) attackExecutor.prepareWeapon(target)
             else {
                 attackExecutor.cancelPreparation()
                 false
@@ -534,7 +534,7 @@ object HitAuraModule : Module(
             val geometryReady = attackExecutor.geometryReady(target, maxReach, enforceRayTrace, throughWalls)
             val prepareSprint = !attackExecutor.isBreakingShield(target) && weaponPrepared
                 && criticalProcessor.shouldPrepareSprintReset(
-                    onlyCrits, smartCrits, sprintWindow, AutoMaceModule.isSmashReady(sprintLead), geometryReady
+                    onlyCrits, smartCrits, sprintWindow, AutoMaceModule.isSmashReady(), geometryReady
                 )
             if (prepareSprint) sprintResetProcessor.prepareAttack(sprintMode, true)
             else sprintResetProcessor.cancelPreparation()

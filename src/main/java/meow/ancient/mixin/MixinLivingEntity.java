@@ -1,5 +1,6 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import meow.ancient.client.util.rotation.MoveFixMode;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
@@ -14,18 +15,15 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.Slice;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public class MixinLivingEntity {
-    @Shadow
-    public float yHeadRot;
-
     @Inject(method = "updateFallFlyingMovement(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
         at = @At("RETURN"), cancellable = true)
     private void ancient$elytraMotion(Vec3 velocity, CallbackInfoReturnable<Vec3> cir) {
@@ -52,26 +50,25 @@ public class MixinLivingEntity {
         return instance.getYRot();
     }
 
-    @Redirect(
+    @ModifyExpressionValue(
+        method = "tick()V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F"),
+        slice = @Slice(to = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;tickHeadTurn(F)V")),
+        require = 2
+    )
+    private float ancient$bodyMovementYaw(float yaw) {
+        return ancient$bodyReferenceYaw(yaw);
+    }
+
+    @ModifyExpressionValue(
         method = "tickHeadTurn(F)V",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F")
     )
-    private float redirectHeadTurnYaw(LivingEntity instance) {
-        if (instance == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive()) {
+    private float ancient$bodyReferenceYaw(float yaw) {
+        if ((Object) this == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive()) {
             return RotationManager.INSTANCE.getServerRotation().getYaw();
         }
-        return instance.getYRot();
-    }
-
-    @Inject(
-        method = "tick()V",
-        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;tickHeadTurn(F)V", shift = At.Shift.AFTER)
-    )
-    private void onAfterTickHeadTurn(CallbackInfo ci) {
-        if ((Object) this == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive()) {
-            Rotation rot = RotationManager.INSTANCE.getServerRotation();
-            this.yHeadRot = rot.getYaw();
-        }
+        return yaw;
     }
 
     @Redirect(

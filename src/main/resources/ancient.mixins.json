@@ -24,6 +24,7 @@
         "MixinLivingEntity",
         "MixinPlayer",
         "MixinLivingEntityRenderer",
+        "MixinBodyPitchRenderState",
         "MixinChamsEntityRenderState",
         "MixinChamsEntityRenderDispatcher",
         "MixinGameRenderer",

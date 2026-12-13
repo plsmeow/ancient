@@ -1,5 +1,9 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.mojang.blaze3d.vertex.PoseStack;
+import meow.ancient.client.util.render.BodyPitchRenderState;
 import meow.ancient.module.modules.render.NoRenderModule;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
@@ -24,12 +28,38 @@ public abstract class MixinLivingEntityRenderer<T extends LivingEntity, S extend
             state.isInvisible = false;
             state.isInvisibleToPlayer = false;
         }
+        BodyPitchRenderState bodyPitchState = (BodyPitchRenderState) state;
         if (entity == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive()) {
+            bodyPitchState.ancient$setBodyPitch(state.xRot);
             Rotation prev = RotationManager.INSTANCE.getPreviousServerRotation();
             Rotation curr = RotationManager.INSTANCE.getServerRotation();
+            float yaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, prev.getYaw(), curr.getYaw()) - state.bodyRot);
             float pitch = Mth.lerp(partialTick, prev.getPitch(), curr.getPitch());
+            state.yRot = state.isUpsideDown ? -yaw : yaw;
             state.xRot = state.isUpsideDown ? -pitch : pitch;
+        } else {
+            bodyPitchState.ancient$setBodyPitch(Float.NaN);
         }
     }
 
+    @WrapOperation(
+        method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/LivingEntityRenderer;setupRotations(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;FF)V")
+    )
+    private void useBodyPitch(LivingEntityRenderer<?, ?, ?> renderer, S state, PoseStack poseStack,
+                              float bodyYaw, float scale, Operation<Void> original) {
+        float bodyPitch = ((BodyPitchRenderState) state).ancient$getBodyPitch();
+        if (Float.isNaN(bodyPitch)) {
+            original.call(renderer, state, poseStack, bodyYaw, scale);
+            return;
+        }
+
+        float headPitch = state.xRot;
+        state.xRot = bodyPitch;
+        try {
+            original.call(renderer, state, poseStack, bodyYaw, scale);
+        } finally {
+            state.xRot = headPitch;
+        }
+    }
 }

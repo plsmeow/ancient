@@ -10,7 +10,6 @@ import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.module.modules.movement.GroundSpoofModule
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.registries.Registries
@@ -60,14 +59,19 @@ object AutoMaceModule : Module(
 
     fun isForceReady(target: LivingEntity, ticksAhead: Int = 0): Boolean = force
         && (!syncHurtTime || target.hurtTime <= 1 + ticksAhead.coerceIn(0, 1))
-        && isSmashReady(ticksAhead)
+        && isSmashReady()
 
-    fun isSmashReady(ticksAhead: Int = 0): Boolean = readyMaceSlot(ticksAhead) != -1
+    fun isSmashReady(): Boolean = readyMaceSlot() != -1
 
-    fun readyMaceSlot(ticksAhead: Int = 0): Int = findReadyMaceSlot(ticksAhead)
+    fun readyMaceSlot(): Int {
+        val player = mc.player ?: return -1
+        return findReadyMaceSlot(player, player.fallDistance)
+    }
 
     internal fun stageFlightSmash(player: LocalPlayer): Boolean {
-        if (chestSwapped || findReadyMaceSlot(1) < 0 || !chestSwap.equipChestplate()) return false
+        if (chestSwapped) return false
+        val predictedFall = player.fallDistance + (-player.deltaMovement.y).coerceAtLeast(0.0)
+        if (findReadyMaceSlot(player, predictedFall) < 0 || !chestSwap.equipChestplate()) return false
         chestSwapped = true
         flightSwapTick = player.tickCount
         returnPlayer = player
@@ -89,7 +93,7 @@ object AutoMaceModule : Module(
     fun beforeAttack(): AttackPreparation {
         chestSwappedThisAttack = false
         val player = mc.player
-        val maceSlot = findReadyMaceSlot()
+        val maceSlot = if (player == null) -1 else findReadyMaceSlot(player, player.fallDistance)
         if (player == null || maceSlot == -1) {
             cancelPreparation()
             return AttackPreparation.NONE
@@ -237,15 +241,12 @@ object AutoMaceModule : Module(
         }
     }
 
-    private fun findReadyMaceSlot(ticksAhead: Int = 0): Int {
-        if (!isEnabled()) return -1
-        val player = mc.player ?: return -1
+    private fun findReadyMaceSlot(player: LocalPlayer, fallDistance: Double): Int {
+        if (!isEnabled() || player.onGround() || fallDistance <= 1.5) return -1
         if (mc.level == null || !player.connection.connection.isConnected) return -1
-        if (player.isFallFlying && !elytraHandling && !MaceTargetModule.isDiving()) return -1
-        val predictedFall = player.fallDistance + if (ticksAhead > 0 && !player.onGround())
-            (-player.deltaMovement.y).coerceAtLeast(0.0) else 0.0
-        if (!GroundSpoofModule.isSpoofingAir() && predictedFall <= 1.5) return -1
-        return findBestMaceSlot(player, nativeOnly = flightSwapTick >= 0 || MaceTargetModule.isDiving())
+        val diving = MaceTargetModule.isDiving()
+        if (player.isFallFlying && !elytraHandling && !diving) return -1
+        return findBestMaceSlot(player, nativeOnly = flightSwapTick >= 0 || diving)
     }
 
     private fun findBestMaceSlot(player: LocalPlayer, nativeOnly: Boolean): Int {
