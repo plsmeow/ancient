@@ -95,7 +95,7 @@ object AirStuckModule : Module(
     }
 
     fun freezePose(state: AvatarRenderState) {
-        if (frozenPlayer !== mc.player || frozenPlayer == null || state.deathTime > 0f) return
+        if (mc.options.cameraType.isFirstPerson || frozenPlayer !== mc.player || frozenPlayer == null || state.deathTime > 0f) return
         val pose = frozenPose
         if (pose == null) {
             frozenPose = AvatarRenderState().also { copyPose(state, it) }
@@ -113,8 +113,6 @@ object AirStuckModule : Module(
         to.walkAnimationPos = from.walkAnimationPos
         to.walkAnimationSpeed = from.walkAnimationSpeed
         to.wornHeadAnimationPos = from.wornHeadAnimationPos
-        to.currentSwing = from.currentSwing
-        to.swingAnimation = from.swingAnimation
         to.leftArmPose = from.leftArmPose
         to.rightArmPose = from.rightArmPose
         to.isUsingItem = from.isUsingItem

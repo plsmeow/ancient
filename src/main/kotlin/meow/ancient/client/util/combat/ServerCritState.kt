@@ -19,6 +19,9 @@ object ServerCritState {
     private var sprinting = false
     private var movementSprinting = false
     private var sentMovement = false
+    private var sentPosition = false
+    var glidingDown = false
+        private set
     private var player: net.minecraft.client.player.LocalPlayer? = null
     private var world: net.minecraft.client.multiplayer.ClientLevel? = null
 
@@ -30,6 +33,8 @@ object ServerCritState {
         sprinting = false
         movementSprinting = false
         sentMovement = false
+        sentPosition = false
+        glidingDown = false
         player = null
         world = null
     }
@@ -85,14 +90,20 @@ object ServerCritState {
                 val canAccumulateFall = player == null ||
                     !(player.isInWater || player.isInLava || player.isFallFlying || player.onClimbable())
                 if (packet.hasPosition()) {
-                    recordPositionPacket(packet.getY(lastY), packet.isOnGround, canAccumulateFall)
+                    sentPosition = true
+                    val y = packet.getY(lastY)
+                    glidingDown = player?.isFallFlying == true && hasPosition && !packet.isOnGround && y < lastY
+                    recordPositionPacket(y, packet.isOnGround, canAccumulateFall)
                 } else {
+                    if (packet.isOnGround || player?.isFallFlying != true) glidingDown = false
                     recordStatusPacket(packet.isOnGround, canAccumulateFall)
                 }
             }
             is ServerboundClientTickEndPacket -> {
                 if (!sentMovement) recordMovementState()
+                if (!sentPosition) glidingDown = false
                 sentMovement = false
+                sentPosition = false
             }
         }
     }

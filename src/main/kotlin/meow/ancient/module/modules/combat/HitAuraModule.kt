@@ -190,7 +190,7 @@ object HitAuraModule : Module(
         value = 3.0,
         min = 1.0,
         max = 10.0,
-        step = 0.5,
+        step = 0.1,
         precision = 1,
         isVisible = { elytraTarget && elytraPredict }
     )
@@ -305,8 +305,12 @@ object HitAuraModule : Module(
         rotationProcessor = rotationProcessor
     )
 
+    private val elytraAim = ElytraAim()
     var predictedAimPoint: Vec3? = null
         private set
+
+    val trackedFlightVelocity: Vec3?
+        get() = if (predictedAimPoint != null) elytraAim.velocity else null
 
     val currentTarget: LivingEntity?
         get() = MaceTargetModule.controlledTarget() ?: targetSelector.currentTarget
@@ -337,6 +341,7 @@ object HitAuraModule : Module(
         attackExecutor.reset()
         criticalProcessor.reset()
         sprintResetProcessor.reset()
+        elytraAim.reset()
         predictedAimPoint = null
         RotationManager.resetImmediate()
     }
@@ -359,6 +364,7 @@ object HitAuraModule : Module(
         attackExecutor.reset()
         criticalProcessor.reset()
         sprintResetProcessor.reset()
+        elytraAim.reset()
         predictedAimPoint = null
         RotationManager.resetImmediate()
     }
@@ -374,7 +380,6 @@ object HitAuraModule : Module(
             return
         }
         val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
-        sprintResetProcessor.prepareAttack(sprintMode, false)
         safeRun {
             if (!canUseContext(player)) {
                 attackExecutor.cancelPreparation()
@@ -445,13 +450,8 @@ object HitAuraModule : Module(
                 smartCrits = smartCrits,
                 ticksAhead = AttackTiming.SPRINT_PREPARATION_TICKS
             )
-            val overrideAimPoint = if (elytraTargetActive && elytraPredict && target.isFallFlying) {
-                val targetVel = target.deltaMovement
-                target.position().add(
-                    targetVel.x * elytraPredictTicks,
-                    targetVel.y * elytraPredictTicks + target.eyeHeight * 0.75,
-                    targetVel.z * elytraPredictTicks
-                )
+            val overrideAimPoint = if (elytraTargetActive && target.isFallFlying) {
+                elytraAim.point(player, target, maxReach, if (elytraPredict) elytraPredictTicks else 0.0)
             } else null
             predictedAimPoint = overrideAimPoint
 
@@ -483,12 +483,12 @@ object HitAuraModule : Module(
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
-            val prepareSprint = sprintMode != SprintResetMode.OFF && weaponPrepared && rotationWindow
+            val prepareSprint = sprintMode != SprintResetMode.OFF && sprintMode != SprintResetMode.PACKET
+                && weaponPrepared && rotationWindow
                 && !attackExecutor.isBreakingShield(target)
                 && criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, AutoMaceModule.isSmashReady())
                 && attackExecutor.willClickNextTick(target, maxReach, cMode, cps, cpsRandomization, cpsSpread)
-            if (prepareSprint) sprintResetProcessor.prepareAttack(sprintMode, true)
-            else sprintResetProcessor.cancelPreparation()
+            sprintResetProcessor.prepareAttack(sprintMode, prepareSprint)
             try {
                 if (!attackExecutor.shouldPrepareAttack(target, maxReach, cMode, cps, cpsRandomization,
                         cpsSpread, onlyCrits, smartCrits, 0, sprintMode)) return@safeRun

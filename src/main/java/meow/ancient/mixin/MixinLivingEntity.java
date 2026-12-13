@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import meow.ancient.module.modules.player.NoPushModule;
 import meow.ancient.module.modules.render.SwingAnimationsModule;
 import meow.ancient.module.modules.movement.ElytraFlyModule;
+import meow.ancient.module.modules.movement.ElytraMotionModule;
 import meow.ancient.module.modules.movement.ElytraBoosterModule;
 import meow.ancient.module.modules.combat.MaceTargetModule;
 import net.minecraft.client.player.LocalPlayer;
@@ -36,6 +37,8 @@ public class MixinLivingEntity {
                 Vec3 bounded = ElytraBoosterModule.INSTANCE.getGrimMovement(player, cir.getReturnValue());
                 if (bounded != null) cir.setReturnValue(bounded);
             }
+            Vec3 adjusted = ElytraMotionModule.INSTANCE.adjust(player, cir.getReturnValue());
+            if (adjusted != null) cir.setReturnValue(adjusted);
         }
     }
 

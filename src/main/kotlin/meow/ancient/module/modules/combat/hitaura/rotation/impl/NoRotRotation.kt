@@ -48,11 +48,13 @@ class NoRotRotation : RotationStrategy("NoRot") {
             }
         }
 
-        val preferredPoint = target.box.center.add(0.0, sinTime / 2.0, 0.0)
-        val targetVec = if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
-            RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current
-            else preferredPoint
-        val angle = RotationUtil.getRotationToVec(targetVec).normalizeTo(current)
+        val angle = if (HitAuraModule.elytraTarget && target.isFallFlying) ideal else {
+            val preferredPoint = target.box.center
+            val targetVec = if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
+                RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current
+                else preferredPoint
+            RotationUtil.getRotationToVec(targetVec).normalizeTo(current)
+        }
 
         val dYaw = Mth.wrapDegrees(angle.yaw - current.yaw)
         val dPitch = angle.pitch - current.pitch

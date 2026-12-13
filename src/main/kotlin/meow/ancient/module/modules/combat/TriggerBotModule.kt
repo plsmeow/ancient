@@ -138,7 +138,6 @@ object TriggerBotModule : Module(
         clearPendingAttack()
         target = null
         val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
-        sprintResetProcessor.prepareAttack(sprintMode, false)
         sprintResetProcessor.onUpdate()
         val player = mc.player ?: return
         val level = mc.level ?: return
@@ -154,10 +153,8 @@ object TriggerBotModule : Module(
         target = selected
         sprintResetProcessor.prepareAttack(
             sprintMode,
-            criticalProcessor.shouldStopSprinting(
-                onlyCrits,
-                clickerProcessor.isReadyToClick(clickMode, cps, cpsRandomization, cpsSpread, true)
-            )
+            sprintMode != SprintResetMode.OFF && sprintMode != SprintResetMode.PACKET && isReadyForAttack(selected, 1) &&
+                criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, false)
         )
         pendingPlayer = player
         pendingLevel = level
@@ -221,7 +218,8 @@ object TriggerBotModule : Module(
 
             if (!canUseContext(player, level) || mc.gameMode !== gameMode
                 || level.getEntity(target.id) !== target) return
-            sprintResetProcessor.preAttack(sprintMode)
+            if (!sprintResetProcessor.preAttack(sprintMode)) return
+            if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF)) return
             val animation = player.getItemInHand(InteractionHand.MAIN_HAND).attackAnimation
             if (mode == ClickMode.MODE_1_8) {
                 player.swing(InteractionHand.MAIN_HAND, animation, false)

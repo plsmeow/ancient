@@ -136,7 +136,7 @@ object TargetEspModule : Module(
         val aimPoint = HitAuraModule.predictedAimPoint
         if (aimPoint != null && target != null) {
             predictAlpha = (predictAlpha + dt * 10f).coerceAtMost(1f)
-            val pBox = target.boundingBox.move(aimPoint.subtract(target.position()))
+            val pBox = target.boundingBox.move(aimPoint.subtract(target.boundingBox.center))
             val prev = predictBox
             predictBox = if (prev == null || !smooth.value) pBox
             else lerpBox(prev, pBox, (1.0 - exp((-dt * speed.value))).coerceIn(0.0, 1.0))

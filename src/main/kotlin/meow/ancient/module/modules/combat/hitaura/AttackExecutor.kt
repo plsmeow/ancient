@@ -68,7 +68,8 @@ class AttackExecutor(
     private fun lookingAt(target: LivingEntity, range: Double, walls: Boolean, rotation: Rotation? = null): Boolean {
         val player = mc.player ?: return false
         val eyes = sentPosition?.add(0.0, player.eyeHeight.toDouble(), 0.0) ?: player.eyePosition
-        return RayTraceUtil.isLookingAtEntity(target, rotation ?: sentRotation ?: Rotation(player.yRot, player.xRot), range, walls, eyes)
+        val direction = rotation ?: sentRotation ?: Rotation(player.yRot, player.xRot)
+        return RayTraceUtil.isLookingAtEntity(target, direction, range, walls, eyes)
     }
 
     private fun grimAttackRotation(target: LivingEntity): Rotation? {
@@ -105,7 +106,8 @@ class AttackExecutor(
         val grimRotation = if (strategy is Grim1204Rotation)
             grimAttackRotation(target) ?: return wait(WaitReason.ROTATION) else null
         // Packet-only Grim can prepare a hit without pointing the ordinary movement packets at it.
-        if ((rayTrace || strategy is Grim1204Rotation || strategy is NeuroRotation)
+        val playerFlying = mc.player?.isFallFlying == true
+        if (!playerFlying && (rayTrace || strategy is Grim1204Rotation || strategy is NeuroRotation)
             && !lookingAt(target, range, throughWalls && !HitAuraModule.wallCheck, grimRotation)) return wait(WaitReason.ROTATION)
         return true
     }
@@ -243,7 +245,7 @@ class AttackExecutor(
             if (!serverRange(target, attackRange)) return wait(WaitReason.RANGE)
             if (grim != null) {
                 val rotation = grimAttackRotation(target) ?: return wait(WaitReason.ROTATION)
-                if (!lookingAt(target, attackRange, walls, rotation)) return wait(WaitReason.ROTATION)
+                if (!player.isFallFlying && !lookingAt(target, attackRange, walls, rotation)) return wait(WaitReason.ROTATION)
                 val previous = sentRotation?.copy() ?: Rotation(player.yRot, player.xRot)
                 if (rotation != previous) {
                     restoreRotation = previous
@@ -253,7 +255,8 @@ class AttackExecutor(
                 }
             }
             // The actual accepted angle, rather than the prepared aim, authorizes the attack.
-            if ((rayTrace || grim != null || neuro != null) && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
+            if (!player.isFallFlying && (rayTrace || grim != null || neuro != null)
+                && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
             executed = if (flightSmash) SilentSwapUtil.withServerSelection {
                 if (!AutoMaceModule.flightSmashReady(player) || !player.mainHandItem.`is`(Items.MACE) ||
                     SilentSwapUtil.serverSlot != slot) return@withServerSelection false

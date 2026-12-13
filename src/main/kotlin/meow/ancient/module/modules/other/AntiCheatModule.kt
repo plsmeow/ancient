@@ -2,6 +2,7 @@ package meow.ancient.module.modules.other
 
 import meow.ancient.client.extensions.OTHER
 import meow.ancient.module.Module
+import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
 
 object AntiCheatModule : Module(
     name = "AntiCheat",
@@ -16,7 +17,7 @@ object AntiCheatModule : Module(
     val sprintReset by mode(
         name = "Sprint Reset",
         value = "Packet",
-        modes = listOf("Legit", "Packet", "LB")
+        modes = SprintResetMode.names
     )
 
     val swapBypass by mode(

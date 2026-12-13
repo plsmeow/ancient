@@ -10,7 +10,6 @@ object CritTimings {
 
     fun isCritBlocked(player: LocalPlayer): Boolean =
         player.isInLiquid
-            || player.isFallFlying
             || player.isPassenger
             || player.onClimbable()
             || player.isNoGravity
@@ -21,13 +20,19 @@ object CritTimings {
             || blockingEffects.any(player::hasEffect)
             || FlightModule.isEnabled()
 
-    fun critNow(player: LocalPlayer, sprintWillStop: Boolean): Boolean =
-        !isCritBlocked(player) && !player.onGround() && player.fallDistance > 0.0
-            && player.deltaMovement.y < 0.0 && AttackTiming.fallingCrit(ServerCritState.serverFallDistance,
-            ServerCritState.serverOnGround, ServerCritState.serverSprinting || player.isSprinting, sprintWillStop)
+    fun critNow(player: LocalPlayer, sprintWillStop: Boolean): Boolean {
+        if (isCritBlocked(player) || player.onGround() || player.deltaMovement.y >= 0.0) return false
+        val sprinting = ServerCritState.serverSprinting || player.isSprinting
+        if (player.isFallFlying) {
+            return ServerCritState.glidingDown && !ServerCritState.serverOnGround &&
+                (sprintWillStop || !sprinting) && player.getAttackStrengthScale(0.5f) > 0.9f
+        }
+        return player.fallDistance > 0.0 && AttackTiming.fallingCrit(ServerCritState.serverFallDistance,
+            ServerCritState.serverOnGround, sprinting, sprintWillStop)
+    }
 
     fun shouldStopSprinting(player: LocalPlayer, willClickNextTick: Boolean): Boolean {
-        if (!willClickNextTick || player.isFallFlying) return false
+        if (!willClickNextTick) return false
         if (isCritBlocked(player)) return false
         return !player.onGround() && player.deltaMovement.y <= 0.0
     }

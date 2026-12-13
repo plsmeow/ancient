@@ -19,9 +19,7 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         if (smashReady || !onlyCrits) return true
         val player = mc.player ?: return false
         if (!requiresCritical(player, onlyCrits, smartCrits, smashReady)) return true
-        val sprintWillStop = sprintResetMode != SprintResetMode.OFF &&
-            (thunderHackTiming || sprintResetMode == SprintResetMode.PACKET || !player.isSprinting)
-        return CritTimings.critNow(player, sprintWillStop)
+        return CritTimings.critNow(player, sprintResetMode != SprintResetMode.OFF)
     }
 
     fun shouldPrepareAttack(onlyCrits: Boolean, smartCrits: Boolean, smashReady: Boolean = false): Boolean {
@@ -35,17 +33,14 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         mc.options.keyJump.isDown || player.input.keyPresses.jump()
 
     private fun requiresCritical(player: LocalPlayer, onlyCrits: Boolean, smartCrits: Boolean, smash: Boolean): Boolean {
-        val jump = isJumping(player)
         val blocked = CritTimings.isCritBlocked(player)
+        if (player.isFallFlying) {
+            return onlyCrits && !smash && (!smartCrits || !blocked && player.deltaMovement.y < 0.0)
+        }
+        val jump = isJumping(player)
         if (thunderHackTiming) return ThunderHackTiming.requiresCrit(onlyCrits, smartCrits, smash, blocked, jump)
         return AttackTiming.requiresCrit(onlyCrits, smartCrits, smash, blocked, player.onGround(), jump,
             ServerCritState.serverOnGround)
-    }
-
-    fun shouldStopSprinting(onlyCrits: Boolean, willClickNextTick: Boolean): Boolean {
-        if (!onlyCrits) return false
-        val player = mc.player ?: return false
-        return CritTimings.shouldStopSprinting(player, willClickNextTick)
     }
 
     fun shouldPrepareSprintReset(onlyCrits: Boolean, smartCrits: Boolean, smash: Boolean): Boolean {

@@ -1,22 +1,24 @@
 package meow.ancient.client.gui.hud
 import meow.ancient.module.modules.render.HudModule
 
+import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.font.Fonts
+import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.world.entity.player.PlayerSkin
 import net.minecraft.world.item.ItemStack
 import org.joml.Matrix4f
+import kotlin.math.round
 
 internal enum class HudForm { WATERMARK, CHIP, LIST, SCOREBOARD, ARRAY, TARGET }
 
 internal const val HUD_CARD_RADIUS = 5f
 private const val EQUIPMENT_SIZE = 10f
-private const val EQUIPMENT_STEP = EQUIPMENT_SIZE + 1f
 internal val hudBackgroundColor get() = M3Theme.current.surfaceContainerLowest.alpha(if (HudModule.blur) 140 else 190)
 
 internal class HudRow(var key: String = "") {
@@ -110,7 +112,7 @@ internal class HudCard(
     var initial = ""
     var hasHealth = true
     val equipment = ArrayList<ItemStack>()
-    val equipmentHeight get() = if (equipment.isEmpty()) 0f else EQUIPMENT_SIZE + 2f
+    val equipmentHeight get() = if (equipment.isEmpty()) 0f else EQUIPMENT_SIZE + 1f
     var defaultX = 0f
     var defaultY = 0f
     private val fade = AnimFloat(speed = 14f)
@@ -281,22 +283,7 @@ internal class HudCard(
                 HUD_CARD_RADIUS * scale,
                 0.55f * scale, palette.outlineVariant.alpha(95), ClientRenderPipeline.HUD_RECT, opacity = alpha)
         }
-        if (equipment.isNotEmpty()) {
-            val pose = gfx.pose()
-            val itemScale = EQUIPMENT_SIZE * scale / 16f
-            val startX = x + drawWidth - (equipment.lastIndex * EQUIPMENT_STEP + EQUIPMENT_SIZE) * scale
-            pose.pushMatrix()
-            try {
-                pose.translate(startX, y - equipmentHeight * scale)
-                pose.scale(itemScale, itemScale)
-                for (i in equipment.indices) {
-                    gfx.fakeItem(equipment[i], 0, 0)
-                    pose.translate(EQUIPMENT_STEP * 16f / EQUIPMENT_SIZE, 0f)
-                }
-            } finally {
-                pose.popMatrix()
-            }
-        }
+        if (equipment.isNotEmpty()) drawEquipment(gfx, matrix, x + drawWidth, y, scale)
         gfx.enableScissor(x.toInt(), y.toInt(), kotlin.math.ceil(x + drawWidth).toInt(),
             kotlin.math.ceil(y + drawHeight).toInt())
         val contentY = y + (1f - alpha) * 3f * scale
@@ -309,6 +296,45 @@ internal class HudCard(
             HudForm.TARGET -> drawTarget(matrix, x, contentY, scale, alpha)
         }
         gfx.disableScissor()
+    }
+
+    private fun drawEquipment(gfx: GuiGraphicsExtractor, matrix: Matrix4f, right: Float, y: Float, scale: Float) {
+        val pixels = mc.window.guiScale.toFloat()
+        val size = round(EQUIPMENT_SIZE * scale * pixels) / pixels
+        val left = round(right * pixels) / pixels - equipment.size * size
+        val bottom = round((y - scale) * pixels) / pixels
+        val pose = gfx.pose()
+        pose.pushMatrix()
+        try {
+            pose.translate(left, bottom - size)
+            pose.scale(size / 16f, size / 16f)
+            for (i in equipment.indices) gfx.fakeItem(equipment[i], i * 16, 0)
+        } finally {
+            pose.popMatrix()
+        }
+
+        gfx.nextStratum()
+        for (i in equipment.indices) {
+            val stack = equipment[i]
+            val x = left + i * size
+            if (stack.isDamageableItem) {
+                val remaining = 1f - stack.damageValue.toFloat() / stack.maxDamage
+                val width = size - 2f * scale
+                val height = maxOf(1f / pixels, scale * 0.7f)
+                RenderUtils.rect(matrix, x + scale, bottom - height * 2f, width, height * 2f,
+                    Color4b.BLACK, ClientRenderPipeline.HUD_RECT)
+                if (remaining > 0f) {
+                    RenderUtils.rect(matrix, x + scale, bottom - height * 2f, width * remaining, height,
+                        Color4b.ofHSB(remaining / 3f, 1f, 1f), ClientRenderPipeline.HUD_RECT)
+                }
+            }
+            if (stack.isStackable || stack.count > 1) {
+                val font = Fonts.google_sans_medium
+                val fontSize = (if (stack.count < 100) 5f else 4f) * scale
+                font.drawRightString(matrix, stack.count.toString(), x + size, bottom - font.getHeight(fontSize),
+                    fontSize, Color4b.WHITE, true, ClientRenderPipeline.HUD_TEXT)
+            }
+        }
     }
 
     private fun drawWatermark(matrix: Matrix4f, x: Float, y: Float, scale: Float, alpha: Float) {

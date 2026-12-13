@@ -132,7 +132,7 @@ object ElytraBoosterModule : Module(
         return GrimElytraBoost.strength(age, minimumLifetime, ceil(latency.coerceAtLeast(0) / 50.0).toInt())
     }
 
-    private fun activeRocket(player: LocalPlayer): FireworkRocketEntity? =
+    internal fun activeRocket(player: LocalPlayer): FireworkRocketEntity? =
         mc.level?.entitiesForRendering()?.firstOrNull {
             it is FireworkRocketEntity && !it.isRemoved &&
                 (it as FireworkRocketEntityAccessor).`ancient$getAttachedToEntity`() === player
