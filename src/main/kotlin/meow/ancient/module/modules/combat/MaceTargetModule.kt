@@ -35,8 +35,7 @@ import kotlin.math.ceil
 
 object MaceTargetModule : Module(
     name = "MaceTarget",
-    category = COMBAT,
-    description = "Climbs and dives with an elytra for HitAura and AutoMace smash attacks"
+    category = COMBAT
 ) {
     private enum class Phase { Climb, Turn, Dive, Strike, Recover }
 

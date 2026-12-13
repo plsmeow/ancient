@@ -22,7 +22,7 @@ class BooleanComponent(private val boolSetting: BooleanSetting) : SettingCompone
         this.x = x
         this.y = y
         this.width = width
-        this.height = 18f
+        this.height = rowHeight(width)
 
         val palette = M3Theme.current
         val toggleProgress = toggleAnim.update(if (boolSetting.value) 1f else 0f, dt)
@@ -37,9 +37,9 @@ class BooleanComponent(private val boolSetting: BooleanSetting) : SettingCompone
             matrix = matrix,
             text = boolSetting.name,
             x = x + 2f,
-            y = switchY + (switchH - 10f) * 0.5f - 1.5f,
+            y = switchY + (switchH - FONT) * 0.5f - 0.4f,
             maxWidth = maxTextW,
-            size = 10f,
+            size = FONT,
             color = palette.onSurface,
             bgColor = palette.surfaceContainerLowest,
             isHovered = hovered,

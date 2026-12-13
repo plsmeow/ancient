@@ -10,9 +10,8 @@ class HitboxPointsSetting(
     name: String,
     defaultValue: List<HitboxPoint>,
     val maxPoints: Int = 32,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<List<HitboxPoint>>(name, normalize(defaultValue, maxPoints), normalize(defaultValue, maxPoints), description, isVisible) {
+) : Setting<List<HitboxPoint>>(name, normalize(defaultValue, maxPoints), normalize(defaultValue, maxPoints), isVisible) {
     init {
         require(maxPoints >= 1)
     }

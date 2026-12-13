@@ -60,13 +60,15 @@ public abstract class MixinFirstPersonHandsAndItemsRenderer {
         int armX,
         HumanoidArm arm,
         PlayerRenderState playerRenderState,
-        FirstPersonHandsAndItemsRenderState handState
+        FirstPersonHandsAndItemsRenderState handState,
+        float partialTicks,
+        float xRot,
+        InteractionHand hand
     ) {
-        if (SwingAnimationsModule.INSTANCE.isEnabled()) {
-            SwingAnimationsModule.INSTANCE.renderSwordAnimation(poseStack, swingProgress, arm, handState);
-        } else {
-            swingArm(swingProgress, poseStack, armX, arm);
-        }
+        if (SwingAnimationsModule.INSTANCE.isEnabled() && SwingAnimationsModule.INSTANCE.renderSwordAnimation(
+            poseStack, swingProgress, armX, handState, hand == InteractionHand.MAIN_HAND, partialTicks
+        )) return;
+        swingArm(swingProgress, poseStack, armX, arm);
     }
 
     @Inject(

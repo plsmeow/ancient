@@ -16,8 +16,7 @@ import net.minecraft.world.phys.AABB
 import kotlin.math.exp
 object TargetEspModule : Module(
     name = "TargetESP",
-    category = RENDER,
-    description = "Visual indicator on current aura target"
+    category = RENDER
 ) {
     val fill = boolean("Fill", true)
     val throughWalls = boolean("Through Walls", true)

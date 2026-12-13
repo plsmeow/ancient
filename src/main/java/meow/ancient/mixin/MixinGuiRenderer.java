@@ -1,5 +1,6 @@
 package meow.ancient.mixin;
 
+import meow.ancient.client.gui.material.ClickGuiScreen;
 import meow.ancient.client.util.render.KawaseBlur;
 import meow.ancient.module.modules.render.HudModule;
 import net.minecraft.client.Minecraft;
@@ -11,11 +12,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiRenderer.class)
 public class MixinGuiRenderer {
-    @Inject(method = "render", at = @At("HEAD"))
+    @Inject(method = "prepare", at = @At("HEAD"))
     private void onRender(CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         if (HudModule.INSTANCE.isEnabled() && HudModule.INSTANCE.getBlur()
-            && minecraft.player != null && minecraft.level != null && !minecraft.gui.hud.isHidden()) {
+            && (minecraft.gui.screen() instanceof ClickGuiScreen ||
+                (minecraft.player != null && minecraft.level != null && !minecraft.gui.hud.isHidden()))) {
             KawaseBlur.INSTANCE.updateBlur(
                 (float) HudModule.INSTANCE.getBlurRadius(),
                 (int) HudModule.INSTANCE.getBlurIterations()

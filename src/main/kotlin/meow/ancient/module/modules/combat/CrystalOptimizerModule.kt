@@ -9,10 +9,9 @@ import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 
 object CrystalOptimizerModule : Module(
     name = "CrystalOptimizer",
-    category = COMBAT,
-    description = "Optimizes crystal explosions by instantly removing broken crystals on client"
+    category = COMBAT
 ) {
-    val fastBreak by boolean("Fast Break", true, "Immediately removes crystals on attack to allow instant placement")
+    val fastBreak by boolean("Fast Break", true)
 
     fun onCrystalAttacked(crystal: Entity) {
         if (!isEnabled() || !inGame || !fastBreak) return

@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants;
 import meow.ancient.client.gui.hud.HudElement;
 import meow.ancient.client.gui.hud.HudSettingsPopup;
 import meow.ancient.client.listener.listeners.RenderListener;
+import meow.ancient.module.modules.other.BetterChatModule;
 import meow.ancient.module.modules.render.HudModule;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -36,6 +37,12 @@ public class MixinChatScreen {
                 HudModule.INSTANCE.getDragController().mouseClicked(event.x(), event.y(), 0)) {
             cir.setReturnValue(true);
         }
+    }
+
+    @Inject(method = "mouseClicked", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/input/MouseButtonEvent;button()I"), cancellable = true)
+    private void ancient$messageClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
+        if (BetterChatModule.INSTANCE.handleClick((ChatScreen) (Object) this, event)) cir.setReturnValue(true);
     }
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)

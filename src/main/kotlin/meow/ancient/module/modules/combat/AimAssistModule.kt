@@ -8,7 +8,6 @@ import meow.ancient.module.modules.combat.HitAuraModule.TargetMode
 import meow.ancient.module.modules.combat.HitAuraModule.TargetPriority
 import meow.ancient.module.modules.combat.hitaura.TargetSelector
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
-import meow.ancient.module.setting.Curve
 import meow.ancient.module.setting.TargetSetting
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationUtil
@@ -20,8 +19,7 @@ import kotlin.random.Random
 
 object AimAssistModule : Module(
     name = "Aim Assist",
-    category = COMBAT,
-    description = "Smooth camera assistance toward nearest target"
+    category = COMBAT
 ) {
     private val modeSetting = mode("Mode", "Simple", listOf("Simple", "Humanize", "Neuro"))
     private val mode by modeSetting
@@ -32,10 +30,10 @@ object AimAssistModule : Module(
     private val speedSetting = number("Speed", 8.0, 1.0, 20.0, 0.5, 1, isVisible = { mode == "Simple" })
     private val speed by speedSetting
 
-    private val fovSetting = number("FOV", 90.0, 30.0, 180.0, 5.0, 0, description = "Only assist when target within FOV")
+    private val fovSetting = number("FOV", 90.0, 30.0, 180.0, 5.0, 0)
     private val fov by fovSetting
 
-    private val onlyMouseSetting = boolean("Only On Mouse", true, description = "Activate only when mouse buttons are held")
+    private val onlyMouseSetting = boolean("Only On Mouse", true)
     private val onlyMouse by onlyMouseSetting
 
     private val targetsSetting = targets("Targets")
@@ -52,19 +50,9 @@ object AimAssistModule : Module(
     private val jitterAmplitudeSetting = number("Jitter", 0.3, 0.0, 2.0, 0.05, 2, isVisible = { mode == "Humanize" })
     private val jitterAmplitude by jitterAmplitudeSetting
 
-    private val speedCurveSetting = curve(
-        "Speed Curve", Curve.HUMAN,
-        xLabel = "Closeness", yLabel = "Speed",
-        isVisible = { mode == "Humanize" },
-        description = "Step speed multiplier vs how close the crosshair already is"
-    )
-
-    private val jitterCurveSetting = curve(
-        "Jitter Curve", Curve.EASE_OUT,
-        xLabel = "Closeness", yLabel = "Jitter",
-        isVisible = { mode == "Humanize" && jitterAmplitude > 0.0 },
-        description = "Jitter amplitude scaling vs crosshair closeness"
-    )
+    private val humanSpeed by number("Human Speed", 1.0, 0.05, 2.0, 0.05, 2, isVisible = { mode == "Humanize" })
+    private val jitterFalloff by number("Jitter Falloff", 1.0, 0.0, 1.0, 0.05, 2,
+        isVisible = { mode == "Humanize" && jitterAmplitude > 0.0 })
 
     private val neuroSpeedSetting = number("Neuro Speed", 0.6, 0.1, 2.0, 0.05, 2, isVisible = { mode == "Neuro" })
     private val neuroSpeed by neuroSpeedSetting
@@ -162,14 +150,14 @@ object AimAssistModule : Module(
             velocityY *= scale
         }
 
-        val closeness = (1.0 - dist / 180.0).coerceIn(0.0, 1.0).toFloat()
-        val curveMultiplier = speedCurveSetting.evaluate(closeness).toDouble()
-        val stepX = velocityX * curveMultiplier * 0.12
-        val stepY = velocityY * curveMultiplier * 0.12
+        val angle = (dist / 180.0).coerceIn(0.0, 1.0)
+        val step = humanSpeed * 0.12 * (1.0 - 0.92 * angle * angle)
+        val stepX = velocityX * step
+        val stepY = velocityY * step
 
-        val jitterScale = jitterCurveSetting.evaluate(closeness).toDouble()
-        val jitterX = (Random.nextDouble(-1.0, 1.0) * jitterAmplitude * jitterScale).toFloat()
-        val jitterY = (Random.nextDouble(-1.0, 1.0) * jitterAmplitude * jitterScale).toFloat()
+        val jitter = jitterAmplitude * (1.0 - jitterFalloff * angle * angle * angle)
+        val jitterX = (Random.nextDouble(-1.0, 1.0) * jitter).toFloat()
+        val jitterY = (Random.nextDouble(-1.0, 1.0) * jitter).toFloat()
 
         velocityX *= 0.92
         velocityY *= 0.92

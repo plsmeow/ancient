@@ -13,8 +13,7 @@ import sweetie.evaware.flora.api.Commando
 
 object AutoSprintModule : Module(
     name = "AutoSprint",
-    category = MOVEMENT,
-    description = ""
+    category = MOVEMENT
 ) {
     fun shouldSprint(): Boolean {
         if (!isEnabled() || !inGame) return false

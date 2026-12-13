@@ -34,9 +34,6 @@ internal object ThunderHackTiming {
 
     fun canPrepareCrit(onGround: Boolean, jump: Boolean): Boolean = !onGround || jump
 
-    fun canPrepareSprintReset(requiresCrit: Boolean, onGround: Boolean, jump: Boolean, geometryReady: Boolean): Boolean =
-        if (requiresCrit) canPrepareCrit(onGround, jump) else geometryReady
-
     fun charged(ticks: Int, attackSpeed: Double): Boolean =
         AttackTiming.charge(ticks, attackSpeed) >= COOLDOWN_THRESHOLD
 }

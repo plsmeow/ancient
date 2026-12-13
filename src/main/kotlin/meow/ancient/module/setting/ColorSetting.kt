@@ -12,9 +12,8 @@ class ColorSetting(
     name: String,
     defaultValue: Color4b,
     val hasAlpha: Boolean = true,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Color4b>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Color4b>(name, defaultValue, defaultValue, isVisible) {
 
     constructor(
         name: String,
@@ -23,17 +22,15 @@ class ColorSetting(
         b: Int,
         a: Int = 255,
         hasAlpha: Boolean = true,
-        description: String = "",
         isVisible: () -> Boolean = { true }
-    ) : this(name, Color4b(r, g, b, a), hasAlpha, description, isVisible)
+    ) : this(name, Color4b(r, g, b, a), hasAlpha, isVisible)
 
     constructor(
         name: String,
         hex: String,
         hasAlpha: Boolean = true,
-        description: String = "",
         isVisible: () -> Boolean = { true }
-    ) : this(name, Color4b.fromHex(hex), hasAlpha, description, isVisible)
+    ) : this(name, Color4b.fromHex(hex), hasAlpha, isVisible)
 
     val r: Int get() = value.r
     val g: Int get() = value.g

@@ -12,8 +12,7 @@ import net.minecraft.world.entity.EntityType
 
 object ChamsModule : Module(
     name = "Chams",
-    category = RENDER,
-    description = "Model silhouette outline, fill and glow for selected entities and first-person hands"
+    category = RENDER
 ) {
     val entityTypes by picker("Entity Types", setOf("minecraft:player"), MinecraftPickerCatalogs.entities)
     val hands by boolean("Hands", true)

@@ -13,7 +13,7 @@ import net.minecraft.world.phys.AABB
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.ceil
 
-object SelfTrapModule : Module("SelfTrap", COMBAT, "Builds an obsidian roof and head protection") {
+object SelfTrapModule : Module("SelfTrap", COMBAT) {
     private val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1)
     private val delay by number("Delay", 1.0, 0.0, 10.0, 1.0, 0, unit = "ticks")
     private val rotations by boolean("Rotations", true)

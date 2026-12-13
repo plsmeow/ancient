@@ -9,11 +9,15 @@ import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.font.Fonts
 import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.world.entity.player.PlayerSkin
+import net.minecraft.world.item.ItemStack
 import org.joml.Matrix4f
 
 internal enum class HudForm { WATERMARK, CHIP, LIST, SCOREBOARD, ARRAY, TARGET }
 
 internal const val HUD_CARD_RADIUS = 5f
+private const val EQUIPMENT_SIZE = 10f
+private const val EQUIPMENT_STEP = EQUIPMENT_SIZE + 1f
+internal val hudBackgroundColor get() = M3Theme.current.surfaceContainerLowest.alpha(if (HudModule.blur) 140 else 190)
 
 internal class HudRow(var key: String = "") {
     var text = ""
@@ -105,6 +109,8 @@ internal class HudCard(
     var skin: PlayerSkin? = null
     var initial = ""
     var hasHealth = true
+    val equipment = ArrayList<ItemStack>()
+    val equipmentHeight get() = if (equipment.isEmpty()) 0f else EQUIPMENT_SIZE + 2f
     var defaultX = 0f
     var defaultY = 0f
     private val fade = AnimFloat(speed = 14f)
@@ -254,6 +260,7 @@ internal class HudCard(
         width = 0f
         height = 0f
         skin = null
+        equipment.clear()
         initial = ""
         var i = 0
         while (i < rows.size) rows[i++].opacity.setImmediate(0f)
@@ -270,9 +277,25 @@ internal class HudCard(
         val palette = M3Theme.current
         if (form != HudForm.ARRAY) {
             RenderUtils.hudBackground(matrix, x, y, drawWidth, drawHeight,
-                palette.surfaceContainerLowest.alpha(if (HudModule.blur) 140 else 190),
+                hudBackgroundColor,
                 HUD_CARD_RADIUS * scale,
                 0.55f * scale, palette.outlineVariant.alpha(95), ClientRenderPipeline.HUD_RECT, opacity = alpha)
+        }
+        if (equipment.isNotEmpty()) {
+            val pose = gfx.pose()
+            val itemScale = EQUIPMENT_SIZE * scale / 16f
+            val startX = x + drawWidth - (equipment.lastIndex * EQUIPMENT_STEP + EQUIPMENT_SIZE) * scale
+            pose.pushMatrix()
+            try {
+                pose.translate(startX, y - equipmentHeight * scale)
+                pose.scale(itemScale, itemScale)
+                for (i in equipment.indices) {
+                    gfx.fakeItem(equipment[i], 0, 0)
+                    pose.translate(EQUIPMENT_STEP * 16f / EQUIPMENT_SIZE, 0f)
+                }
+            } finally {
+                pose.popMatrix()
+            }
         }
         gfx.enableScissor(x.toInt(), y.toInt(), kotlin.math.ceil(x + drawWidth).toInt(),
             kotlin.math.ceil(y + drawHeight).toInt())

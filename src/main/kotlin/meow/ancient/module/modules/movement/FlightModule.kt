@@ -17,8 +17,7 @@ import kotlin.math.sin
 
 object FlightModule : Module(
     name = "Flight",
-    category = MOVEMENT,
-    description = "Flight module with multi-server bypasses"
+    category = MOVEMENT
 ) {
     val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ"))
     val mode by modeSetting

@@ -32,8 +32,7 @@ import kotlin.math.sqrt
 
 object FreeCameraModule : Module(
     name = "FreeCamera",
-    category = RENDER,
-    description = "Detached free camera view"
+    category = RENDER
 ) {
     val speed = number("Speed", 1.0, 0.1, 5.0, 0.1, 1)
     val reloadChunks = boolean("Reload Chunks", true)

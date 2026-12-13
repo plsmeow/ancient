@@ -7,8 +7,8 @@ import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.engine.controls.MatrixControl
 import meow.ancient.client.util.render.font.Fonts
-import net.minecraft.client.renderer.RenderPipelines
 import meow.ancient.module.modules.render.HideModule
+import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import kotlin.math.atan2
@@ -27,7 +27,12 @@ object GpsRenderer {
     private var targetX = 0.0
     private var targetZ = 0.0
 
-    fun setTarget(x: Double, z: Double) {
+    private var targetDimension = ""
+    private var targetScope: java.io.File? = null
+
+    fun setTarget(x: Double, z: Double, dimension: String) {
+        targetDimension = dimension
+        targetScope = Waypoints.scope
         targetX = x
         targetZ = z
         enabled = true
@@ -47,8 +52,10 @@ object GpsRenderer {
         val selfZ = Mth.lerp(partialTicks.toDouble(), player.zOld, player.z)
         val yaw = Mth.rotLerp(partialTicks, player.yRotO, player.yRot)
 
-        val dx = targetX - selfX
-        val dz = targetZ - selfZ
+        if (targetScope != Waypoints.scope) return
+        val scale = Waypoints.scale(targetDimension, Waypoints.dimension ?: return) ?: return
+        val dx = targetX * scale - selfX
+        val dz = targetZ * scale - selfZ
         val distance = sqrt(dx * dx + dz * dz).toInt()
 
         val angle = Math.toDegrees(atan2(dz, dx)).toFloat() - 90f

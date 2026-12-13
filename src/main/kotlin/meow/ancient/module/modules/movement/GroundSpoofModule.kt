@@ -10,8 +10,7 @@ import sweetie.evaware.flora.api.Commando
 
 object GroundSpoofModule : Module(
     name = "GroundSpoof",
-    category = MOVEMENT,
-    description = "Spoofs the on-ground flag in outgoing movement packets"
+    category = MOVEMENT
 ) {
     val mode by mode("Mode", "False", listOf("True", "False"))
 

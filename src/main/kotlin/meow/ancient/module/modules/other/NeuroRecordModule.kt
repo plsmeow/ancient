@@ -9,8 +9,7 @@ import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
 
 object NeuroRecordModule : Module(
     name = "NeuroRecord",
-    category = OTHER,
-    description = "Record manual combat for Neuro training datasets"
+    category = OTHER
 ) {
     private val datasetSetting = text("Dataset", "session", maxLength = 64)
 

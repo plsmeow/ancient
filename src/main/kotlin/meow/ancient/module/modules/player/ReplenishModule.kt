@@ -11,7 +11,7 @@ import meow.ancient.module.Module
 import net.minecraft.world.item.ItemStack
 import sweetie.evaware.flora.api.Commando
 
-object ReplenishModule : Module("Replenish", PLAYER, "Refills remembered hotbar stacks from inventory") {
+object ReplenishModule : Module("Replenish", PLAYER) {
     private val threshold by number("Threshold", 16.0, 1.0, 64.0, 1.0, 0)
     private val delay by number("Delay", 250.0, 0.0, 2000.0, 50.0, 0, unit = "ms")
     private val templates = Array(9) { ItemStack.EMPTY }

@@ -14,8 +14,7 @@ import kotlin.math.sqrt
 
 object GrimGlideModule : Module(
     name = "GrimGlide",
-    category = MOVEMENT,
-    description = "Elytra boost tailored for GrimAC"
+    category = MOVEMENT
 ) {
     private var ticksTwo = 0
 

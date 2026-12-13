@@ -20,21 +20,18 @@ import kotlin.math.sin
 
 object EntityControlModule : Module(
     name = "EntityControl",
-    category = MOVEMENT,
-    description = "Fly ridden entities with WASD, jump to ascend and a separate descend key"
+    category = MOVEMENT
 ) {
     private val speed by number("Speed", 1.0, 0.1, 50.0, 0.1, unit = "b/t")
     private val verticalSpeed by number("Vertical Speed", 0.5, 0.0, 5.0, 0.05, 2, "b/t")
     private val glide by number("Glide", 0.0, 0.0, 0.5, 0.005, 3, "b/t")
     private val descendKey by keybind("Descend Key", InputConstants.KEY_LCONTROL)
-    private val noClip by boolean("NoClip", false, description = "Move the ridden entity through blocks")
+    private val noClip by boolean("NoClip", false)
     private val grimNaN by boolean(
-        "Grim NaN", false,
-        description = "NaN steering like horsefly; requires ViaFabricPlus targeting 1.21.1 or older"
+        "Grim NaN", false
     ).addListener { resetNaN() }
     private val nanDelay by number(
         "NaN Delay", 0.0, 0.0, 20.0, 1.0, 0, "ticks",
-        description = "Ordinary steering ticks between NaN inputs; zero sends NaN every tick",
         isVisible = { grimNaN }
     ).addListener { resetNaN() }
 

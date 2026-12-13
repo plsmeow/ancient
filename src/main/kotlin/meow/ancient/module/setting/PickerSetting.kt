@@ -7,9 +7,8 @@ class PickerSetting<T>(
     name: String,
     defaultValue: Set<String>,
     val catalog: PickerCatalog<T>,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Set<String>>(name, defaultValue.toSet(), defaultValue.toSet(), description, isVisible) {
+) : Setting<Set<String>>(name, defaultValue.toSet(), defaultValue.toSet(), isVisible) {
     fun isSelected(id: String): Boolean = id in value
 
     fun toggle(id: String) {

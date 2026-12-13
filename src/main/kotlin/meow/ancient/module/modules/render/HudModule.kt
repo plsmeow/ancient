@@ -20,7 +20,7 @@ import net.minecraft.network.protocol.game.ClientboundRespawnPacket
 import net.minecraft.network.protocol.game.ClientboundSetTimePacket
 import sweetie.evaware.flora.api.Commando
 
-object HudModule : Module("HUD", RENDER, "Material HUD with live player and server information") {
+object HudModule : Module("HUD", RENDER) {
     private val elementLabels = listOf("Watermark", "Keybind", "Potions", "TargetHUD", "StaffList",
         "ArrayList", "Coords", "Speed (BPS)", "TPS", "Ping", "Notifications", "Scoreboard", "Totems")
     val elementsMultiMode = multiMode("Elements", elementLabels.toSet(), elementLabels)
@@ -38,7 +38,7 @@ object HudModule : Module("HUD", RENDER, "Material HUD with live player and serv
     val notificationDirection by notificationDirectionSetting
     private val scaleSetting = number("Scale", 0.75, 0.5, 1.5, 0.05, 2)
     val scale by scaleSetting
-    private val blurSetting = boolean("Background Blur", false, description = "Apply Kawase blur behind HUD elements")
+    private val blurSetting = boolean("Background Blur", false)
     val blur by blurSetting
     private val blurRadiusSetting = number("Blur Radius", 3.0, 1.0, 8.0, 0.5, 1, isVisible = { blur })
     val blurRadius by blurRadiusSetting

@@ -9,20 +9,29 @@ import meow.ancient.module.Module
 object ClickGuiModule : Module(
     name = "ClickGUI",
     category = RENDER,
-    description = "Material 3 DropDown Graphical User Interface",
     key = InputConstants.KEY_RSHIFT
 ) {
     val blur by boolean(
         name = "Background Scrim",
-        value = true,
-        description = "Dim background behind the GUI"
+        value = true
+    )
+
+    val backgroundOpacity by number(
+        name = "Background Opacity",
+        value = 100.0,
+        min = 0.0,
+        max = 100.0,
+        step = 1.0,
+        precision = 0,
+        unit = "%"
     )
 
     val animations by boolean(
         name = "Animations",
-        value = true,
-        description = "Fly-in open and fly-out close animations"
+        value = true
     )
+
+    val animationType by mode("Motion", "Random", listOf("Random", "Horizontal")) { animations }
 
     override fun toggle() {
         if (state && mc.gui.screen() === ClickGuiScreen) {
@@ -40,8 +49,19 @@ object ClickGuiModule : Module(
         mc.gui.setScreen(ClickGuiScreen)
     }
 
+    private var removingScreen = false
+
+    fun onScreenRemoved() {
+        removingScreen = true
+        try {
+            setEnabled(value = false, notify = false)
+        } finally {
+            removingScreen = false
+        }
+    }
+
     override fun onDisable() {
-        if (mc.gui.screen() === ClickGuiScreen) {
+        if (!removingScreen && mc.gui.screen() === ClickGuiScreen) {
             val parent = ClickGuiScreen.parentScreen
             ClickGuiScreen.parentScreen = null
             mc.gui.setScreen(parent)

@@ -18,8 +18,7 @@ import sweetie.evaware.flora.api.Commando
 
 object ClickPearlModule : Module(
     name = "ClickPearl",
-    category = PLAYER,
-    description = "Throws ender pearl with a single key press"
+    category = PLAYER
 ) {
     enum class ThrowMode(val displayName: String) {
         NORMAL("Normal"),

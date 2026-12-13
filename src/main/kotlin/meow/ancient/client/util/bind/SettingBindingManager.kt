@@ -35,7 +35,7 @@ object SettingBindingManager {
     private val states = ArrayList<State>()
 
     fun supports(setting: Setting<*>): Boolean =
-        setting !is KeybindSetting && setting !is CurveSetting && setting !is HitboxPointsSetting && setting !is ActionSetting
+        setting !is KeybindSetting && setting !is HitboxPointsSetting && setting !is ActionSetting
 
     fun configure(setting: Setting<*>, binding: SettingBinding?) {
         val index = states.indexOfFirst { it.setting === setting }
@@ -181,25 +181,24 @@ object SettingBindingManager {
     }
 
     private fun cloneSetting(setting: Setting<*>): Setting<*> = when (setting) {
-        is BooleanSetting -> BooleanSetting(setting.name, setting.value, setting.description)
+        is BooleanSetting -> BooleanSetting(setting.name, setting.value)
         is NumberSetting -> NumberSetting(
             setting.name, setting.value, setting.min, setting.max, setting.step, setting.precision,
-            setting.unit, setting.description, limitMax = setting.limitMax
+            setting.unit, limitMax = setting.limitMax
         )
-        is ModeSetting -> ModeSetting(setting.name, setting.value, setting.modes, setting.description)
-        is MultiModeSetting -> MultiModeSetting(setting.name, setting.value.toSet(), setting.modes, setting.description)
+        is ModeSetting -> ModeSetting(setting.name, setting.value, setting.modes)
+        is MultiModeSetting -> MultiModeSetting(setting.name, setting.value.toSet(), setting.modes)
         is EnumSetting<*> -> cloneEnum(setting)
-        is PickerSetting<*> -> PickerSetting(setting.name, setting.value.toSet(), setting.catalog, setting.description)
-        is TargetSetting -> TargetSetting(setting.name, setting.value.toSet(), setting.description)
-        is TextSetting -> TextSetting(setting.name, setting.value, setting.maxLength, setting.description)
-        is ColorSetting -> ColorSetting(setting.name, setting.value, setting.hasAlpha, setting.description)
+        is PickerSetting<*> -> PickerSetting(setting.name, setting.value.toSet(), setting.catalog)
+        is TargetSetting -> TargetSetting(setting.name, setting.value.toSet())
+        is TextSetting -> TextSetting(setting.name, setting.value, setting.maxLength)
+        is ColorSetting -> ColorSetting(setting.name, setting.value, setting.hasAlpha)
         is KeybindSetting -> throw IllegalArgumentException("Keybind settings cannot have setting binds")
-        is CurveSetting -> throw IllegalArgumentException("Curve settings cannot have setting binds")
         is HitboxPointsSetting -> throw IllegalArgumentException("Hitbox point settings cannot have setting binds")
         is ActionSetting -> throw IllegalArgumentException("Action settings cannot have setting binds")
     }
     private fun <E : Enum<E>> cloneEnum(setting: EnumSetting<E>): EnumSetting<E> = EnumSetting(
-        setting.name, setting.value, setting.entries, setting.description, setting.nameMapper
+        setting.name, setting.value, setting.entries, setting.nameMapper
     )
 
     private fun readValue(setting: Setting<*>, element: JsonElement) {
@@ -236,7 +235,6 @@ object SettingBindingManager {
                 }
             }
             is KeybindSetting -> throw IllegalArgumentException("Keybind settings cannot have setting binds")
-            is CurveSetting -> throw IllegalArgumentException("Curve settings cannot have setting binds")
             is HitboxPointsSetting -> throw IllegalArgumentException("Hitbox point settings cannot have setting binds")
             is ActionSetting -> throw IllegalArgumentException("Action settings cannot have setting binds")
         }

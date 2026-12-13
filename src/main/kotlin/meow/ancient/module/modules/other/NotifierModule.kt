@@ -6,7 +6,7 @@ import meow.ancient.event.events.PlayerCombatEvent
 import meow.ancient.module.Module
 import sweetie.evaware.flora.api.Commando
 
-object NotifierModule : Module("Notifier", OTHER, "Reports player totem pops and deaths") {
+object NotifierModule : Module("Notifier", OTHER) {
     private val totemsSetting = boolean("Totem Pops", true)
     private val totems by totemsSetting
     private val selfSetting = boolean("Self", false, isVisible = { totems })

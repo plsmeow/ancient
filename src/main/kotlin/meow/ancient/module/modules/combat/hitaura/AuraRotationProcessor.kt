@@ -9,7 +9,6 @@ import meow.ancient.module.modules.combat.TpAuraModule
 import meow.ancient.module.modules.combat.HitAuraModule.AimPointMode
 import meow.ancient.module.modules.combat.HitAuraModule.RotationMode
 import meow.ancient.module.modules.combat.hitaura.rotation.RotationStrategy
-import meow.ancient.module.modules.combat.hitaura.rotation.AdvancedRotationSettings
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.*
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.LivingEntity
@@ -18,7 +17,7 @@ import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.hypot
 
-class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
+class AuraRotationProcessor {
     private var tickCounter: Int = 0
     private var previousMode: RotationMode? = null
     private val targetMotion = AuraMotionPrediction()
@@ -26,20 +25,13 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
     private val strategies: Map<RotationMode, RotationStrategy> = mapOf(
         RotationMode.VANILLA to VanillaRotation(),
         RotationMode.SNAP to SnapRotation(),
-        RotationMode.SPOOKY_TIME to SpookyTimeRotation(),
         RotationMode.TEST to TestRotation(),
         RotationMode.TEST2 to Test2Rotation(),
-        RotationMode.SLOTH_070926 to Sloth070926Rotation(),
-        RotationMode.WELLMINE to WellmineRotation(),
         RotationMode.NO_ROT to NoRotRotation(),
-        RotationMode.LONY_GRIEF to LonyGriefRotation(),
         RotationMode.FUNTIME to FuntimeRotation(),
-        RotationMode.UNIVERSAL to UniversalRotation(),
         RotationMode.GRIM_1204 to Grim1204Rotation(),
         RotationMode.GRIM_FUN to GrimFunRotation(),
-        RotationMode.MLSAC to MlsacRotation(),
-        RotationMode.NEURO to NeuroRotation(),
-        RotationMode.ADVANCED to AdvancedRotation(advancedSettings)
+        RotationMode.NEURO to NeuroRotation()
     )
 
     fun getStrategy(mode: RotationMode): RotationStrategy {
@@ -82,9 +74,6 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
             if (previousMode == RotationMode.NEURO || rotationMode == RotationMode.NEURO) {
                 getStrategy(RotationMode.NEURO).reset()
             }
-            if (previousMode == RotationMode.ADVANCED || rotationMode == RotationMode.ADVANCED) {
-                getStrategy(RotationMode.ADVANCED).reset()
-            }
             if (previousMode == RotationMode.GRIM_1204 || rotationMode == RotationMode.GRIM_1204) {
                 getStrategy(RotationMode.GRIM_1204).reset()
             }
@@ -108,8 +97,6 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
             return RotationManager.getServerRotation()
         }
 
-        val advanced = strategy as? AdvancedRotation
-        val advancedAimPoint = advanced?.resolveAimPoint(target, overrideAimPoint)
         if (!strategy.shouldUpdateRotation(shouldSnapNow)) {
             return currentRot
         }
@@ -130,17 +117,15 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
             }
         }
         // This rotation is published after physics and used to attack at the next tick's HEAD.
-        val preferredPoint = advancedAimPoint ?: overrideAimPoint ?: AuraAimGeometry.point(aimEyes, aimBox, aimPointMode)
+        val preferredPoint = overrideAimPoint ?: AuraAimGeometry.point(aimEyes, aimBox, aimPointMode)
         val aimPoint = resolvePoint(preferredPoint) ?: return currentRot
-        // Keep Advanced's attack-readiness state aligned with the point actually used for aiming.
-        if (advanced != null && aimPoint != preferredPoint) advanced.resolveAimPoint(target, aimPoint)
         val idealRotation = RotationUtil.getRotationToVec(aimPoint, aimEyes).normalizeTo(currentRot)
 
         val dYaw = Mth.wrapDegrees(idealRotation.yaw - currentRot.yaw)
         val dPitch = idealRotation.pitch - currentRot.pitch
         val totalAngle = hypot(dYaw, dPitch)
 
-        if (advanced == null && strategy !is Grim1204Rotation && totalAngle <= 0.01f) {
+        if (strategy !is Grim1204Rotation && totalAngle <= 0.01f) {
             RotationManager.setRotation(
                 rotation = currentRot,
                 moveFix = moveFixMode,
@@ -169,8 +154,8 @@ class AuraRotationProcessor(advancedSettings: AdvancedRotationSettings) {
             moveFix = moveFixMode,
             gcd = gcdEnabled,
             keepTicks = strategy.keepTicks,
-            returnSpeed = advanced?.returnSpeed ?: rotationSpeed.coerceAtLeast(40.0f),
-            clientLook = advanced?.visibleRotation == true
+            returnSpeed = rotationSpeed.coerceAtLeast(40.0f),
+            clientLook = false
         )
 
         return RotationManager.getServerRotation()

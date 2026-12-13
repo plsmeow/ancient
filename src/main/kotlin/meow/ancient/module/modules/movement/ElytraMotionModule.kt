@@ -12,42 +12,42 @@ import sweetie.evaware.flora.api.Commando
 
 object ElytraMotionModule : Module(
     name = "Elytra Motion",
-    category = MOVEMENT,
-    description = "Stops in front of target during elytra flight"
+    category = MOVEMENT
 ) {
-    private var waitTarget = false
+    private val freeze by boolean("Freeze", true)
+    private val freezeDistance by number("Freeze Distance", 3.0, 0.5, 6.0, 0.1, 1, "m", isVisible = { freeze })
+    private var gravityDisabled = false
 
-    @Commando
+    @Commando(priority = -1)
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         val player = mc.player ?: return
-        val target = if (MaceTargetModule.controlledTarget() == null) HitAuraModule.currentTarget else null
+        val target = if (freeze && player.isFallFlying && MaceTargetModule.controlledTarget() == null) {
+            HitAuraModule.currentTarget
+        } else null
 
-        if (target == null) {
-            if (!waitTarget) {
-                player.isNoGravity = false
-                waitTarget = true
-            }
+        val shouldFreeze = when {
+            target == null -> false
+            target.isFallFlying -> HitAuraModule.predictedAimPoint?.let { player.boundingBox.contains(it) } == true
+            else -> player.eyePosition.closerThan(target.boundingBox.center, freezeDistance)
+        }
+        if (!shouldFreeze) {
+            restoreGravity()
             return
-        } else {
-            waitTarget = false
         }
 
-        val dist = player.eyePosition.distanceTo(target.boundingBox.center)
-        val shouldChase = target.isFallFlying && (target.deltaMovement.length() * 20.0 >= 13.0)
-
-        val threshold = if (target.isFallFlying) 1.5 else 3.0
-        if (player.isFallFlying && dist < threshold && !shouldChase) {
-            player.deltaMovement = Vec3.ZERO
+        player.deltaMovement = Vec3.ZERO
+        if (!player.isNoGravity) {
             player.isNoGravity = true
-        } else {
-            player.isNoGravity = false
+            gravityDisabled = true
         }
     }
 
-    override fun onDisable() {
-        val player = mc.player ?: return
-        waitTarget = false
-        player.isNoGravity = false
+    override fun onDisable() = restoreGravity()
+
+    private fun restoreGravity() {
+        if (!gravityDisabled) return
+        mc.player?.isNoGravity = false
+        gravityDisabled = false
     }
 }

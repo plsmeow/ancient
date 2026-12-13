@@ -14,8 +14,7 @@ import sweetie.evaware.flora.api.Commando
 
 object BreachSwapModule : Module(
     name = "Breach Swap",
-    category = COMBAT,
-    description = "Swaps to Breach mace right before attack"
+    category = COMBAT
 ) {
     private const val MACE_ATTACK_SPEED = 0.6f
     private var ticksSinceAttack = 1000

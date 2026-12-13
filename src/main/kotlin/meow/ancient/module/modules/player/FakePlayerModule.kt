@@ -132,13 +132,12 @@ private fun ClientLevel.nextEntityId(): Int =
 
 object FakePlayerModule : Module(
     name = "FakePlayer",
-    category = PLAYER,
-    description = "Spawns a client-side fake player for testing"
+    category = PLAYER
 ) {
-    val playerName = text("Name", "FakePlayer", 32, "Name of the fake player")
+    val playerName = text("Name", "FakePlayer", 32)
     val health = number("Health", 20.0, 1.0, 100.0, 1.0, 0)
-    val copyInventory = boolean("Copy Inventory", true, "Copies armor and held items from local player")
-    val knockback = boolean("Knockback", true, "Pushes the fake player away when it takes damage")
+    val copyInventory = boolean("Copy Inventory", true)
+    val knockback = boolean("Knockback", true)
 
     private var fakePlayer: FakePlayerEntity? = null
 

@@ -29,7 +29,7 @@ import kotlin.math.hypot
 import kotlin.math.min
 import kotlin.math.sin
 
-object FlyTargetModule : Module("Fly Target", MOVEMENT, "Flies smoothly to a target while routing around blocks") {
+object FlyTargetModule : Module("Fly Target", MOVEMENT) {
     private const val BLEND = 0.5
     private const val REPLAN_DISTANCE_SQ = 0.09
     private const val COOLDOWN_READY = 0.92f

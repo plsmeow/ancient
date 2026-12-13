@@ -40,20 +40,18 @@ import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.floor
 
-object SurroundModule : Module("Surround", COMBAT, "Surrounds your feet with obsidian and repairs broken walls") {
+object SurroundModule : Module("Surround", COMBAT) {
     val mode by mode("Mode", "Default", listOf("Default", "Smart"))
-    private val safeDamage by number("Safe Damage", 2.0, 0.0, 20.0, 0.5, 1,
-        description = "Smart protects against explosions above this damage", isVisible = { mode == "Smart" })
-    private val minDamageGain by number("Min Damage Gain", 0.5, 0.1, 5.0, 0.1, 1,
-        description = "Minimum damage reduction from a Smart cover plan", isVisible = { mode == "Smart" })
+    private val safeDamage by number("Safe Damage", 2.0, 0.0, 20.0, 0.5, 1, isVisible = { mode == "Smart" })
+    private val minDamageGain by number("Min Damage Gain", 0.5, 0.1, 5.0, 0.1, 1, isVisible = { mode == "Smart" })
     private val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1)
     private val delay by number("Delay", 0.0, 0.0, 10.0, 1.0, 0)
     private val rotations by boolean("Rotations", true)
     private val silentSlots by boolean("Silent Slots", true)
     private val wallCheck by boolean("WallCheck", true)
     private val onlyGround by boolean("Only Ground", true)
-    private val center by boolean("Center", false, "Moves to the center of the current block once on enable")
-    private val supports by boolean("Supports", true, "Places support blocks below exposed surround positions")
+    private val center by boolean("Center", false)
+    private val supports by boolean("Supports", true)
     private val render by boolean("Render", true)
     private val actions = AuraActionQueue(this)
     private val visual = AuraTargetRenderer({ isEnabled() && render }, { 14.0 })

@@ -29,8 +29,7 @@ import sweetie.evaware.flora.api.Commando
 
 object TriggerBotModule : Module(
     name = "Trigger Bot",
-    category = COMBAT,
-    description = "Attacks the nearest entity intersecting your view before movement without rotating"
+    category = COMBAT
 ) {
     val targets = targets("Targets", setOf("minecraft:player"))
     val friendProtection by boolean("Friend Protection", true)
@@ -44,10 +43,8 @@ object TriggerBotModule : Module(
         "Spread", 2.0, 0.5, 5.0, 0.5, 1,
         isVisible = { clickMode == ClickMode.MODE_1_8 && cpsRandomization }
     )
-    val onlyCrits by boolean("Only Crits", true,
-        description = "Wait for at least 0.08 blocks of descent or ready packet crits; allow attacks when crits are impossible")
+    val onlyCrits by boolean("Only Crits", true)
     val smartCrits by boolean("Smart Crits", true,
-        description = "Allow ground attacks without holding jump; disabling waits for a real fall when crits are possible",
         isVisible = { onlyCrits })
 
     private val targetSelector = TargetSelector()

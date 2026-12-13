@@ -12,6 +12,7 @@ accessible field net/minecraft/client/renderer/texture/AbstractTexture sampler L
 mutable field net/minecraft/world/phys/Vec3 x D
 mutable field net/minecraft/world/phys/Vec3 y D
 mutable field net/minecraft/world/phys/Vec3 z D
+accessible field net/minecraft/world/entity/projectile/FishingHook biting Z
 accessible field net/minecraft/client/player/LocalPlayer wasSprinting Z
 mutable field net/minecraft/client/player/LocalPlayer wasSprinting Z
 accessible field net/minecraft/world/entity/LivingEntity noJumpDelay I

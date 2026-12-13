@@ -9,8 +9,7 @@ import sweetie.evaware.flora.api.Commando
 
 object FastExpModule : Module(
     name = "FastExp",
-    category = PLAYER,
-    description = ""
+    category = PLAYER
 ) {
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {

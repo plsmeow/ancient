@@ -27,8 +27,7 @@ import sweetie.evaware.flora.api.Commando
 
 object ElytraHelperModule : Module(
     name = "Elytra Helper",
-    category = PLAYER,
-    description = "Swaps chest equipment, launches fireworks and automatically takes off with an elytra"
+    category = PLAYER
 ) {
     enum class LaunchMode(val displayName: String) {
         NORMAL("Normal"),

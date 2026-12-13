@@ -15,8 +15,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 object AntiBotModule : Module(
     name = "AntiBot",
-    category = COMBAT,
-    description = "Detects server bots and excludes them from targets"
+    category = COMBAT
 ) {
     val mode by mode("Mode", "Normal", listOf("Normal", "Test"))
     val ignoreNpc by boolean("Ignore NPC", true)

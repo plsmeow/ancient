@@ -22,10 +22,9 @@ import kotlin.math.atan2
 
 object ElytraRecastModule : Module(
     name = "ElytraRecast",
-    category = MOVEMENT,
-    description = "Reopens the elytra on jump edges and builds momentum through sprint jumping"
+    category = MOVEMENT
 ) {
-    private val rotations by boolean("Rotations", true, "Keeps the flight angle low for faster bouncing")
+    private val rotations by boolean("Rotations", true)
     private val pitch by number("Pitch", 75.0, 45.0, 85.0, 1.0, 0, isVisible = { rotations })
     private var owner: LocalPlayer? = null
     private val recastInput = ElytraRecastInput()

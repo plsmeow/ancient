@@ -14,8 +14,7 @@ import net.minecraft.world.level.block.entity.BlockEntityType
 
 object NoRenderModule : Module(
     name = "NoRender",
-    category = RENDER,
-    description = "Disables rendering of selected overlays, HUD elements, world features, and entities"
+    category = RENDER
 ) {
     val overlays by checkboxPicker(
         "Overlays",

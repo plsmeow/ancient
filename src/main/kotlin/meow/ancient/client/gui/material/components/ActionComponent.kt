@@ -12,14 +12,14 @@ class ActionComponent(private val actionSetting: ActionSetting) : SettingCompone
         this.x = x
         this.y = y
         this.width = width
-        height = 30f
+        height = rowHeight(width)
         val palette = M3Theme.current
         val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
-        RenderUtils.roundedRect(matrix, x + 3f, y + 3f, width - 6f, 24f,
-            if (hovered) palette.primaryContainer else palette.surfaceContainerHigh, 7f, ClientRenderPipeline.WINDOW_RECT)
-        val title = fitText(setting.name, width - 18f, 9f, 7.5f)
-        Fonts.google_sans_medium.drawCenteredString(matrix, title.text, x + width * 0.5f, y + 10f, title.size,
-            if (hovered) palette.onPrimaryContainer else palette.primary, false, ClientRenderPipeline.WINDOW_TEXT)
+        RenderUtils.roundedRect(matrix, x + 1f, y + 1f, width - 2f, height - 2f,
+            if (hovered) palette.stateHover else palette.primary.alpha(18), 2.5f, ClientRenderPipeline.WINDOW_RECT)
+        val title = fitText(setting.name, width - 18f, 7f, 6.5f)
+        Fonts.google_sans_medium.drawCenteredString(matrix, title.text, x + width * 0.5f, y + 5f, title.size,
+            palette.primary, false, ClientRenderPipeline.WINDOW_TEXT)
         return height
     }
 

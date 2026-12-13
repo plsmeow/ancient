@@ -31,8 +31,7 @@ import kotlin.math.sqrt
 
 object ElytraBoosterModule : Module(
     name = "ElytraBooster",
-    category = MOVEMENT,
-    description = "Amplifies firework boost while flying on elytra"
+    category = MOVEMENT
 ) {
     val modeSetting = mode("Mode", "Basic", listOf("Basic", "Bravo", "Grim"))
     val mode by modeSetting

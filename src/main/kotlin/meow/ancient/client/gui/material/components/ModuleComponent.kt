@@ -2,435 +2,200 @@ package meow.ancient.client.gui.material.components
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
-import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.client.gui.material.ClickGuiScreen
-import meow.ancient.client.gui.material.M3Theme
-import meow.ancient.client.render.main.ChromaRenderer
-import meow.ancient.client.util.other.color.Color4b
+import meow.ancient.client.util.bind.SettingBindingManager
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.client.util.render.ScissorUtil
-import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
+import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.client.util.render.font.Fonts
+import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.module.Module
-import meow.ancient.module.modules.combat.HitAuraModule
+import meow.ancient.module.modules.other.AntiCheatModule
 import meow.ancient.module.setting.KeybindSetting
-import meow.ancient.client.util.bind.SettingBindingManager
 import net.minecraft.client.input.CharacterEvent
 import org.joml.Matrix4f
 
-class ModuleComponent(val module: Module) : GuiComponent {
-    override var x: Float = 0f
-    override var y: Float = 0f
-    override var width: Float = 0f
-    override var height: Float = 22f
-    var isBinding: Boolean = false
-    var isExpanded: Boolean
-        get() = module.isExpanded
-        set(value) {
-            if (!value) {
-                releaseSettingsInput()
+internal class ModuleComponent(val module: Module) {
+    private val locked = module === AntiCheatModule
+    private val settings = module.settings.map(SettingComponentFactory::create)
+    private val enabled = AnimFloat(if (module.isEnabled()) 1f else 0f)
+    var top = 0f
+    var height = 0f
+        private set
+    private var arrowX = 0f
+    val header = 16f
+    private var captured: SettingComponent? = null
+    var binding = false
+        private set
+    val listening get() = visible.firstOrNull { it is KeybindComponent && it.isListening } as? KeybindComponent
+    private val keyName get() = if (binding) "…" else KeybindSetting.formatKey(module.key)
+    private val visible = ArrayList<SettingComponent>()
+    private var expansion = if (module.isExpanded) 1f else 0f
+    private val progress get() = expansion * expansion * (3f - 2f * expansion)
+    val opening get() = module.isExpanded && expansion < 1f
+
+    fun measure(width: Float, dt: Float) {
+        val target = if (module.isExpanded) 1f else 0f
+        expansion = if (ClickGuiModule.animations) {
+            (expansion + (if (module.isExpanded) dt else -dt) / 0.19f).coerceIn(0f, 1f)
+        } else target
+        visible.clear()
+        height = header
+        if (expansion == 0f) return
+        var fullHeight = 5f
+        for (c in settings) {
+            if (c.setting.isVisible()) {
+                visible.add(c)
+                if (c is ColorComponent) c.animate(dt)
+                fullHeight += c.rowHeight(width - 5f) + 1f
+            } else if (c.height > 0f) {
+                release(c)
+                c.height = 0f
             }
-            module.isExpanded = value
         }
+        if (visible.isNotEmpty()) height += fullHeight * progress
+    }
 
-    private val expandAnim = AnimFloat(0f, speed = 14f)
-    private var currentSettingsHeight = 0f
-    private var clipLeft = 0f
-    private var clipTop = 0f
-    private var clipRight = 0f
-    private var clipBottom = 0f
+    fun render(matrix: Matrix4f, x: Float, y: Float, w: Float, clipTop: Float, clipEnd: Float,
+               mx: Int, my: Int, dt: Float) {
+        top = y
+        val hot = my >= 0 && my >= y && my < y + header
+        val active = module.isEnabled()
+        val activeTint = enabled.update(if (active) 1f else 0f, dt)
+        val expanded = visible.isNotEmpty()
+        if (hot || expanded || activeTint > 0.01f) {
+            val tint = if (hot) colors.stateHover else colors.primary.alpha((activeTint * 21f + if (expanded) 10f * progress else 0f).toInt())
+            RenderUtils.roundedRect(matrix, x, y, w, header - 1f, tint, 2.5f, rect)
+        }
+        arrowX = x + w - 14f
+        var right = x + w - 4f
+        if (settings.isNotEmpty()) {
+            matrix.arrow(x + w - 7f, y + 7.5f, module.isExpanded,
+                if (hot || expanded) colors.primary else colors.outline.alpha(155), progress)
+            right = arrowX
+        }
+        if (!locked && (binding || module.key != InputConstants.UNKNOWN.value)) {
+            val key = keyName
+            val keyWidth = minOf(w * 0.34f, Fonts.google_sans_medium.width(key, 6.1f))
+            right -= keyWidth + 3f
+            matrix.label(key, right, y + 7.5f, colors.tertiary, 6.1f, keyWidth + 0.1f)
+        }
+        matrix.label(module.name, x + 5f, y + 7.5f,
+            if (active) colors.primary else colors.onSurface, 7.3f, right - x - 7f)
 
-    val settingComponents: MutableList<SettingComponent> = ArrayList()
-
-    init {
-        for (setting in module.settings) {
-            if (module === HitAuraModule && setting in HitAuraModule.advancedSettings.allSettings) continue
-            settingComponents.add(SettingComponentFactory.create(setting))
+        if (!expanded || height <= header || y + header >= clipEnd) return
+        val end = minOf(clipEnd, y + height)
+        val pointerY = if (module.isExpanded && my < end) my else -1
+        ScissorUtil.withScissor(x, y + header, w, height - header) {
+            renderSettings(matrix, x, y, w, clipTop, end, mx, pointerY, dt)
         }
     }
 
-    fun hasSettings(): Boolean = settingComponents.isNotEmpty()
-
-    fun render(
-        matrix: Matrix4f,
-        x: Float,
-        y: Float,
-        width: Float,
-        mouseX: Int,
-        mouseY: Int,
-        dt: Float
-    ): Float {
-        this.x = x
-        this.y = y
-        this.width = width
-        val inheritedClip = ChromaRenderer.scissorStack.current
-        clipLeft = inheritedClip?.x() ?: x
-        clipTop = inheritedClip?.y() ?: y
-        clipRight = inheritedClip?.let { it.x() + it.width() } ?: (x + width)
-        clipBottom = inheritedClip?.let { it.y() + it.height() } ?: Float.POSITIVE_INFINITY
-
-        val palette = M3Theme.current
-        val pillH = 22f
-        val pillRadius = 6f
-        val curY = y
-
-        val searchQuery = ClickGuiScreen.searchQuery
-        val matchesSearch = searchQuery.isEmpty() || module.name.contains(searchQuery, ignoreCase = true) || module.description.contains(searchQuery, ignoreCase = true)
-        val isTargeted = ClickGuiScreen.highlightedModule === module && ClickGuiScreen.highlightProgress > 0f
-        val alphaMultiplier = if (isTargeted || matchesSearch) 1f else 0.25f
-
-        val isEnabled = module.isEnabled()
-        val baseModBg = if (isEnabled) palette.primary else palette.surfaceContainerHigh
-        val modBg = baseModBg.fade(alphaMultiplier)
-        val baseModTextCol = if (isEnabled) palette.onPrimary else palette.onSurface
-        val modTextCol = baseModTextCol.fade(alphaMultiplier)
-
-        if (isTargeted) {
-            val hProgress = ClickGuiScreen.highlightProgress
-            val pulse = (0.5 + 0.5 * kotlin.math.sin((System.currentTimeMillis() - ClickGuiScreen.highlightStartTime) * 0.008)).toFloat()
-            val borderAlpha = (hProgress * (0.5f + pulse * 0.5f) * 255f).toInt().coerceIn(0, 255)
-            val glowBg = palette.primary.interpolateTo(modBg, (1f - pulse * hProgress * 0.4f).toDouble())
-
-            RenderUtils.roundedRectWithBorder(
-                matrix = matrix,
-                x = x,
-                y = curY,
-                width = width,
-                height = pillH,
-                color = glowBg,
-                radius = pillRadius,
-                borderWidth = 1.5f,
-                borderColor = palette.primary.alpha(borderAlpha),
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
-        } else if (searchQuery.isNotEmpty() && matchesSearch) {
-            RenderUtils.roundedRectWithBorder(
-                matrix = matrix,
-                x = x,
-                y = curY,
-                width = width,
-                height = pillH,
-                color = modBg,
-                radius = pillRadius,
-                borderWidth = 1f,
-                borderColor = palette.primary,
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
-        } else {
-            RenderUtils.roundedRect(
-                matrix = matrix,
-                x = x,
-                y = curY,
-                width = width,
-                height = pillH,
-                color = modBg,
-                radius = pillRadius,
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
-        }
-
-        val isLockedModule = module is meow.ancient.module.modules.other.AntiCheatModule
-        val hasBind = !isLockedModule && module.key != InputConstants.UNKNOWN.value
-        val showBindBadge = !isLockedModule && (isBinding || hasBind)
-        var keyText = ""
-        var badgeX = 0f
-        var badgeW = 0f
-
-        if (showBindBadge) {
-            keyText = if (isBinding) "..." else KeybindSetting.formatKey(module.key)
-            val keyFontSize = 8.5f
-            val keyTextW = Fonts.google_sans_medium.width(keyText, keyFontSize)
-            val badgePadX = 4.5f
-            badgeW = (keyTextW + badgePadX * 2f).coerceAtLeast(18f)
-            val badgeH = 14f
-            badgeX = x + width - badgeW - 4.5f
-            val badgeY = curY + (pillH - badgeH) * 0.5f
-
-            val badgeBg = if (isEnabled) {
-                if (isBinding) palette.onPrimary.alpha(75) else palette.onPrimary.alpha(40)
-            } else {
-                if (isBinding) palette.primaryContainer else palette.surfaceContainerHigh
-            }
-            val badgeTextCol = if (isEnabled) {
-                palette.onPrimary
-            } else {
-                if (isBinding) palette.onPrimaryContainer else palette.primary
-            }
-
-            RenderUtils.roundedRect(
-                matrix = matrix,
-                x = badgeX,
-                y = badgeY,
-                width = badgeW,
-                height = badgeH,
-                color = badgeBg,
-                radius = 4f,
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
-
-            Fonts.google_sans_medium.drawCenteredString(
-                matrix = matrix,
-                text = keyText,
-                centerX = badgeX + badgeW * 0.5f,
-                y = badgeY + 2.5f,
-                size = keyFontSize,
-                color = badgeTextCol,
-                shadow = false,
-                pipeline = ClientRenderPipeline.WINDOW_TEXT
-            )
-        }
-
-        val isLongBind = showBindBadge && (keyText.length > 2 && keyText != "..." || badgeW > 24f)
-        val nameWAtDefault = Fonts.google_sans_medium.width(module.name, 10.5f)
-        val shouldAlignLeft = showBindBadge && (isLongBind || ((x + width * 0.5f) + nameWAtDefault * 0.5f > badgeX - 6f))
-
-        val maxNameWidth = if (shouldAlignLeft) {
-            (badgeX - (x + 7f) - 4f).coerceAtLeast(20f)
-        } else if (showBindBadge) {
-            val spaceToBadge = badgeX - (x + width * 0.5f) - 3f
-            if (spaceToBadge > 0f) minOf(width - 14f, (spaceToBadge * 2f).coerceAtLeast(20f)) else width - 14f
-        } else {
-            width - 14f
-        }
-
-        var nameSize = 10.5f
-        val origNameW = Fonts.google_sans_medium.width(module.name, nameSize)
-        if (origNameW > maxNameWidth && origNameW > 0f) {
-            nameSize = (nameSize * (maxNameWidth / origNameW)).coerceIn(8f, 10.5f)
-        }
-
-        val textY = curY + (pillH - nameSize) * 0.5f - 0.5f
-
-        if (shouldAlignLeft) {
-            Fonts.google_sans_medium.drawString(
-                matrix = matrix,
-                text = module.name,
-                x = x + 7f,
-                y = textY,
-                size = nameSize,
-                color = modTextCol,
-                shadow = false,
-                pipeline = ClientRenderPipeline.WINDOW_TEXT
-            )
-        } else {
-            Fonts.google_sans_medium.drawCenteredString(
-                matrix = matrix,
-                text = module.name,
-                centerX = x + width * 0.5f,
-                y = textY,
-                size = nameSize,
-                color = modTextCol,
-                shadow = false,
-                pipeline = ClientRenderPipeline.WINDOW_TEXT
-            )
-        }
-
-        var totalSettingsHeight = 0f
-        for (comp in settingComponents) {
-            if (comp.setting.isVisible()) {
-                totalSettingsHeight += comp.height + 6f
-            } else {
-                releaseSettingsInput(comp)
-            }
-        }
-
-        val targetHeight = if (isExpanded && totalSettingsHeight > 0f) totalSettingsHeight + 6f else 0f
-        currentSettingsHeight = expandAnim.update(targetHeight, dt)
-        this.height = pillH + currentSettingsHeight
-
-        if (!isExpanded && currentSettingsHeight <= 0f) {
-            releaseSettingsInput()
-        }
-
-        if (isExpanded || currentSettingsHeight > 0f) {
-            ScissorUtil.withScissor(x, y + pillH, width, currentSettingsHeight) {
-                var compY = y + pillH + 6f
-                for (comp in settingComponents) {
-                    if (comp.setting.isVisible()) {
-                        comp.x = x
-                        comp.y = compY
-                        comp.width = width
-                        val interactive = isSettingRevealed(comp)
-                        if (!interactive) {
-                            releaseSettingsInput(comp)
-                        }
-                        val compH = comp.render(
-                            matrix = matrix,
-                            x = x,
-                            y = compY,
-                            width = width,
-                            mouseX = if (interactive) mouseX else Int.MIN_VALUE,
-                            mouseY = if (interactive) mouseY else Int.MIN_VALUE,
-                            dt = dt
-                        )
-                        if (interactive && !isSettingRevealed(comp)) {
-                            releaseSettingsInput(comp)
-                        }
-                        compY += compH + 6f
-                    }
+    private fun renderSettings(matrix: Matrix4f, x: Float, y: Float, w: Float, clipTop: Float, clipEnd: Float,
+                               mx: Int, my: Int, dt: Float) {
+        var row = y + header + 1f
+        for (c in visible) {
+            val rowH = c.rowHeight(w - 5f)
+            c.y = row
+            c.height = rowH
+            if (row + rowH > clipTop && row < clipEnd) {
+                val hovered = my >= 0 && my >= row && my < row + rowH
+                if (hovered) {
+                    RenderUtils.roundedRect(matrix, x, row, w, rowH, colors.stateHover, 2f, rect)
                 }
+                if (c.setting.binding != null) {
+                    RenderUtils.roundedRect(matrix, x, row + rowH * 0.5f - 2f, 3f, 4f, colors.tertiary, 1f, rect)
+                }
+                c.render(matrix, x + 3f, row, w - 5f, if (hovered) mx else -1, if (hovered) my else -1, dt)
             }
+            row += rowH + 1f
         }
-
-        return height
+        matrix.divider(x + 5f, row + 1f, w - 9f)
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = mouseClicked(mouseX, mouseY, button, 0)
+    private fun beginBind() {
+        if (locked) return
+        val next = !binding
+        releaseInput()
+        binding = next
+    }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, modifiers: Int): Boolean {
-        releaseUnrevealedSettings()
-        if (isBinding && button > InputConstants.MOUSE_BUTTON_MIDDLE) {
-            module.key = KeybindSetting.fromMouseButton(button)
-            isBinding = false
+    private fun assign(key: Int) {
+        module.key = key
+        binding = false
+        ConfigManager.saveCurrentConfig()
+    }
+
+    fun mouseBind(button: Int): Boolean {
+        if (button <= InputConstants.MOUSE_BUTTON_MIDDLE) return false
+        if (binding) assign(KeybindSetting.fromMouseButton(button))
+        else return listening?.mouseClicked(0.0, 0.0, button) == true
+        return true
+    }
+
+    fun click(mx: Double, my: Double, button: Int, modifiers: Int) {
+        if (my < top + header) {
+            if (button == 2) {
+                beginBind()
+                return
+            }
+            releaseInput()
+            if (settings.isNotEmpty() && (button == 1 || button == 0 && mx >= arrowX)) {
+                module.isExpanded = !module.isExpanded
+            } else if (button == 0 && !locked) {
+                module.toggle()
+            }
             ConfigManager.saveCurrentConfig()
+            return
+        }
+        if (!module.isExpanded) return
+        binding = false
+        val c = visible.firstOrNull { it.setting.isVisible() && my >= it.y && my < it.y + it.height }
+        for (other in visible) if (other !== c) release(other)
+        if (c == null) return
+        if (SettingBindingManager.supports(c.setting) && (button == 1 || button == 2 ||
+                button == 0 && c.setting.binding != null && mx < c.x)) {
+            ClickGuiScreen.openSettingBinding(SettingBindingWindow(c.setting, mx.toFloat(), my.toFloat()))
+        } else if (c.mouseClicked(mx, my, button, modifiers)) {
+            captured = c
+        }
+    }
+
+    fun drag(mx: Double, my: Double, button: Int, dx: Double, dy: Double) {
+        captured?.mouseDragged(mx, my, button, dx, dy)
+    }
+
+    fun mouseUp(mx: Double, my: Double, button: Int) {
+        captured?.mouseReleased(mx, my, button)
+        captured = null
+    }
+
+    fun key(code: Int, scan: Int, modifiers: Int): Boolean {
+        if (binding) {
+            assign(when (code) {
+                InputConstants.KEY_ESCAPE, InputConstants.KEY_DELETE, InputConstants.KEY_BACKSPACE -> InputConstants.UNKNOWN.value
+                else -> code
+            })
             return true
         }
-
-        val pillH = 22f
-
-        if (isInsideClip(mouseX, mouseY) && isHovered(mouseX, mouseY, x, y, width, pillH)) {
-            if (module is meow.ancient.module.modules.other.AntiCheatModule) {
-                if (button == 1 && hasSettings()) {
-                    ClickGuiScreen.clearAllListening()
-                    isExpanded = !isExpanded
-                }
-                return true
-            }
-            when (button) {
-                0 -> {
-                    ClickGuiScreen.clearAllListening()
-                    module.toggle()
-                    ConfigManager.saveCurrentConfig()
-                    return true
-                }
-                1 -> {
-                    ClickGuiScreen.clearAllListening()
-                    if (hasSettings()) {
-                        isExpanded = !isExpanded
-                        ConfigManager.saveCurrentConfig()
-                    }
-                    return true
-                }
-                2 -> {
-                    val nextBinding = !isBinding
-                    ClickGuiScreen.clearAllListening()
-                    isBinding = nextBinding
-                    return true
-                }
-            }
-        }
-
-        if (isInsideSettingsClip(mouseX, mouseY)) {
-            for (comp in settingComponents) {
-                if (!isSettingRevealed(comp) || !isHovered(mouseX, mouseY, comp.x, comp.y, comp.width, comp.height)) continue
-                if (button == 2 && SettingBindingManager.supports(comp.setting)) {
-                    ClickGuiScreen.openSettingBinding(SettingBindingWindow(comp.setting, mouseX.toFloat(), mouseY.toFloat()))
-                    return true
-                }
-                if (comp.mouseClicked(mouseX, mouseY, button, modifiers)) {
-                    releaseUnrevealedSettings()
-                    return true
-                }
-            }
-        }
-
-        return false
+        return visible.any { it.setting.isVisible() && it.keyPressed(code, scan, modifiers) }
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) {
-        for (comp in settingComponents) {
-            comp.mouseReleased(mouseX, mouseY, button)
+    fun charTyped(event: CharacterEvent) = visible.any { it.setting.isVisible() && it.charTyped(event) }
+
+    private fun release(c: SettingComponent, apply: Boolean = true) {
+        c.mouseReleased(-1.0, -1.0, 0)
+        if (captured === c) captured = null
+        when (c) {
+            is NumberComponent -> c.stopEditing(apply)
+            is KeybindComponent -> c.stopListening()
+            is TextComponent -> c.blur()
+            is HitboxPointsComponent -> c.releaseInput()
         }
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double) {
-        releaseUnrevealedSettings()
-        for (comp in settingComponents) {
-            if (isSettingRevealed(comp) && isInsideSettingsClip(mouseX, mouseY)) {
-                comp.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-            } else {
-                comp.mouseReleased(mouseX, mouseY, button)
-            }
-        }
-    }
-
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        releaseUnrevealedSettings()
-        if (isBinding) {
-            if (keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_DELETE || keyCode == InputConstants.KEY_BACKSPACE) {
-                module.key = InputConstants.UNKNOWN.value
-            } else {
-                module.key = keyCode
-            }
-            isBinding = false
-            ConfigManager.saveCurrentConfig()
-            return true
-        }
-
-        for (comp in settingComponents) {
-            if (isSettingRevealed(comp) && comp.keyPressed(keyCode, scanCode, modifiers)) {
-                releaseUnrevealedSettings()
-                return true
-            }
-        }
-        return false
-    }
-    fun charTyped(event: CharacterEvent): Boolean {
-        releaseUnrevealedSettings()
-        for (comp in settingComponents) {
-            if (isSettingRevealed(comp) && comp.charTyped(event)) {
-                return true
-            }
-        }
-        return false
-    }
-
-    fun releaseInput() {
-        isBinding = false
-        releaseSettingsInput()
-    }
-
-    private fun releaseSettingsInput(comp: SettingComponent) {
-        comp.mouseReleased(0.0, 0.0, 0)
-        when (comp) {
-            is KeybindComponent -> comp.stopListening()
-            is NumberComponent -> comp.stopEditing()
-            is TextComponent -> comp.blur()
-        }
-    }
-
-    private fun releaseSettingsInput() {
-        for (comp in settingComponents) {
-            releaseSettingsInput(comp)
-        }
-    }
-
-    private fun releaseUnrevealedSettings() {
-        for (comp in settingComponents) {
-            if (!isSettingRevealed(comp)) {
-                releaseSettingsInput(comp)
-            }
-        }
-    }
-
-    private fun isSettingRevealed(comp: SettingComponent): Boolean {
-        return isExpanded && comp.setting.isVisible() && comp.height > 0f &&
-            comp.x >= maxOf(x, clipLeft) && comp.x + comp.width <= minOf(x + width, clipRight) &&
-            comp.y >= maxOf(y + 28f, clipTop) &&
-            comp.y + comp.height <= minOf(y + 22f + currentSettingsHeight, clipBottom)
-    }
-
-    private fun isInsideClip(mouseX: Double, mouseY: Double): Boolean {
-        return mouseX >= clipLeft && mouseX < clipRight && mouseY >= clipTop && mouseY < clipBottom
-    }
-
-    private fun isInsideSettingsClip(mouseX: Double, mouseY: Double): Boolean {
-        return isExpanded && isInsideClip(mouseX, mouseY) &&
-            mouseX >= x && mouseX < x + width &&
-            mouseY >= y + 28f && mouseY < y + 22f + currentSettingsHeight
-    }
-
-    private fun isHovered(mouseX: Double, mouseY: Double, x: Float, y: Float, w: Float, h: Float): Boolean {
-        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h
+    fun releaseInput(apply: Boolean = true) {
+        binding = false
+        for (c in visible) release(c, apply)
     }
 }

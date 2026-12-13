@@ -17,7 +17,6 @@ import meow.ancient.module.modules.combat.MaceKillModule
 import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.combat.TpAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
-import meow.ancient.module.modules.combat.hitaura.rotation.impl.AdvancedRotation
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.Grim1204Rotation
 import meow.ancient.module.modules.combat.HitAuraModule.ClickMode
 import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
@@ -102,8 +101,7 @@ class AttackExecutor(
         if (!serverRange(target, range)) return wait(WaitReason.RANGE)
         val mode = HitAuraModule.rotationMode
         val strategy = rotationProcessor.getStrategy(mode)
-        if (strategy is NeuroRotation && !strategy.isAttackReady()
-            || strategy is AdvancedRotation && !strategy.isAttackReady()) return wait(WaitReason.ROTATION)
+        if (strategy is NeuroRotation && !strategy.isAttackReady()) return wait(WaitReason.ROTATION)
         val grimRotation = if (strategy is Grim1204Rotation)
             grimAttackRotation(target) ?: return wait(WaitReason.ROTATION) else null
         // Packet-only Grim can prepare a hit without pointing the ordinary movement packets at it.
@@ -205,7 +203,6 @@ class AttackExecutor(
         val teleport = TpAuraModule.getRenderPosition(target) != null
         val rotationMode = HitAuraModule.rotationMode
         val neuro = rotationProcessor.getStrategy(rotationMode) as? NeuroRotation
-        val advanced = rotationProcessor.getStrategy(rotationMode) as? AdvancedRotation
         val grim = rotationProcessor.getStrategy(rotationMode) as? Grim1204Rotation
         val walls = throughWalls && !HitAuraModule.wallCheck
         if (!geometryReady(target, attackRange, rayTrace, throughWalls)) return false
@@ -274,7 +271,6 @@ class AttackExecutor(
             player.resetAttackStrengthTicker()
             player.swing(InteractionHand.MAIN_HAND, player.inventory.getItem(slot).attackAnimation, false)
             neuro?.notifyAttack()
-            advanced?.notifyAttack()
             waitReason = WaitReason.ATTACK
             return true
         } finally {

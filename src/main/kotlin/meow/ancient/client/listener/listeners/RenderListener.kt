@@ -23,6 +23,8 @@ import meow.ancient.client.util.render.engine.controls.LayerControl
 import meow.ancient.client.util.render.engine.controls.MatrixControl
 import meow.ancient.client.util.render.engine.dispatcher.RenderMetrics
 import meow.ancient.client.util.gps.GpsRenderer
+import meow.ancient.client.util.gps.WaypointRenderer
+import meow.ancient.module.modules.other.StrongholdFinderModule
 import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.client.util.render.font.MsdfTextRenderer
 import meow.ancient.client.util.render.rect.RectRenderer
@@ -30,6 +32,7 @@ import meow.ancient.event.EventManager
 import meow.ancient.event.events.OverlayRenderEvent
 import meow.ancient.module.modules.render.HudModule
 import meow.ancient.module.modules.render.TagsModule
+import meow.ancient.module.modules.render.WaypointsModule
 import meow.ancient.module.modules.other.TestModule
 import meow.ancient.module.modules.render.HideModule
 import meow.ancient.module.modules.combat.CrystalAuraModule
@@ -87,10 +90,12 @@ object RenderListener : Listener() {
             if (TagsModule.isEnabled()) {
                 TagsModule.renderItems(guiGraphics, partialTicks)
             }
+            if (WaypointsModule.isEnabled()) WaypointRenderer.render(guiGraphics, partialTicks)
             GpsRenderer.render(partialTicks)
             CrystalAuraModule.renderDiagnostics(guiGraphics)
             BlinkModule.renderTicksOverlay()
             if (isOpenGLActive()) {
+                if (StrongholdFinderModule.isEnabled()) StrongholdFinderModule.onOverlay(event)
                 if (TagsModule.isEnabled()) TagsModule.onOverlayRender(event)
                 if (HudModule.isEnabled()) HudModule.onOverlay(event)
             } else {

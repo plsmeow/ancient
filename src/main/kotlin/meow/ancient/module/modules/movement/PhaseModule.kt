@@ -42,7 +42,7 @@ import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 
-object PhaseModule : Module("Phase", MOVEMENT, "Phase through blocks using flight, pearls or wind charges") {
+object PhaseModule : Module("Phase", MOVEMENT) {
     val modeSetting = mode("Mode", "Pearl", listOf("Pearl", "WindCharge Vanilla", "Vanilla", "Blink"))
     val mode by modeSetting
 

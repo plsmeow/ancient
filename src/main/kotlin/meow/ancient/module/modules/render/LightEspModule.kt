@@ -33,8 +33,7 @@ import java.util.concurrent.Executors
 
 object LightEspModule : Module(
     name = "LightESP",
-    category = RENDER,
-    description = "Highlights illuminated blocks through walls"
+    category = RENDER
 ) {
     val fill = boolean("Fill", true)
     val lineWidth = number("Line Width", 1.5, 0.5, 5.0, 0.5, 1)

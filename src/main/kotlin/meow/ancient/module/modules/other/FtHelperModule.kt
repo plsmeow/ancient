@@ -18,8 +18,7 @@ import sweetie.evaware.flora.api.Commando
 
 object FtHelperModule : Module(
     name = "FTHelper",
-    category = OTHER,
-    description = "Helper binds for FunTime items"
+    category = OTHER
 ) {
     val snowballKey by keybind("Снежок Заморозка", InputConstants.UNKNOWN.value)
     val godsAuraKey by keybind("Божья Аура", InputConstants.UNKNOWN.value)

@@ -10,8 +10,7 @@ import net.minecraft.sounds.SoundEvent
 
 object ClientSoundsModule : Module(
     name = "ClientSounds",
-    category = RENDER,
-    description = "Plays sound on module toggle"
+    category = RENDER
 ) {
     val soundMode = mode("Sound Mode", "First", listOf("First", "Second", "Third"))
     val volume = number("Volume", 1.0, 0.1, 2.0, 0.1, 1)

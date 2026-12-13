@@ -9,8 +9,7 @@ import net.minecraft.world.entity.player.Player
 
 object HitBoxesModule : Module(
     name = "HitBoxes",
-    category = COMBAT,
-    description = ""
+    category = COMBAT
 ) {
     @JvmField
     val size = number("Size", 0.3, 0.1, 1.5, 0.05, 2)

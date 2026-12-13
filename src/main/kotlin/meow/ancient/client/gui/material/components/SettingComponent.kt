@@ -15,6 +15,16 @@ abstract class SettingComponent(val setting: Setting<*>) : GuiComponent {
     override var width: Float = 0f
     override var height: Float = 0f
 
+    internal fun rowHeight(width: Float): Float = when (this) {
+        is BooleanComponent -> 14f
+        is NumberComponent -> 19f
+        is ColorComponent -> measuredHeight
+        is ModeComponent -> 13f
+        is TextComponent, is ActionComponent -> 18f
+        is HitboxPointsComponent -> measureHeight(width)
+        else -> ROW
+    }
+
     protected data class FittedText(val text: String, val size: Float)
 
     abstract fun render(

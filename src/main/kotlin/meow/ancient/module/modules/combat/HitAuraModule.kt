@@ -2,8 +2,6 @@ package meow.ancient.module.modules.combat
 
 import meow.ancient.client.extensions.COMBAT
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.gui.material.ClickGuiScreen
-import meow.ancient.client.gui.material.components.AdvancedSettingsWindow
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.rotation.MoveFixMode
@@ -16,18 +14,14 @@ import meow.ancient.event.events.PacketSentEvent
 import net.minecraft.client.player.LocalPlayer
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.hitaura.*
-import meow.ancient.module.modules.combat.hitaura.rotation.AdvancedRotationSettings
-import meow.ancient.module.modules.combat.hitaura.rotation.impl.AdvancedRotation
 import meow.ancient.module.modules.movement.SpeedModule
-import meow.ancient.module.setting.ActionSetting
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
 object HitAuraModule : Module(
     name = "HitAura",
-    category = COMBAT,
-    description = "Attacks before player physics using ThunderHack crit timing"
+    category = COMBAT
 ) {
     enum class TargetPriority(val displayName: String) {
         DISTANCE("Distance"),
@@ -57,20 +51,13 @@ object HitAuraModule : Module(
     enum class RotationMode(val displayName: String) {
         VANILLA("Vanilla"),
         SNAP("Snap"),
-        SPOOKY_TIME("SpookyTime"),
         TEST("Test"),
         TEST2("Test2"),
-        SLOTH_070926("Sloth 07.09.26"),
-        WELLMINE("Wellmine old"),
         NO_ROT("NoRot"),
-        LONY_GRIEF("LonyGrief"),
         FUNTIME("Funtime"),
-        UNIVERSAL("Universal"),
         GRIM_1204("Grim 1.20.4"),
         GRIM_FUN("GrimFun"),
-        MLSAC("MlsAC"),
-        NEURO("Neuro"),
-        ADVANCED("Advanced");
+        NEURO("Neuro");
 
         companion object {
             val names: List<String> = entries.map { it.displayName }
@@ -123,20 +110,17 @@ object HitAuraModule : Module(
     )
     val friendProtection by boolean(
         name = "Friend Protection",
-        value = true,
-        description = ""
+        value = true
     )
     val targetMode by enum(
         name = "Target Mode",
         defaultValue = TargetMode.SINGLE,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
     val priority by enum(
         name = "Priority",
         defaultValue = TargetPriority.DISTANCE,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
     val fov by number(
         name = "FOV",
@@ -145,8 +129,7 @@ object HitAuraModule : Module(
         max = 180.0,
         step = 1.0,
         precision = 0,
-        unit = "°",
-        description = ""
+        unit = "°"
     )
 
     // Distances & RayTrace
@@ -157,8 +140,7 @@ object HitAuraModule : Module(
         max = 6.0,
         step = 0.05,
         precision = 2,
-        unit = "m",
-        description = ""
+        unit = "m"
     )
     val aimRange by number(
         name = "Aim Range",
@@ -167,31 +149,26 @@ object HitAuraModule : Module(
         max = 6.0,
         step = 0.05,
         precision = 2,
-        unit = "m",
-        description = "Additional distance beyond attack range to begin aiming"
+        unit = "m"
     )
     val rayTrace by boolean(
         name = "RayTrace",
-        value = true,
-        description = ""
+        value = true
     )
     val wallCheck by boolean(
         name = "WallCheck",
-        value = true,
-        description = "Requires a clear view before attacking, including when RayTrace is disabled"
+        value = true
     )
     val throughWalls get() = !wallCheck
 
     val breakShield by boolean(
         name = "Break Shield",
-        value = true,
-        description = ""
+        value = true
     )
 
     val elytraTarget by boolean(
         name = "ElytraTarget",
-        value = false,
-        description = ""
+        value = false
     )
     val elytraDistance by number(
         name = "Elytra Dist",
@@ -217,18 +194,12 @@ object HitAuraModule : Module(
         precision = 1,
         isVisible = { elytraTarget && elytraPredict }
     )
-    val elytraFreeze by boolean(
-        name = "Freeze",
-        value = false,
-        isVisible = { elytraTarget }
-    )
 
     // Rotations, GCD & MoveFix
     val rotationMode by enum(
         name = "Rotation",
         defaultValue = RotationMode.VANILLA,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
     val neuroSpeed by number(
         name = "Neuro Speed",
@@ -256,8 +227,7 @@ object HitAuraModule : Module(
     val aimPoint by enum(
         name = "Aim Point",
         defaultValue = AimPointMode.MULTIPOINT,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
     val rotationSpeed by number(
         name = "Rot Speed",
@@ -267,19 +237,16 @@ object HitAuraModule : Module(
         step = 1.0,
         precision = 0,
         unit = "°",
-        description = "",
         isVisible = { rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 && rotationMode != RotationMode.NEURO }
     )
     val gcdFix by boolean(
         name = "GCD Fix",
-        value = true,
-        description = ""
+        value = true
     )
     val moveFix by enum(
         name = "Move Fix",
         defaultValue = MoveFixMode.SILENT,
         nameMapper = { it.displayName },
-        description = "",
         isVisible = { rotationMode != RotationMode.GRIM_1204 }
     )
 
@@ -287,8 +254,7 @@ object HitAuraModule : Module(
     val clickMode by enum(
         name = "Click Mode",
         defaultValue = ClickMode.MODE_1_9,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
     val cps by number(
         name = "CPS",
@@ -297,13 +263,11 @@ object HitAuraModule : Module(
         max = 20.0,
         step = 0.5,
         precision = 1,
-        description = "",
         isVisible = { clickMode == ClickMode.MODE_1_8 }
     )
     val cpsRandomization by boolean(
         name = "Randomization",
         value = true,
-        description = "",
         isVisible = { clickMode == ClickMode.MODE_1_8 }
     )
     val cpsSpread by number(
@@ -313,34 +277,24 @@ object HitAuraModule : Module(
         max = 5.0,
         step = 0.5,
         precision = 1,
-        description = "",
         isVisible = { clickMode == ClickMode.MODE_1_8 && cpsRandomization }
     )
 
     // Criticals & Sprint Reset
     val onlyCrits by boolean(
         name = "Only Crits",
-        value = true,
-        description = "Wait for airborne fall distance; allow ordinary attacks when crits are blocked"
+        value = true
     )
     val smartCrits by boolean(
         name = "Smart Crits",
         value = true,
-        description = "Allow attacks without holding jump; disabling waits for a real fall when crits are possible",
         isVisible = { onlyCrits }
     )
-    val advancedSettings = AdvancedRotationSettings(this)
-    private val advancedSettingsButton = register(ActionSetting(
-        "Настройка Advanced",
-        action = { ClickGuiScreen.openEditor(AdvancedSettingsWindow(advancedSettings)) },
-        description = "Configure Advanced rotation, curves and manual hitbox points",
-        isVisible = { rotationMode == RotationMode.ADVANCED }
-    ))
 
 
     // Modular processors
     val targetSelector = TargetSelector()
-    val rotationProcessor = AuraRotationProcessor(advancedSettings)
+    val rotationProcessor = AuraRotationProcessor()
     val criticalProcessor = CriticalProcessor(thunderHackTiming = true)
     val clickerProcessor = ClickerProcessor(thunderHackTiming = true)
     val sprintResetProcessor = SprintResetProcessor()
@@ -457,9 +411,6 @@ object HitAuraModule : Module(
                     && TpAuraModule.getRenderPosition(target) == null)) {
                 attackExecutor.cancelPreparation()
                 sprintResetProcessor.reset()
-                if (rotMode == RotationMode.ADVANCED) {
-                    (rotationProcessor.getStrategy(rotMode) as AdvancedRotation).onTargetLost()
-                }
                 if (rotMode == RotationMode.NEURO) rotationProcessor.returnNeuroRotation(moveFix, gcdFix)
                 if (rotMode == RotationMode.GRIM_1204) rotationProcessor.getStrategy(rotMode).reset()
                 return@safeRun
@@ -483,8 +434,7 @@ object HitAuraModule : Module(
                 false
             }
 
-            val sprintLead = AttackTiming.SPRINT_PREPARATION_TICKS
-            val sprintWindow = attackExecutor.shouldPrepareAttack(
+            val rotationWindow = attackExecutor.shouldPrepareAttack(
                 target = target,
                 attackRange = maxReach,
                 clickMode = cMode,
@@ -493,7 +443,7 @@ object HitAuraModule : Module(
                 cpsSpread = cpsSpread,
                 onlyCrits = onlyCrits,
                 smartCrits = smartCrits,
-                ticksAhead = sprintLead
+                ticksAhead = AttackTiming.SPRINT_PREPARATION_TICKS
             )
             val overrideAimPoint = if (elytraTargetActive && elytraPredict && target.isFallFlying) {
                 val targetVel = target.deltaMovement
@@ -505,13 +455,6 @@ object HitAuraModule : Module(
             } else null
             predictedAimPoint = overrideAimPoint
 
-            if (flightTarget == null && elytraTargetActive && elytraFreeze) {
-                val distToTarget = player.position().distanceTo(target.position())
-                if (distToTarget < 5.0) {
-                    player.deltaMovement = net.minecraft.world.phys.Vec3(0.0, player.deltaMovement.y.coerceAtLeast(-0.05), 0.0)
-                }
-            }
-
             rotationProcessor.processRotation(
                 target = target,
                 rotationMode = rotMode,
@@ -519,7 +462,7 @@ object HitAuraModule : Module(
                 rotationSpeed = rotationSpeed.toFloat(),
                 gcdEnabled = gcdFix,
                 moveFixMode = moveFixMode,
-                shouldSnapNow = sprintWindow,
+                shouldSnapNow = rotationWindow,
                 overrideAimPoint = overrideAimPoint,
                 visibilityRange = effectiveAimRange
             )
@@ -532,21 +475,20 @@ object HitAuraModule : Module(
                 && rotMode != RotationMode.GRIM_1204
             // Check the accepted pose; packet-only Grim checks its prepared ray before spoofing it.
             val geometryReady = attackExecutor.geometryReady(target, maxReach, enforceRayTrace, throughWalls)
-            val prepareSprint = !attackExecutor.isBreakingShield(target) && weaponPrepared
-                && criticalProcessor.shouldPrepareSprintReset(
-                    onlyCrits, smartCrits, sprintWindow, AutoMaceModule.isSmashReady(), geometryReady
-                )
-            if (prepareSprint) sprintResetProcessor.prepareAttack(sprintMode, true)
-            else sprintResetProcessor.cancelPreparation()
 
             // ThunderHack runs Aura in tick HEAD: the short fall under a ceiling is still present here.
             // Continuous modes use the last accepted angle; Grim sends and verifies its angle around the hit.
-            if (level.getEntity(target.id) !== target || !targetSelector.isValidTarget(target, maxReach,
+            if (!geometryReady || level.getEntity(target.id) !== target || !targetSelector.isValidTarget(target, maxReach,
                     if (flightTarget == null) fov.toFloat() else 360f, targets, throughWalls && !wallCheck, friendProtection)) {
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
-            if (!geometryReady) return@safeRun
+            val prepareSprint = sprintMode != SprintResetMode.OFF && weaponPrepared && rotationWindow
+                && !attackExecutor.isBreakingShield(target)
+                && criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, AutoMaceModule.isSmashReady())
+                && attackExecutor.willClickNextTick(target, maxReach, cMode, cps, cpsRandomization, cpsSpread)
+            if (prepareSprint) sprintResetProcessor.prepareAttack(sprintMode, true)
+            else sprintResetProcessor.cancelPreparation()
             try {
                 if (!attackExecutor.shouldPrepareAttack(target, maxReach, cMode, cps, cpsRandomization,
                         cpsSpread, onlyCrits, smartCrits, 0, sprintMode)) return@safeRun

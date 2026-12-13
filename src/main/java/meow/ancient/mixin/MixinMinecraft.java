@@ -1,5 +1,9 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import meow.ancient.module.modules.player.MultiActionsModule;
+import org.spongepowered.asm.mixin.gen.Invoker;
+import org.spongepowered.asm.mixin.injection.Slice;
 import meow.ancient.event.EventManager;
 import meow.ancient.event.events.ClientDisconnectEvent;
 import meow.ancient.module.modules.render.HideModule;
@@ -17,7 +21,31 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Minecraft.class)
-public class MixinMinecraft {
+public abstract class MixinMinecraft {
+    @Invoker("startAttack")
+    public abstract boolean ancient$startAttack();
+
+    @ModifyExpressionValue(method = "handleKeybinds",
+        slice = @Slice(from = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;releaseUsingItem(Lnet/minecraft/world/entity/player/Player;)V")),
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/client/KeyMapping;consumeClick()Z", ordinal = 0))
+    private boolean ancient$manualAttackWhileUsing(boolean clicked) {
+        if (clicked && MultiActionsModule.INSTANCE.allowClick()) ancient$startAttack();
+        return clicked;
+    }
+
+    @ModifyExpressionValue(method = "continueAttack", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/player/LocalPlayer;isUsingItem()Z"))
+    private boolean ancient$manualMiningWhileUsing(boolean using, boolean held) {
+        return using && !MultiActionsModule.INSTANCE.allowMining(held);
+    }
+
+    @ModifyExpressionValue(method = "startUseItem", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/multiplayer/MultiPlayerGameMode;isDestroying()Z"))
+    private boolean ancient$manualUseWhileMining(boolean mining) {
+        return mining && !MultiActionsModule.INSTANCE.allowUse();
+    }
+
     @Redirect(method = "pick(F)V", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/player/LocalPlayer;raycastHitResult(FLnet/minecraft/world/entity/Entity;)Lnet/minecraft/world/phys/HitResult;"))
     private HitResult ancient$pickFromFreeCamera(LocalPlayer player, float partialTicks, Entity cameraEntity) {

@@ -19,7 +19,7 @@ import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.Items
 import sweetie.evaware.flora.api.Commando
 
-object AutoPotionModule : Module("AutoPotion", COMBAT, "Throws useful splash potions at your feet") {
+object AutoPotionModule : Module("AutoPotion", COMBAT) {
     private val effects by multiMode("Effects", setOf("Strength", "Speed", "Fire Resistance", "Healing"),
         listOf("Strength", "Speed", "Fire Resistance", "Healing", "Regeneration", "Resistance"))
     private val health by number("Health", 12.0, 1.0, 20.0, 0.5, 1, unit = "HP")

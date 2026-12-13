@@ -1,5 +1,8 @@
 package meow.ancient.module.setting
 
+import meow.ancient.client.extensions.mc
+import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.network.chat.Component
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
@@ -11,15 +14,23 @@ import net.minecraft.world.item.SpawnEggItem
 import net.minecraft.world.level.block.Block
 
 object MinecraftPickerCatalogs {
+    // At the title screen registry IDs exist, but item components are only bound in a world.
+    private class WorldPreview(factory: () -> PickerPreview?) : PickerPreview {
+        private val preview by lazy(factory)
+        override fun render(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int) {
+            if (mc.level != null) preview?.render(graphics, x, y, size)
+        }
+    }
+
     fun <T : Any> registry(title: String, registry: Registry<T>, label: (T) -> String, preview: (T, Identifier) -> PickerPreview?): PickerCatalog<T> =
         PickerCatalog(title) {
             registry.map { value ->
                 val id = checkNotNull(registry.getKey(value))
-                PickerEntry(id.toString(), label(value), value, preview(value, id))
+                PickerEntry(id.toString(), label(value), value, WorldPreview { preview(value, id) })
             }
         }
 
-    val items: PickerCatalog<Item> = registry("Items", BuiltInRegistries.ITEM, { it.defaultInstance.hoverName.string }) { item, _ ->
+    val items: PickerCatalog<Item> = registry("Items", BuiltInRegistries.ITEM, { Component.translatable(it.descriptionId).string }) { item, _ ->
         if (item === Items.AIR) null else PickerPreview.Item(item.defaultInstance)
     }
 

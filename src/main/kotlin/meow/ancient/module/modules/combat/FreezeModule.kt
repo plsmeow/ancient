@@ -17,8 +17,7 @@ import sweetie.evaware.flora.api.Commando
 
 object FreezeModule : Module(
     name = "Freeze",
-    category = COMBAT,
-    description = "Briefly freezes one enemy client-side without delaying your own packets."
+    category = COMBAT
 ) {
     private val targetMode by mode("Target", "Nearest", listOf("Nearest", "HitAura", "Crosshair"))
     private val duration by number("Freeze Time", 250.0, 50.0, 10000.0, 10.0, 0, "ms")

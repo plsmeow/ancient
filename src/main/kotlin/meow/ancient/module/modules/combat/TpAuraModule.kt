@@ -30,8 +30,7 @@ import sweetie.evaware.flora.api.Commando
 import kotlin.math.ceil
 object TpAuraModule : Module(
     name = "TpAura",
-    category = COMBAT,
-    description = "Packet teleport attacks through HitAura, on foot or in a boat"
+    category = COMBAT
 ) {
     enum class TpMode { Simple, Bypass, Vault, Paper, Wind }
     enum class StepsMode { TP, Steps }

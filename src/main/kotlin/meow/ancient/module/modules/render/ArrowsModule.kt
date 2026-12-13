@@ -17,8 +17,7 @@ import kotlin.math.atan2
 
 object ArrowsModule : Module(
     name = "Arrows",
-    category = RENDER,
-    description = "Directional arrow indicators pointing towards other players"
+    category = RENDER
 ) {
     val radius = number("Distance", 45.0, 10.0, 150.0, 1.0, 0)
     val size = number("Size", 12.0, 4.0, 40.0, 1.0, 0)

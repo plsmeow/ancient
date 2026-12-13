@@ -48,13 +48,9 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         return CritTimings.shouldStopSprinting(player, willClickNextTick)
     }
 
-    fun shouldPrepareSprintReset(
-        onlyCrits: Boolean, smartCrits: Boolean, ready: Boolean, smash: Boolean, geometryReady: Boolean
-    ): Boolean {
-        if (!ready) return false
+    fun shouldPrepareSprintReset(onlyCrits: Boolean, smartCrits: Boolean, smash: Boolean): Boolean {
         val player = mc.player ?: return false
-        return ThunderHackTiming.canPrepareSprintReset(
-            requiresCritical(player, onlyCrits, smartCrits, smash), player.onGround(), isJumping(player), geometryReady
-        )
+        return !requiresCritical(player, onlyCrits, smartCrits, smash)
+            || CritTimings.shouldStopSprinting(player, willClickNextTick = true)
     }
 }

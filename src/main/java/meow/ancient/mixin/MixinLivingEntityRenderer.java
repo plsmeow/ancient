@@ -30,12 +30,15 @@ public abstract class MixinLivingEntityRenderer<T extends LivingEntity, S extend
         }
         BodyPitchRenderState bodyPitchState = (BodyPitchRenderState) state;
         if (entity == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive()) {
-            bodyPitchState.ancient$setBodyPitch(state.xRot);
+            boolean flying = entity.isFallFlying();
+            bodyPitchState.ancient$setBodyPitch(flying ? Float.NaN : state.xRot);
             Rotation prev = RotationManager.INSTANCE.getPreviousServerRotation();
             Rotation curr = RotationManager.INSTANCE.getServerRotation();
-            float yaw = Mth.wrapDegrees(Mth.rotLerp(partialTick, prev.getYaw(), curr.getYaw()) - state.bodyRot);
+            float yaw = Mth.rotLerp(partialTick, prev.getYaw(), curr.getYaw());
             float pitch = Mth.lerp(partialTick, prev.getPitch(), curr.getPitch());
-            state.yRot = state.isUpsideDown ? -yaw : yaw;
+            if (flying) state.bodyRot = yaw;
+            float headYaw = Mth.wrapDegrees(yaw - state.bodyRot);
+            state.yRot = state.isUpsideDown ? -headYaw : headYaw;
             state.xRot = state.isUpsideDown ? -pitch : pitch;
         } else {
             bodyPitchState.ancient$setBodyPitch(Float.NaN);

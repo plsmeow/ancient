@@ -14,8 +14,7 @@ import sweetie.evaware.flora.api.Commando
 
 object ElytraJumpModule : Module(
     name = "Elytra Jump",
-    category = MOVEMENT,
-    description = "Flies upwards continuously with elytra"
+    category = MOVEMENT
 ) {
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {

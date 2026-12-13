@@ -29,9 +29,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 object WindChargeAbuseModule : Module(
     name = "WindCharge Abuse",
-    category = MOVEMENT,
-    description = "Holds incoming wind charge impulses and releases them by bind"
+    category = MOVEMENT
 ) {
+    private val modeSetting = mode("Mode", "Grim", listOf("Grim", "Vanilla"))
+    private val grim get() = modeSetting.isMode("Grim")
     private val releaseAllKey by keybind("Спустить все", InputConstants.UNKNOWN.value)
     private val releaseSingleKey by keybind("Поочередно (1 шт)", InputConstants.UNKNOWN.value)
     private val clearKey by keybind("Очистить заряды", InputConstants.UNKNOWN.value)
@@ -49,6 +50,21 @@ object WindChargeAbuseModule : Module(
     private const val BURST_VOLUME = 1.0f
     private const val BURST_PITCH = 1.2f
     private val windSoundMarkers = listOf("wind_charge", "breeze", "gust")
+
+    init {
+        modeSetting.addListener {
+            if (!grim && charges.isNotEmpty()) {
+                val player = mc.player ?: return@addListener
+                for (charge in charges) {
+                    sendPongs(player, charge.pongs)
+                    charge.pongs.clear()
+                }
+            }
+        }
+    }
+
+    internal fun handles(packet: ClientboundExplodePacket): Boolean =
+        isEnabled() && packet.playerKnockback().isPresent && isWindCharge(packet)
 
     override fun onEnable() {
         charges.clear()
@@ -69,20 +85,31 @@ object WindChargeAbuseModule : Module(
             is ClientboundExplodePacket -> {
                 val knockback = packet.playerKnockback().orElse(null) ?: return
                 if (!isWindCharge(packet)) return
-                event.cancel = true
-                charges.add(Charge(knockback))
+                val delayPacket = grim
+                val impulse = if (delayPacket) {
+                    event.cancel = true
+                    knockback
+                } else {
+                    val saved = Vec3(knockback.x, knockback.y, knockback.z)
+                    knockback.x = 0.0
+                    knockback.y = 0.0
+                    knockback.z = 0.0
+                    saved
+                }
+                charges.add(Charge(impulse))
                 lastCaptureTime = System.currentTimeMillis()
                 val stored = charges.size
                 mc.execute {
-                    replayBurst(packet)
+                    if (delayPacket) replayBurst(packet)
                     if (chatFeedback) ChatUtil.send("Задержан порыв ветра! Накоплено: $stored")
                 }
             }
 
             is ClientboundPingPacket -> {
-                if (charges.isEmpty()) return
+                if (!grim) return
+                val charge = charges.lastOrNull() ?: return
                 event.cancel = true
-                charges[charges.size - 1].pongs.add(packet.id)
+                charge.pongs.add(packet.id)
             }
         }
     }

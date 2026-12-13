@@ -22,8 +22,7 @@ import sweetie.evaware.flora.api.Commando
 
 object AutoMaceModule : Module(
     name = "AutoMace",
-    category = COMBAT,
-    description = "Swaps to a hotbar mace for HitAura smash attacks"
+    category = COMBAT
 ) {
     enum class MacePriority(val displayName: String) {
         NONE("None"),

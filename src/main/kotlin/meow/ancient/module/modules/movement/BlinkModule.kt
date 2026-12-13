@@ -53,8 +53,7 @@ import sweetie.evaware.flora.api.Commando
 
 object BlinkModule : Module(
     name = "Blink",
-    category = MOVEMENT,
-    description = "Holds outgoing packets and releases them on demand"
+    category = MOVEMENT
 ) {
     private enum class PendingAction { ATTACK, BREAK, PLACE, USE }
 

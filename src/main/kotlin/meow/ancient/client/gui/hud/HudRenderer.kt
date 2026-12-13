@@ -20,6 +20,7 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.world.entity.Entity
+import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.EntityHitResult
 import org.joml.Matrix4f
@@ -33,6 +34,8 @@ class HudRenderer(private val serverStats: HudServerStats) {
     private val keybinds = HudCard("Keybinds", HudForm.LIST, "Preview", "K")
     private val potions = HudCard("Effects", HudForm.LIST, "Preview")
     private val target = HudCard("Target", HudForm.TARGET)
+    private val targetSlots = arrayOf(EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD,
+        EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET)
     private val staff = HudCard("Staff", HudForm.LIST, "Preview")
     private val arrayList = HudCard("Modules", HudForm.ARRAY, "Modules preview · none enabled")
     private val coords = HudCard("XYZ", HudForm.CHIP)
@@ -230,8 +233,6 @@ class HudRenderer(private val serverStats: HudServerStats) {
         if (showKeybinds) {
             for (bound in boundEntries) {
                 if (!bound.visible || !bound.active) continue
-                val module = ModuleManager.getByName(bound.moduleName) ?: continue
-                if (!module.state) continue
                 val label = "${bound.moduleName} ${bound.settingName}"
                 keybinds.add(label, KeybindSetting.formatKey(bound.key), highlighted = true, key = "setting.$label")
             }
@@ -252,6 +253,7 @@ class HudRenderer(private val serverStats: HudServerStats) {
         }
         val entity = activeTarget ?: if (mc.gui.screen() is ChatScreen) mc.player else null
         target.begin(module.isElementEnabled(HudElement.TARGET) && entity != null)
+        target.equipment.clear()
         if (!target.enabled || entity == null) return
         target.skin = (entity as? AbstractClientPlayer)?.skin
         val name = entity.name.string
@@ -265,6 +267,10 @@ class HudRenderer(private val serverStats: HudServerStats) {
             target.healthFraction = 0f
             target.absorptionFraction = 0f
             return
+        }
+        for (slot in targetSlots) {
+            val stack = entity.getItemBySlot(slot)
+            if (!stack.isEmpty) target.equipment.add(stack)
         }
         val totalHp = AnticheatManager.getHealth(entity).coerceAtLeast(0f)
         val health: Float
@@ -343,8 +349,10 @@ class HudRenderer(private val serverStats: HudServerStats) {
         i = 0
         while (i < cards.size) {
             val card = cards[i]
-            val drag = controller.place(elements[i], card.width * scale, card.height * scale,
-                card.defaultX, card.defaultY, card.isVisible)
+            val frameHeight = card.height * scale
+            val above = card.equipmentHeight * scale
+            val drag = controller.place(elements[i], card.width * scale, frameHeight + above,
+                card.defaultX, card.defaultY - above, card.isVisible, 1f, frameHeight)
             drag.hitTest = card.hitTest
             i++
         }
@@ -374,7 +382,7 @@ class HudRenderer(private val serverStats: HudServerStats) {
         while (i < cards.size) {
             val card = cards[i]
             val drag = controller[elements[i]]
-            card.draw(matrix, drag.x, drag.y, scale, drag.alignment)
+            card.draw(matrix, drag.x, drag.y + drag.verticalOffset, scale, drag.alignment)
             if (chat && card.isVisible && (drag.hovered || drag.dragging)) drawEditBounds(matrix, drag, scale)
             i++
         }

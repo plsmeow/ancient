@@ -17,8 +17,7 @@ import kotlin.math.floor
 
 object BowBombModule : Module(
     name = "BowBomb",
-    category = COMBAT,
-    description = "Bow and projectile velocity exploit"
+    category = COMBAT
 ) {
     val rotation = boolean("Rotation", false)
     val modeSetting = mode("Mode", "Maximum", listOf("Normal", "Maximum", "Factorised"))

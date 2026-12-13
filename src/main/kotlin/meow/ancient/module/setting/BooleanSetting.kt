@@ -6,9 +6,8 @@ import com.google.gson.JsonPrimitive
 class BooleanSetting(
     name: String,
     defaultValue: Boolean,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Boolean>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Boolean>(name, defaultValue, defaultValue, isVisible) {
 
     fun toggle() {
         set(!value)

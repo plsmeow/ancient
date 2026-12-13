@@ -7,9 +7,8 @@ class TextSetting(
     name: String,
     defaultValue: String,
     val maxLength: Int = 256,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<String>(name, normalize(defaultValue, maxLength), normalize(defaultValue, maxLength), description, isVisible) {
+) : Setting<String>(name, normalize(defaultValue, maxLength), normalize(defaultValue, maxLength), isVisible) {
     override fun set(newValue: String) {
         super.set(normalize(newValue, maxLength))
     }

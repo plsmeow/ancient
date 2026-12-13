@@ -10,11 +10,9 @@ import net.minecraft.world.effect.MobEffects
 
 object CriticalsModule : Module(
     name = "Criticals",
-    category = COMBAT,
-    description = "Packet-level critical hits"
+    category = COMBAT
 ) {
-    val modeSetting = mode("Mode", "Grim", listOf("Grim", "Packet", "UpdatedNCP", "Strict"),
-        description = "Grim prepares crits in webs or descending with Slow Falling; other modes prepare grounded crits")
+    val modeSetting = mode("Mode", "Grim", listOf("Grim", "Packet", "UpdatedNCP", "Strict"))
     val mode by modeSetting
 
     fun canPrepareCrit(): Boolean {

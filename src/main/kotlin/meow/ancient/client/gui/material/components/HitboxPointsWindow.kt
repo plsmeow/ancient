@@ -2,11 +2,13 @@ package meow.ancient.client.gui.material.components
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.client.util.render.ScissorUtil
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.font.Fonts
+import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.setting.HitboxPointsSetting
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
@@ -21,7 +23,9 @@ class HitboxPointsWindow(private val setting: HitboxPointsSetting) : EditorWindo
     private var y = Float.NaN
     private var width = 640f
     private var height = 470f
-    private var scroll = 0f
+    private val scrollMotion = AnimFloat(speed = 18f)
+    private val scroll get() = scrollMotion.value
+    private var scrollTarget = 0f
     private var draggingWindow = false
     private var resizing = false
     private var draggingScrollbar = false
@@ -63,16 +67,19 @@ class HitboxPointsWindow(private val setting: HitboxPointsSetting) : EditorWindo
         if (!y.isFinite()) y = (screenHeight - height) * 0.5f
         x = x.coerceIn(0f, (screenWidth - width).coerceAtLeast(0f))
         y = y.coerceIn(0f, (screenHeight - height).coerceAtLeast(0f))
-        scroll = scroll.coerceIn(0f, maxScroll)
+        scrollTarget = scrollTarget.coerceIn(0f, maxScroll)
+        scrollMotion.value = scrollMotion.value.coerceIn(0f, maxScroll)
     }
 
     override fun render(matrix: Matrix4f, mouseX: Int, mouseY: Int, dt: Float) {
         if (closed) return
         bounds()
+        if (ClickGuiModule.animations) scrollMotion.update(scrollTarget, dt)
+        else scrollMotion.setImmediate(scrollTarget)
         val palette = M3Theme.current
         RenderUtils.currentGraphics?.nextStratum()
-        RenderUtils.rect(matrix, 0f, 0f, screenWidth, screenHeight, palette.scrim.alpha(145), ClientRenderPipeline.POPUP_RECT)
-        RenderUtils.roundedRect(matrix, x, y, width, height, palette.surface, 11f, ClientRenderPipeline.POPUP_RECT)
+        RenderUtils.rect(matrix, 0f, 0f, screenWidth, screenHeight, palette.scrim.alpha(145).fade(backgroundOpacity), ClientRenderPipeline.POPUP_RECT)
+        RenderUtils.roundedRect(matrix, x, y, width, height, palette.surface.fade(backgroundOpacity), 11f, ClientRenderPipeline.POPUP_RECT)
         RenderUtils.currentGraphics?.nextStratum()
         ScissorUtil.withScissor(x + 13f, y + 7f, (width - 51f).coerceAtLeast(1f), 23f) {
             Fonts.google_sans_medium.drawString(matrix, "${setting.name} · Point Editor", x + 13f, y + 13f,
@@ -169,7 +176,8 @@ class HitboxPointsWindow(private val setting: HitboxPointsSetting) : EditorWindo
     override fun mouseScrolled(mouseX: Double, mouseY: Double, delta: Double) {
         if (closed || delta == 0.0 || !over(mouseX, mouseY, x, y, width, height)) return
         releaseInput()
-        scroll = (scroll - delta.toFloat() * 28f).coerceIn(0f, maxScroll)
+        scrollTarget = (scrollTarget - delta.toFloat() * 28f).coerceIn(0f, maxScroll)
+        if (!ClickGuiModule.animations) scrollMotion.setImmediate(scrollTarget)
     }
 
     override fun keyPressed(event: KeyEvent) {
@@ -197,7 +205,8 @@ class HitboxPointsWindow(private val setting: HitboxPointsSetting) : EditorWindo
 
     private fun dragScrollbar(mouseY: Double) {
         val travel = viewportHeight - thumbHeight
-        scroll = if (travel <= 0f) 0f else (((mouseY - viewportY - scrollbarOffset) / travel) * maxScroll).toFloat().coerceIn(0f, maxScroll)
+        scrollTarget = if (travel <= 0f) 0f else (((mouseY - viewportY - scrollbarOffset) / travel) * maxScroll).toFloat().coerceIn(0f, maxScroll)
+        scrollMotion.setImmediate(scrollTarget)
     }
 
     private fun inViewport(mouseX: Double, mouseY: Double): Boolean = over(mouseX, mouseY, viewportX, viewportY, viewportWidth, viewportHeight)

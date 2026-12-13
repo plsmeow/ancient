@@ -41,8 +41,7 @@ import sweetie.evaware.flora.api.Commando
 
 object PredictionsModule : Module(
     name = "Predictions",
-    category = RENDER,
-    description = "Показывает траекторию полёта снарядов"
+    category = RENDER
 ) {
     private val targets = multiMode(
         "Таргеты",

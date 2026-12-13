@@ -13,10 +13,8 @@ object SettingComponentFactory {
         is KeybindSetting -> KeybindComponent(setting)
         is PickerSetting<*> -> PickerComponent(setting)
         is TextSetting -> TextComponent(setting)
-        is TargetSetting -> TargetPickerComponent(setting)
-        is CurveSetting -> CurveEditorComponent(setting)
+        is TargetSetting -> PickerComponent(setting)
         is HitboxPointsSetting -> HitboxPointsComponent(setting)
         is ActionSetting -> ActionComponent(setting)
-        else -> throw IllegalArgumentException("Unknown setting type: ${setting::class.simpleName}")
     }
 }

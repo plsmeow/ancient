@@ -5,8 +5,7 @@ import meow.ancient.module.Module
 
 object NoSlowModule : Module(
     name = "NoSlow",
-    category = MOVEMENT,
-    description = ""
+    category = MOVEMENT
 ) {
     enum class NoSlowMode(val displayName: String) {
         GRIM_TICK("Grim Tick"),
@@ -16,8 +15,7 @@ object NoSlowModule : Module(
     val mode by enum(
         name = "Mode",
         defaultValue = NoSlowMode.GRIM_TICK,
-        nameMapper = { it.displayName },
-        description = ""
+        nameMapper = { it.displayName }
     )
 
     fun shouldCancelSlowdown(): Boolean {

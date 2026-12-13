@@ -13,8 +13,7 @@ import kotlin.math.sqrt
 
 object HighJumpModule : Module(
     name = "High Jump",
-    category = MOVEMENT,
-    description = "Various high jump exploits"
+    category = MOVEMENT
 ) {
     val modeSetting = mode("Mode", "Grim Shulker", listOf("Grim Shulker"))
     val mode by modeSetting

@@ -7,9 +7,8 @@ import com.mojang.blaze3d.platform.InputConstants
 class KeybindSetting(
     name: String,
     defaultValue: Int = InputConstants.UNKNOWN.value,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Int>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Int>(name, defaultValue, defaultValue, isVisible) {
 
     fun getKeyName(): String {
         return formatKey(value)

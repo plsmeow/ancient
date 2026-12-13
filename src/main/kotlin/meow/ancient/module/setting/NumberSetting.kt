@@ -13,10 +13,9 @@ class NumberSetting(
     val step: Double = 0.1,
     val precision: Int = 1,
     val unit: String = "",
-    description: String = "",
     isVisible: () -> Boolean = { true },
     val limitMax: Boolean = true
-) : Setting<Double>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Double>(name, defaultValue, defaultValue, isVisible) {
 
     fun getFloat(): Float = value.toFloat()
     fun getInt(): Int = value.toInt()

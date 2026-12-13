@@ -5,14 +5,12 @@ import meow.ancient.client.util.friend.FriendRepository
 import meow.ancient.client.util.target.TargetRepository
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.gui.material.M3Palette
+import meow.ancient.client.gui.hud.HudTag
+import meow.ancient.client.util.combat.PlayerCombatTracker
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.ProjectionUtil
 import meow.ancient.client.util.render.RenderUtils
-import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
-import meow.ancient.client.util.render.engine.controls.MatrixControl
-import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.event.events.OverlayRenderEvent
 import meow.ancient.module.Module
 import meow.ancient.module.setting.MinecraftPickerCatalogs
@@ -32,8 +30,7 @@ import kotlin.math.ceil
 
 object TagsModule : Module(
     name = "Tags",
-    category = RENDER,
-    description = ""
+    category = RENDER
 ) {
     val size by number(
         name = "Size",
@@ -41,20 +38,17 @@ object TagsModule : Module(
         min = 0.5,
         max = 2.5,
         step = 0.05,
-        precision = 2,
-        description = ""
+        precision = 2
     )
 
     val self by boolean(
         name = "Self",
-        value = true,
-        description = ""
+        value = true
     )
 
     val items by boolean(
         name = "Items",
-        value = true,
-        description = ""
+        value = true
     )
 
     val itemSize by number(
@@ -64,7 +58,6 @@ object TagsModule : Module(
         max = 2.5,
         step = 0.05,
         precision = 2,
-        description = "",
         isVisible = { items }
     )
 
@@ -97,7 +90,10 @@ object TagsModule : Module(
         return projected
     }
 
-    private val absorptionHp = Color4b(255, 215, 64, 255)
+    private val card = HudTag()
+    private val friendColor = Color4b(85, 239, 196, 255)
+    private val targetColor = Color4b(255, 100, 100, 255)
+    private val absorptionColor = Color4b(255, 215, 64, 255)
 
     private class ProjectedTag {
         var target: Entity? = null
@@ -150,7 +146,7 @@ object TagsModule : Module(
 
             val tagScale = size.toFloat()
             val itemScale = itemSize.toFloat() * tagScale
-            val rectH = 13.5f * tagScale
+            val rectH = HudTag.HEIGHT * tagScale
             val step = 14.0f * itemScale
             val renderedItemSize = 16.0f * itemScale
 
@@ -215,141 +211,34 @@ object TagsModule : Module(
 
             activeTags.sortWith(DEPTH_COMPARATOR)
 
-            val matrix = MatrixControl.matrix4fStack
             val palette = M3Theme.current
             val scale = size.toFloat()
-            val font = Fonts.google_sans_medium
-
-            val fontSize = 9.0f * scale
-            val badgeFontSize = 8.0f * scale
-
-            val padX = 5.0f * scale
-            val gap = 4.0f * scale
-            val badgePadX = 3.5f * scale
-            val badgeH = 11.0f * scale
-            val badgeRadius = 3.0f * scale
-
-            val rectH = 13.5f * scale
-            val rectRadius = 4.0f * scale
-
-            val bgColor = palette.surface.with(a = 215)
-            val badgeBg = palette.primaryContainer.with(a = 120)
 
             for (tag in activeTags) {
                 val target = tag.target ?: continue
-                val popCount = if (totemPops && target is Player)
-                    meow.ancient.client.util.combat.PlayerCombatTracker.count(target) else 0
-                val nameText = (if (target is ItemEntity) "${target.item.hoverName.string} x${target.item.count}" else target.name.string) +
-                    if (popCount > 0) " [-$popCount]" else ""
-
-                val living = target as? LivingEntity
-                val totalHp = living?.let { AnticheatManager.getHealth(it).coerceAtLeast(0f) } ?: 0f
-                val hp = if (living != null && AnticheatManager.isScoreboardHealth) totalHp else (living?.health?.coerceAtLeast(0f) ?: 0f)
-                val absorption = if (living != null && AnticheatManager.isScoreboardHealth) 0f else (living?.absorptionAmount?.coerceAtLeast(0f) ?: 0f)
-                val hpInt = ceil(totalHp).toInt()
-                val hpText = "$hpInt HP"
-                val maxHp = maxOf(living?.maxHealth?.coerceAtLeast(1f) ?: 1f, totalHp)
-                val hpPct = (hp / maxHp).coerceIn(0f, 1f)
-                val hpColor = getHealthColor(hpPct, absorption > 0f, palette)
-
-                val isFriend = target is Player && FriendRepository.isFriend(target)
-                val isTargetPlayer = target is Player && TargetRepository.isTarget(target)
-                val statusColor = when {
-                    isFriend -> Color4b(85, 239, 196, 255)
-                    isTargetPlayer -> Color4b(255, 82, 82, 255)
+                val name = if (target is ItemEntity) target.item.hoverName.string else target.name.string
+                val nameColor = when {
+                    target is Player && FriendRepository.isFriend(target) -> friendColor
+                    target is Player && TargetRepository.isTarget(target) -> targetColor
+                    else -> palette.onSurface
+                }
+                val pops = if (totemPops && target is Player) PlayerCombatTracker.count(target) else 0
+                val popText = if (pops > 0) "-$pops" else null
+                val health = if (target is LivingEntity) AnticheatManager.getHealth(target).coerceAtLeast(0f) else 0f
+                val value = when (target) {
+                    is LivingEntity -> ceil(health).toInt().toString()
+                    is ItemEntity -> target.item.count.toString()
                     else -> null
                 }
-                val barW = 2.5f * scale
-                val barGap = 3.5f * scale
-                val totalBarW = if (statusColor != null) barW + barGap else 0f
-
-                val nameW = font.width(nameText, fontSize)
-                val hpTextW = if (living != null) font.width(hpText, badgeFontSize) else 0f
-                val badgeW = if (living != null) hpTextW + badgePadX * 2f else 0f
-                val rectW = padX + nameW + (if (living != null) gap + badgeW else 0f) + totalBarW + padX
-                val rectX = tag.screenX - rectW * 0.5f
-                val rectY = tag.screenY - rectH
-                val badgeX = rectX + rectW - padX - totalBarW - badgeW
-                val badgeY = rectY + (rectH - badgeH) * 0.5f
-
-                graphics.nextStratum()
-
-                RenderUtils.roundedRect(
-                    matrix = matrix,
-                    x = rectX,
-                    y = rectY,
-                    width = rectW,
-                    height = rectH,
-                    color = bgColor,
-                    radius = rectRadius,
-                    pipeline = ClientRenderPipeline.HUD_RECT
-                )
-
-                if (statusColor != null) {
-                    val barH = if (living != null) badgeH else (rectH - 4.0f * scale)
-                    val barX = rectX + rectW - padX - barW
-                    val barY = rectY + (rectH - barH) * 0.5f
-                    RenderUtils.roundedRect(
-                        matrix = matrix,
-                        x = barX,
-                        y = barY,
-                        width = barW,
-                        height = barH,
-                        color = statusColor,
-                        radius = 1.25f * scale,
-                        pipeline = ClientRenderPipeline.HUD_RECT
-                    )
+                val valueColor = when {
+                    target !is LivingEntity -> palette.primary
+                    target.absorptionAmount > 0f && !AnticheatManager.isScoreboardHealth -> absorptionColor
+                    health <= target.maxHealth * 0.3f -> palette.error
+                    else -> palette.primary
                 }
-
-                if (living != null) {
-                    RenderUtils.roundedRect(
-                        matrix = matrix,
-                        x = badgeX,
-                        y = badgeY,
-                        width = badgeW,
-                        height = badgeH,
-                        color = badgeBg,
-                        radius = badgeRadius,
-                        pipeline = ClientRenderPipeline.HUD_RECT
-                    )
-                }
-                graphics.nextStratum()
-                val nameY = rectY + rectH * 0.5f - fontSize * 0.56f
-                font.drawString(
-                    matrix = matrix,
-                    text = nameText,
-                    x = rectX + padX,
-                    y = nameY,
-                    size = fontSize,
-                    color = palette.onSurface,
-                    shadow = false,
-                    pipeline = ClientRenderPipeline.HUD_TEXT
-                )
-                if (living == null) continue
-
-                val badgeTextY = badgeY + badgeH * 0.5f - badgeFontSize * 0.56f
-                font.drawCenteredString(
-                    matrix = matrix,
-                    text = hpText,
-                    centerX = badgeX + badgeW * 0.5f,
-                    y = badgeTextY,
-                    size = badgeFontSize,
-                    color = hpColor,
-                    shadow = false,
-                    pipeline = ClientRenderPipeline.HUD_TEXT
-                )
+                card.layout(scale, name, popText, value)
+                card.draw(graphics, tag.screenX - card.width * 0.5f, tag.screenY - card.height, nameColor, valueColor)
             }
-        }
-    }
-
-    private fun getHealthColor(pct: Float, hasAbsorption: Boolean, palette: M3Palette): Color4b {
-        if (hasAbsorption && pct >= 0.99f) {
-            return absorptionHp
-        }
-        return if (pct < 0.5f) {
-            palette.error.interpolateTo(palette.tertiary, (pct * 2f).toDouble())
-        } else {
-            palette.tertiary.interpolateTo(palette.primary, ((pct - 0.5f) * 2f).toDouble())
         }
     }
 

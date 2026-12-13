@@ -10,7 +10,6 @@ sealed class Setting<T>(
     val name: String,
     value: T,
     val defaultValue: T,
-    val description: String = "",
     val isVisible: () -> Boolean = { true }
 ) : ReadWriteProperty<Any?, T> {
     private val listeners = mutableListOf<(T) -> Unit>()

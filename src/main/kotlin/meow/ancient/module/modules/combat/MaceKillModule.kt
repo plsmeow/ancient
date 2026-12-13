@@ -18,8 +18,7 @@ import kotlin.math.roundToInt
 
 object MaceKillModule : Module(
     name = "MaceKill",
-    category = COMBAT,
-    description = "Mace damage exploit via vertical packets"
+    category = COMBAT
 ) {
     val modeSetting = mode("Mode", "Default", listOf("Default", "Custom", "Calculate", "Matrix", "NCP", "Sample"))
     val mode by modeSetting

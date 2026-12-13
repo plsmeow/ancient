@@ -16,8 +16,7 @@ import sweetie.evaware.flora.api.Commando
 
 object FreeLookModule : Module(
     name = "FreeLook",
-    category = RENDER,
-    description = "Independent camera rotation while the key is held"
+    category = RENDER
 ) {
     private val lookKey by keybind("Look Key", InputConstants.KEY_V)
     private val thirdPerson by boolean("Third Person", true)

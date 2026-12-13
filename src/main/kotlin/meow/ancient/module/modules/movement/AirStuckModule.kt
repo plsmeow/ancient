@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.inventory.ChestEquipmentSwap
 import meow.ancient.client.util.other.ChatUtil
+import meow.ancient.client.util.render.BodyPitchRenderState
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerTickEndEvent
@@ -11,6 +12,7 @@ import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import net.minecraft.client.multiplayer.ClientPacketListener
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.client.renderer.entity.state.AvatarRenderState
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.Items
@@ -19,8 +21,7 @@ import sweetie.evaware.flora.api.Commando
 
 object AirStuckModule : Module(
     name = "AirStuck",
-    category = MOVEMENT,
-    description = "Stops movement in mid-air without sending movement packets"
+    category = MOVEMENT
 ) {
     val autoSwapChest by boolean("Auto Swap Chest", true)
     val backElytra by boolean("Back Elytra", true, isVisible = { autoSwapChest })
@@ -28,6 +29,7 @@ object AirStuckModule : Module(
 
     private val chestSwap = ChestEquipmentSwap()
     private var frozenPlayer: LocalPlayer? = null
+    private var frozenPose: AvatarRenderState? = null
     private var frozenConnection: ClientPacketListener? = null
     private var savedVelocity = Vec3.ZERO
     private var savedNoGravity = false
@@ -92,6 +94,52 @@ object AirStuckModule : Module(
         setEnabled(false)
     }
 
+    fun freezePose(state: AvatarRenderState) {
+        if (frozenPlayer !== mc.player || frozenPlayer == null || state.deathTime > 0f) return
+        val pose = frozenPose
+        if (pose == null) {
+            frozenPose = AvatarRenderState().also { copyPose(state, it) }
+        } else {
+            copyPose(pose, state)
+        }
+    }
+
+    private fun copyPose(from: AvatarRenderState, to: AvatarRenderState) {
+        to.bodyRot = from.bodyRot
+        to.yRot = from.yRot
+        to.xRot = from.xRot
+        (to as BodyPitchRenderState).`ancient$setBodyPitch`((from as BodyPitchRenderState).`ancient$getBodyPitch`())
+        to.ageInTicks = from.ageInTicks
+        to.walkAnimationPos = from.walkAnimationPos
+        to.walkAnimationSpeed = from.walkAnimationSpeed
+        to.wornHeadAnimationPos = from.wornHeadAnimationPos
+        to.currentSwing = from.currentSwing
+        to.swingAnimation = from.swingAnimation
+        to.leftArmPose = from.leftArmPose
+        to.rightArmPose = from.rightArmPose
+        to.isUsingItem = from.isUsingItem
+        to.useItemHand = from.useItemHand
+        to.ticksUsingItem = from.ticksUsingItem
+        to.maxCrossbowChargeDuration = from.maxCrossbowChargeDuration
+        to.pose = from.pose
+        to.isCrouching = from.isCrouching
+        to.isPassenger = from.isPassenger
+        to.isAutoSpinAttack = from.isAutoSpinAttack
+        to.isVisuallySwimming = from.isVisuallySwimming
+        to.swimAmount = from.swimAmount
+        to.speedValue = from.speedValue
+        to.isFallFlying = from.isFallFlying
+        to.fallFlyingTimeInTicks = from.fallFlyingTimeInTicks
+        to.shouldApplyFlyingYRot = from.shouldApplyFlyingYRot
+        to.flyingYRot = from.flyingYRot
+        to.elytraRotX = from.elytraRotX
+        to.elytraRotY = from.elytraRotY
+        to.elytraRotZ = from.elytraRotZ
+        to.capeFlap = from.capeFlap
+        to.capeLean = from.capeLean
+        to.capeLean2 = from.capeLean2
+    }
+
     private fun activePlayer(): LocalPlayer? {
         val player = frozenPlayer
         if (player == null || mc.player !== player || mc.level == null
@@ -119,6 +167,7 @@ object AirStuckModule : Module(
         val player = frozenPlayer
         val connection = frozenConnection
         frozenPlayer = null
+        frozenPose = null
         frozenConnection = null
         if (player != null) {
             player.deltaMovement = savedVelocity

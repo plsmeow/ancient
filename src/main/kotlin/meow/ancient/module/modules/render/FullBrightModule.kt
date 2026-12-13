@@ -10,8 +10,7 @@ import sweetie.evaware.flora.api.Commando
 
 object FullBrightModule : Module(
     name = "FullBright",
-    category = RENDER,
-    description = "Applies full bright gamma via night vision effect"
+    category = RENDER
 ) {
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {

@@ -2,11 +2,8 @@ package meow.ancient.client.gui.material.components
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
-import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.client.gui.material.ClickGuiScreen
-import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.render.RenderUtils
-import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.module.setting.KeybindSetting
 import org.joml.Matrix4f
@@ -14,7 +11,6 @@ import org.joml.Matrix4f
 class KeybindComponent(val keySetting: KeybindSetting) : SettingComponent(keySetting) {
     var isListening = false
         private set
-    private val hoverAnim = AnimFloat(0f, 0f, 14f)
 
     fun stopListening() {
         isListening = false
@@ -32,72 +28,13 @@ class KeybindComponent(val keySetting: KeybindSetting) : SettingComponent(keySet
         this.x = x
         this.y = y
         this.width = width
-        this.height = 26f
-
-        val palette = M3Theme.current
-        val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
-        val hoverAlpha = hoverAnim.update(if (hovered) 1f else 0f, dt)
-
-        if (hoverAlpha > 0.01f) {
-            RenderUtils.roundedRect(
-                matrix = matrix,
-                x = x + 2f,
-                y = y + 1f,
-                width = width - 4f,
-                height = height - 2f,
-                color = palette.stateHover.alpha((palette.stateHover.a * hoverAlpha).toInt()),
-                radius = 6f,
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
-        }
-
-        val keyText = if (isListening) "..." else keySetting.getKeyName()
-        val textW = Fonts.google_sans_medium.width(keyText, 10f)
-        val chipPad = 8f
-        val chipW = (textW + chipPad * 2).coerceAtLeast(34f)
-        val chipH = 18f
-        val chipX = x + width - chipW - 8f
-        val chipY = y + (height - chipH) * 0.5f
-
-        val maxTextW = chipX - (x + 8f) - 4f
-        val fitted = fitText(keySetting.name, maxTextW, baseSize = 11f, minSize = 8f)
-
-        Fonts.google_sans_regular.drawString(
-            matrix = matrix,
-            text = fitted.text,
-            x = x + 8f,
-            y = y + 7f,
-            size = fitted.size,
-            color = palette.onSurface,
-            shadow = false,
-            pipeline = ClientRenderPipeline.WINDOW_TEXT
-        )
-
-        val chipBg = if (isListening) palette.primaryContainer else palette.surfaceContainerHigh
-        val chipTextCol = if (isListening) palette.onPrimaryContainer else palette.primary
-
-        RenderUtils.roundedRect(
-            matrix = matrix,
-            x = chipX,
-            y = chipY,
-            width = chipW,
-            height = chipH,
-            color = chipBg,
-            radius = 6f,
-            pipeline = ClientRenderPipeline.WINDOW_RECT
-        )
-
-        Fonts.google_sans_medium.drawCenteredString(
-            matrix = matrix,
-            text = keyText,
-            centerX = chipX + chipW * 0.5f,
-            y = chipY + 4f,
-            size = 10f,
-            color = chipTextCol,
-            shadow = false,
-            pipeline = ClientRenderPipeline.WINDOW_TEXT
-        )
-
+        height = ROW
+        val key = if (isListening) "Press key…" else keySetting.getKeyName()
+        val w = (Fonts.google_sans_medium.width(key, 6.7f) + 10f).coerceAtMost(width * 0.55f)
+        matrix.label(setting.name, x + 2f, y + height / 2, maxWidth = width - w - 6f)
+        RenderUtils.roundedRect(matrix, x + width - w, y + 1.5f, w, height - 3f,
+            if (isListening) colors.primary.alpha(35) else colors.surfaceContainer, 2f, rect)
+        matrix.label(key, x + width - w + 5f, y + height / 2, colors.primary, 6.7f, w - 8f)
         return height
     }
 

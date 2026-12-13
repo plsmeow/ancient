@@ -7,8 +7,7 @@ import net.minecraft.world.entity.HumanoidArm
 
 object ViewModelModule : Module(
     name = "ViewModel",
-    category = RENDER,
-    description = "Adjust first-person hand and item positions"
+    category = RENDER
 ) {
     val offsetLeftX = number("Left Hand X", 0.0, -2.0, 2.0, 0.05, 2)
     val offsetLeftY = number("Left Hand Y", 0.0, -2.0, 2.0, 0.05, 2)

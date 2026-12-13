@@ -8,9 +8,8 @@ import net.minecraft.world.entity.EntityType
 class TargetSetting(
     name: String,
     defaultValue: Set<String> = setOf("minecraft:player"),
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Set<String>>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Set<String>>(name, defaultValue, defaultValue, isVisible) {
     private var cachedSelection: Set<String>? = null
     private val selectedTypes = HashSet<EntityType<*>>()
 

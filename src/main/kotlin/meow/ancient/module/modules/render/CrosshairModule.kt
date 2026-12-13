@@ -12,18 +12,18 @@ import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Player
 import org.joml.Matrix4f
 
-object CrosshairModule : Module("Crosshair", RENDER, "Replaces the vanilla crosshair with a themed dot or cross") {
+object CrosshairModule : Module("Crosshair", RENDER) {
     private const val GLOW_RADIUS = 2.5f
 
     private val mode by mode("Mode", "Dot", listOf("Dot", "Cross"))
     private val size by number("Size", 2.5, 1.0, 8.0, 0.5, 1, isVisible = { mode == "Dot" })
-    private val glow by boolean("Glow", true, description = "Adds a soft outer glow to the crosshair")
-    private val trail by boolean("Trail", false, description = "Draws a fading trail behind the moving crosshair")
+    private val glow by boolean("Glow", true)
+    private val trail by boolean("Trail", false)
     private val trailLifetime by number("Trail Lifetime", 350.0, 100.0, 1500.0, 25.0, 0,
-        unit = " ms", description = "Controls how much recent camera movement the trail shows", isVisible = { trail })
-    private val trailGlow by boolean("Trail Glow", true, description = "Adds a soft outer glow to the trail",
+        unit = " ms", isVisible = { trail })
+    private val trailGlow by boolean("Trail Glow", true,
         isVisible = { trail })
-    private val parallax by boolean("Parallax", false, description = "Shifts the crosshair in the direction of camera turns")
+    private val parallax by boolean("Parallax", false)
     private val motion = CrosshairMotion()
 
     override fun onDisable() {

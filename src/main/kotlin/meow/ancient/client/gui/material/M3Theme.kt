@@ -34,5 +34,6 @@ data class M3Palette(
 
 object M3Theme {
     val MATERIAL: M3Palette get() = ThemeManager.MATERIAL
-    val current: M3Palette get() = ThemeManager.currentTheme
+    internal var preview: M3Palette? = null
+    val current: M3Palette get() = preview ?: ThemeManager.currentTheme
 }

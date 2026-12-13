@@ -13,8 +13,7 @@ import kotlin.math.sin
 
 object DragonFlyModule : Module(
     name = "DragonFly",
-    category = MOVEMENT,
-    description = "Speeds up creative and server-authorized flight with instant motion"
+    category = MOVEMENT
 ) {
     val speedX by number("Speed X", 2.0, 0.5, 10.0, 0.5)
     val speedY by number("Speed Y", 2.0, 0.5, 40.0, 0.5)

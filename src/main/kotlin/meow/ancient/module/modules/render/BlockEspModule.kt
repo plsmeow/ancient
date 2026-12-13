@@ -18,8 +18,7 @@ import kotlin.math.floor
 
 object BlockEspModule : Module(
     name = "BlockESP",
-    category = RENDER,
-    description = "Highlights selected blocks and block entities"
+    category = RENDER
 ) {
     val blocks = picker(
         name = "Blocks",

@@ -23,8 +23,8 @@ import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import java.util.UUID
 
-object BreakEspModule : Module("BreakESP", RENDER, "Shows enemy mining positions and player names") {
-    private val doubleBreak by boolean("DoubleBreak", true, "Retains the previous observed block as a delayed second break")
+object BreakEspModule : Module("BreakESP", RENDER) {
+    private val doubleBreak by boolean("DoubleBreak", true)
     private val range by number("Range", 32.0, 4.0, 128.0, 1.0, 0)
     private val timeout by number("Timeout", 5.0, 1.0, 15.0, 0.5, 1, unit = "s")
     private data class Break(val pos: BlockPos, val name: String, val uuid: UUID, var progress: Int, var updated: Long)

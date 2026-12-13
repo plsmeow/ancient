@@ -1,107 +1,66 @@
 package meow.ancient.client.gui.material.components
 
-import meow.ancient.client.extensions.mc
-import meow.ancient.client.gui.material.AnimFloat
-import meow.ancient.client.gui.material.ClickGuiScreen
-import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.render.RenderUtils
-import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
-import meow.ancient.client.util.render.font.Fonts
+import meow.ancient.client.util.render.ScissorUtil
+import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.setting.ColorSetting
+import net.minecraft.client.input.CharacterEvent
 import org.joml.Matrix4f
 
 class ColorComponent(private val colorSetting: ColorSetting) : SettingComponent(colorSetting) {
-    private val hoverAnim = AnimFloat(0f, 0f, 14f)
+    private var picker: ColorPickerWindow? = null
+    private var expanded = false
+    private var expansion = 0f
+    private val progress get() = expansion * expansion * (3f - 2f * expansion)
+    internal val measuredHeight get() = ROW + (picker?.height ?: 0f) * progress
 
-    override fun render(
-        matrix: Matrix4f,
-        x: Float,
-        y: Float,
-        width: Float,
-        mouseX: Int,
-        mouseY: Int,
-        dt: Float
-    ): Float {
+    internal fun animate(dt: Float) {
+        if (picker == null) return
+        expansion = if (ClickGuiModule.animations) {
+            (expansion + (if (expanded) dt else -dt) / 0.19f).coerceIn(0f, 1f)
+        } else if (expanded) 1f else 0f
+        if (!expanded && expansion == 0f) picker = null
+    }
+
+    override fun render(matrix: Matrix4f, x: Float, y: Float, width: Float, mouseX: Int, mouseY: Int, dt: Float): Float {
         this.x = x
         this.y = y
         this.width = width
-        this.height = 20f
-
-        val palette = M3Theme.current
-        val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
-        val hoverAlpha = hoverAnim.update(if (hovered) 1f else 0f, dt)
-
-        if (hoverAlpha > 0.01f) {
-            RenderUtils.roundedRect(
-                matrix = matrix,
-                x = x + 2f,
-                y = y + 1f,
-                width = width - 4f,
-                height = height - 2f,
-                color = palette.stateHover.alpha((palette.stateHover.a * hoverAlpha).toInt()),
-                radius = 4f,
-                pipeline = ClientRenderPipeline.WINDOW_RECT
-            )
+        height = measuredHeight
+        matrix.label(setting.name, x + 2f, y + ROW / 2, maxWidth = width - 36f)
+        RenderUtils.roundedRectWithBorder(matrix, x + width - 31f, y + 3f, 17f, 9f, colorSetting.value,
+            2f, 0.6f, colors.outline, rect)
+        matrix.arrow(x + width - 7f, y + ROW / 2, expanded, progress = progress)
+        val editor = picker ?: return height
+        if (height > ROW) {
+            editor.x = x
+            editor.y = y + ROW
+            editor.width = width
+            ScissorUtil.withScissor(x, editor.y, width, height - ROW) {
+                editor.render(matrix, mouseX, mouseY, dt)
+            }
         }
-
-        val swatchW = 24f
-        val swatchH = 12f
-        val swatchX = x + width - swatchW - 4f
-        val swatchY = y + (height - swatchH) * 0.5f
-
-        val maxTextW = swatchX - (x + 4f) - 4f
-        val fitted = fitText(colorSetting.name, maxTextW, baseSize = 10f, minSize = 8f)
-
-        Fonts.google_sans_regular.drawString(
-            matrix = matrix,
-            text = fitted.text,
-            x = x + 4f,
-            y = y + (height - fitted.size) * 0.5f - 1f,
-            size = fitted.size,
-            color = palette.onSurface,
-            shadow = false,
-            pipeline = ClientRenderPipeline.WINDOW_TEXT
-        )
-
-        RenderUtils.roundedRect(
-            matrix = matrix,
-            x = swatchX,
-            y = swatchY,
-            width = swatchW,
-            height = swatchH,
-            color = colorSetting.value,
-            radius = 3f,
-            pipeline = ClientRenderPipeline.WINDOW_RECT
-        )
-
         return height
     }
 
     override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean {
-        if (button == 0 && isHovered(mouseX, mouseY, x, y, width, height)) {
-            if (ClickGuiScreen.activeColorPicker?.setting == colorSetting) {
-                ClickGuiScreen.activeColorPicker = null
-            } else {
-                val picker = ColorPickerWindow(
-                    setting = colorSetting,
-                    x = 0f,
-                    y = 0f
-                )
-                var winX = x + width + 8f
-                if (winX + picker.width > mc.window.guiScaledWidth - 10f) {
-                    winX = x - picker.width - 8f
-                }
-                if (winX < 10f) {
-                    winX = ((mc.window.guiScaledWidth - picker.width) * 0.5f).coerceAtLeast(10f)
-                }
-                val winY = y.coerceIn(10f, (mc.window.guiScaledHeight - picker.height - 10f).coerceAtLeast(10f))
-                picker.x = winX
-                picker.y = winY
-
-                ClickGuiScreen.activeColorPicker = picker
-            }
-            return true
-        }
-        return false
+        if (button != 0 || !inside(mouseX, mouseY, x, y, width, height)) return false
+        if (mouseY >= y + ROW) return expanded && picker?.mouseClicked(mouseX, mouseY, button) == true
+        expanded = !expanded
+        if (expanded) picker = ColorPickerWindow(colorSetting, x, y + ROW) else picker?.close()
+        return true
     }
+
+    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double) {
+        if (expanded) picker?.mouseDragged(mouseX, mouseY, button)
+    }
+
+    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) {
+        picker?.mouseReleased(button)
+    }
+
+    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int) =
+        expanded && picker?.keyPressed(keyCode, scanCode, modifiers) == true
+
+    override fun charTyped(event: CharacterEvent) = expanded && picker?.charTyped(event) == true
 }

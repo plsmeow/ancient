@@ -2,6 +2,9 @@ package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import meow.ancient.client.gui.material.ClickGuiScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.MenuAccess;
 import meow.ancient.client.util.rotation.RotationManager;
 import meow.ancient.client.util.action.ActionCoordinator;
 import meow.ancient.client.util.inventory.SilentSwapUtil;
@@ -32,6 +35,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LocalPlayer.class)
 public class MixinLocalPlayer {
+    @Inject(method = "clientSideCloseContainer", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V"), cancellable = true)
+    private void ancient$closeUnderlyingContainer(CallbackInfo ci) {
+        if (Minecraft.getInstance().gui.screen() != ClickGuiScreen.INSTANCE) return;
+        if (ClickGuiScreen.parentScreen instanceof MenuAccess<?>) ClickGuiScreen.INSTANCE.replaceParent(null);
+        ci.cancel();
+    }
+
     @Inject(method = "aiStep()V", at = @At("RETURN"))
     private void ancient$recastElytra(CallbackInfo ci) {
         ElytraRecastModule.INSTANCE.onAfterMovement((LocalPlayer) (Object) this);

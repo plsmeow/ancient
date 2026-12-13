@@ -8,11 +8,10 @@ import sweetie.evaware.flora.api.Commando
 
 object NoDelayModule : Module(
     name = "NoDelay",
-    category = PLAYER,
-    description = ""
+    category = PLAYER
 ) {
-    val jump by boolean("Jump", true, "")
-    val place by boolean("Place", true, "")
+    val jump by boolean("Jump", true)
+    val place by boolean("Place", true)
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
@@ -21,7 +20,7 @@ object NoDelayModule : Module(
                 player.noJumpDelay = 0
             }
 
-            if (place) {
+            if (place && !FastPlaceModule.isEnabled()) {
                 mc.rightClickDelay = 0
             }
         }

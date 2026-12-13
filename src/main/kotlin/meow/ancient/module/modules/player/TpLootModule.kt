@@ -18,8 +18,7 @@ import sweetie.evaware.flora.api.Commando
 
 object TpLootModule : Module(
     name = "TpLoot",
-    category = PLAYER,
-    description = "Teleports to selected dropped items, then leaves or returns to the starting position."
+    category = PLAYER
 ) {
     val tpMode = mode("Teleport Type", "Bypass", listOf("Simple", "Step", "Vault", "Bypass", "Wind"))
     val stepDistance = number("Step Dist", 4.0, 0.1, 10.0, 0.1, 1, isVisible = { tpMode.value == "Step" })

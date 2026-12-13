@@ -34,8 +34,7 @@ import kotlin.math.min
 
 object SpearKillModule : Module(
     name = "SpearKill",
-    category = COMBAT,
-    description = "Locks onto target and drives a raised spear towards it"
+    category = COMBAT
 ) {
     val modeSetting = mode("Mode", "Motion", listOf("Motion", "Teleport"))
     val mode by modeSetting

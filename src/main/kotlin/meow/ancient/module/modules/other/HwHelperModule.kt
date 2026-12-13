@@ -18,8 +18,7 @@ import sweetie.evaware.flora.api.Commando
 
 object HwHelperModule : Module(
     name = "HWHelper",
-    category = OTHER,
-    description = "Helper binds for HolyWorld items"
+    category = OTHER
 ) {
     val vzrKey by keybind("Взрывная штучка", InputConstants.UNKNOWN.value)
     val stanKey by keybind("Стан", InputConstants.UNKNOWN.value)

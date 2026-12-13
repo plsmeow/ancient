@@ -47,7 +47,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
-object ScaffoldModule : Module("Scaffold", MOVEMENT, "Automatically places blocks beneath the player while moving") {
+object ScaffoldModule : Module("Scaffold", MOVEMENT) {
     private val blocks by picker("Blocks", emptySet(), MinecraftPickerCatalogs.blocks)
     private val selection by mode("Selection", "Any", listOf("Any", "WhiteList", "BlackList"))
     private val scaffoldMode by mode("Mode", "Single", listOf("Single", "Multi"))

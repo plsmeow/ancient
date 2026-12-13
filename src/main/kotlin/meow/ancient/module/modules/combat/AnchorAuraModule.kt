@@ -39,26 +39,25 @@ import sweetie.evaware.flora.api.Commando
 
 object AnchorAuraModule : Module(
     name = "AnchorAura",
-    category = COMBAT,
-    description = "Automatically places, charges, and detonates respawn anchors against opponents"
+    category = COMBAT
 ) {
     val targetRange by number("Target Range", 10.0, 3.0, 16.0, 0.5, 1)
     val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1)
     val minDamage by number("Min Damage", 4.0, 1.0, 20.0, 0.5, 1)
     val maxSelfDamage by number("Max Self Damage", 8.0, 0.0, 20.0, 0.5, 1)
-    val antiSuicide by boolean("Anti Suicide", true, "Rejects explosions lethal to your health and absorption")
+    val antiSuicide by boolean("Anti Suicide", true)
     val delay by number("Delay", 0.0, 0.0, 10.0, 1.0, 0)
 
     val moveFixSetting = mode("MoveFix", "Silent", listOf("Silent", "Strict", "Free", "Off"))
     val moveFix by moveFixSetting
 
     val rotations by boolean("Rotations", true)
-    val wallCheck by boolean("WallCheck", true, "Checks placement faces through walls; requires a clear view to charge and detonate anchors")
+    val wallCheck by boolean("WallCheck", true)
     val silentSlots by boolean("Silent Slots", true)
-    val ignoreTerrain by boolean("Ignore Terrain", false, "Ignores blocks with blast resistance below 600; disabled uses vanilla exposure")
+    val ignoreTerrain by boolean("Ignore Terrain", false)
     val lethalOverride by boolean("Lethal Override", true)
-    val targetNPCs by boolean("Target NPCs", true, "Includes practice NPCs reported as creative players")
-    val render by boolean("Render", true, "Animated placement, charge and detonation targets")
+    val targetNPCs by boolean("Target NPCs", true)
+    val render by boolean("Render", true)
     val renderSlideSpeed by number("Render Slide Speed", 14.0, 5.0, 30.0, 1.0, 0, isVisible = { render })
 
     private enum class SequenceStage { PLACE_SENT, CHARGE_SENT, DETONATE_SENT }

@@ -15,8 +15,7 @@ import sweetie.evaware.flora.api.Commando
 
 object HideModule : Module(
     name = "Hide",
-    category = RENDER,
-    description = "Скрывает клиент"
+    category = RENDER
 ) {
     @JvmField
     @Volatile

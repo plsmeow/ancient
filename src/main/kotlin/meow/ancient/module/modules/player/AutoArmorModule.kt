@@ -17,7 +17,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper
 import net.minecraft.world.item.enchantment.Enchantments
 import sweetie.evaware.flora.api.Commando
 
-object AutoArmorModule : Module("AutoArmor", PLAYER, "Equips better armor without losing the old equipment") {
+object AutoArmorModule : Module("AutoArmor", PLAYER) {
     private val keepElytra by boolean("Keep Elytra", true)
     private val delay by number("Delay", 250.0, 0.0, 2000.0, 50.0, 0, unit = "ms")
     private var next = 0L

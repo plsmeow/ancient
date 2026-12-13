@@ -17,7 +17,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
-object AutoMineModule : Module("AutoMine", COMBAT, "Selects enemy feet and surround blocks for PacketMine") {
+object AutoMineModule : Module("AutoMine", COMBAT) {
     private val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1)
     private val targetRange by number("Target Range", 6.0, 1.0, 12.0, 0.5, 1)
     private val feet by boolean("Feet", true)

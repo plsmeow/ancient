@@ -18,8 +18,7 @@ import sweetie.evaware.flora.api.Commando
 
 object AutoTotemModule : Module(
     name = "AutoTotem",
-    category = COMBAT,
-    description = "Automatically equips a totem in the offhand"
+    category = COMBAT
 ) {
     val mode by mode("Mode", "Always", listOf("Always", "Health"))
     val health by number("Health", 6.0, 1.0, 20.0, step = 0.5, precision = 1, unit = "HP", isVisible = { mode == "Health" })

@@ -46,8 +46,6 @@ object PacketMineModule :
     Module(
         name = "PacketMine",
         category = PLAYER,
-        description =
-            "Click once to packet-mine; Rebreak retains the position for STOP-only repeats",
     ) {
     private val modeSetting = mode("Mode", "Normal", listOf("Normal", "Rebreak"))
     private val mode by modeSetting
@@ -55,7 +53,6 @@ object PacketMineModule :
         boolean(
             "Force",
             false,
-            "After the first mining cycle, only sends rebreak STOP packets without waiting for air",
             isVisible = { mode == "Rebreak" },
         )
     private val force by forceSetting
@@ -63,18 +60,16 @@ object PacketMineModule :
         boolean(
             "DoubleBreak",
             false,
-            "Mines two blocks; Rebreak retains the newest position after the secondary block finishes",
         )
     private val doubleBreak by doubleBreakSetting
     private val fast by
         boolean(
             "Fast",
             false,
-            "Repeats rebreak packets every tick, including while the position is air",
             isVisible = { mode == "Rebreak" },
         )
     private val autoTool by
-        boolean("Auto Tool", true, "Packet-selects the fastest hotbar tool only for mining actions")
+        boolean("Auto Tool", true)
     private val breakProgress by
         number(
             "Break Progress",
@@ -83,7 +78,6 @@ object PacketMineModule :
             1.0,
             0.01,
             2,
-            description = "Progress required before sending STOP; lower values finish earlier",
         )
     private val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1, unit = "b")
     private val rotate by boolean("Rotations", true)

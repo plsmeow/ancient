@@ -14,13 +14,13 @@ class TextComponent(private val textSetting: TextSetting) : SettingComponent(tex
         this.x = x
         this.y = y
         this.width = width
-        height = 46f
+        height = rowHeight(width)
         if (!field.isFocused) {
             field.setText(textSetting.value)
         }
-        val title = fitText(textSetting.name, width - 10f, 9.5f, 8f)
-        Fonts.google_sans_medium.drawString(matrix, title.text, x + 5f, y + 3f, title.size, M3Theme.current.onSurface, false, ClientRenderPipeline.WINDOW_TEXT)
-        field.setBounds(x, y + 18f, width, 28f)
+        val title = fitText(textSetting.name, width * 0.38f - 5f, FONT, 6.5f)
+        Fonts.google_sans_medium.drawString(matrix, title.text, x + 2f, y + 5f, title.size, M3Theme.current.onSurface, false, ClientRenderPipeline.WINDOW_TEXT)
+        field.setBounds(x + width * 0.38f, y + 1f, width * 0.62f, 16f)
         field.render(matrix, dt)
         return height
     }

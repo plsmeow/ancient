@@ -8,6 +8,7 @@ import meow.ancient.module.ModuleManager
 import meow.ancient.client.extensions.Category
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.friend.FriendRepository
+import meow.ancient.client.util.gps.Waypoints
 import meow.ancient.client.util.macro.MacroRepository
 import meow.ancient.client.util.target.TargetRepository
 import meow.ancient.client.util.neuro.NeuroModel
@@ -94,6 +95,15 @@ object CommandSuggestionProvider {
                     1 -> when (args[0].lowercase()) {
                         "add" -> COMMON_KEYS
                         "remove", "del", "delete" -> MacroRepository.macros.map { KeybindSetting.formatKey(it.key).lowercase() }
+                        else -> emptyList()
+                    }
+                    else -> emptyList()
+                }
+                "gps" -> if (args.isEmpty()) listOf("off") else emptyList()
+                "way" -> when (args.size) {
+                    0 -> listOf("add", "list", "del", "gps", "clear")
+                    1 -> when (args[0].lowercase()) {
+                        "del", "delete", "remove", "gps" -> Waypoints.points.map { it.name }
                         else -> emptyList()
                     }
                     else -> emptyList()

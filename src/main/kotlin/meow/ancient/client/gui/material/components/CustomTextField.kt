@@ -19,6 +19,8 @@ class CustomTextField(
     initialValue: String = "",
     private val maxLength: Int = 256,
     private val hint: String = "",
+    private val filterEdit: (String) -> String? = { it },
+    private val onFinish: (String, Boolean) -> Unit = { _, _ -> },
     private val onChanged: (String) -> Unit = {}
 ) {
     var text: String = TextSetting.normalize(initialValue, maxLength)
@@ -33,7 +35,7 @@ class CustomTextField(
     private var dragging = false
     private var advances = FloatArray(text.length + 1)
     private var metricsFont: Font? = null
-    private val size = 9.5f
+    private val size = 7f
     private val caretAnim = AnimFloat(0f, 0f, 24f)
     private val scrollAnim = AnimFloat(0f, 0f, 20f)
     private val focusAnim = AnimFloat(0f, 0f, 18f)
@@ -68,10 +70,17 @@ class CustomTextField(
         mc.textInputManager().startTextInput(this)
     }
 
-    fun blur() {
+    fun selectAll() {
+        anchor = 0
+        cursor = text.length
+        feedback()
+    }
+
+    fun blur(apply: Boolean = true) {
         if (isFocused) {
             mc.textInputManager().stopTextInput(this)
             focusedField = null
+            onFinish(text, apply)
         }
         dragging = false
     }
@@ -107,10 +116,10 @@ class CustomTextField(
         val focus = focusAnim.update(if (isFocused) 1f else 0f, dt)
         val typing = typingAnim.update(0f, dt)
         if (drawBackground) {
-            RenderUtils.roundedRect(matrix, x, y, width, height, palette.surfaceContainerHigh, 6f, rectPipeline)
+            RenderUtils.roundedRect(matrix, x, y, width, height, palette.surfaceContainer, 2.5f, rectPipeline)
             if (focus > 0.001f) {
-                RenderUtils.roundedRect(matrix, x, y, width, height, palette.primary.with(a = (focus * (18f + typing * 18f)).toInt()), 6f, rectPipeline)
-                RenderUtils.rect(matrix, x + 6f, y + height - 1.5f, (width - 12f).coerceAtLeast(1f), 1.5f, palette.primary.with(a = (focus * 255f).toInt()), rectPipeline)
+                RenderUtils.roundedRect(matrix, x, y, width, height, palette.primary.with(a = (focus * (18f + typing * 18f)).toInt()), 2.5f, rectPipeline)
+                RenderUtils.rect(matrix, x + 6f, y + height - 0.8f, (width - 12f).coerceAtLeast(1f), 0.8f, palette.primary.with(a = (focus * 255f).toInt()), rectPipeline)
             }
         }
         val innerWidth = (width - 14f).coerceAtLeast(1f)
@@ -178,12 +187,8 @@ class CustomTextField(
         val shift = modifiers and InputConstants.MOD_SHIFT != 0
         val shortcut = control && !shift && modifiers and InputConstants.MOD_ALT == 0
         when {
-            keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER -> blur()
-            shortcut && shortcutKey == InputConstants.KEYCODE_A -> {
-                anchor = 0
-                cursor = text.length
-                feedback()
-            }
+            keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_RETURN || keyCode == InputConstants.KEY_NUMPADENTER -> blur(keyCode != InputConstants.KEY_ESCAPE)
+            shortcut && shortcutKey == InputConstants.KEYCODE_A -> selectAll()
             shortcut && shortcutKey == InputConstants.KEYCODE_C -> copySelection()
             shortcut && shortcutKey == InputConstants.KEYCODE_X -> {
                 copySelection()
@@ -243,8 +248,8 @@ class CustomTextField(
         val end = maxOf(anchor, cursor)
         val remaining = maxLength - text.codePointCount(0, text.length) + text.codePointCount(start, end)
         val inserted = TextSetting.normalize(value, remaining)
-        val updated = text.substring(0, start) + inserted + text.substring(end)
-        cursor = start + inserted.length
+        val updated = filterEdit(text.substring(0, start) + inserted + text.substring(end)) ?: return
+        cursor = (start + inserted.length).coerceAtMost(updated.length)
         anchor = cursor
         if (updated != text) {
             text = updated
@@ -264,10 +269,7 @@ class CustomTextField(
         val hasFocus: Boolean get() = focusedField != null
 
         fun clearFocus() {
-            focusedField?.let {
-                mc.textInputManager().stopTextInput(it)
-                it.blur()
-            }
+            focusedField?.blur()
         }
 
         fun blurOutside(mouseX: Double, mouseY: Double) {

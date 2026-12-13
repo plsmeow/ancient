@@ -18,8 +18,7 @@ import kotlin.math.sqrt
 
 object NoWebModule : Module(
     name = "NoWeb",
-    category = MOVEMENT,
-    description = "Prevents cobweb slowdown"
+    category = MOVEMENT
 ) {
     val strength by number("Strength", 0.8, 0.3, 1.05, 0.05, 2)
     val upSpeed by number("Up Speed", 0.35, 0.05, 2.0, 0.05, 2)

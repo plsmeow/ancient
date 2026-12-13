@@ -32,8 +32,7 @@ import kotlin.math.sqrt
 
 object SpeedModule : Module(
     name = "Speed",
-    category = MOVEMENT,
-    description = "Increases player movement speed in various modes"
+    category = MOVEMENT
 ) {
     val mode by mode(
         name = "Mode",

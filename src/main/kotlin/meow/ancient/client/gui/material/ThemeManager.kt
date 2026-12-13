@@ -13,7 +13,7 @@ object ThemeManager {
     private val gson = GsonBuilder().setPrettyPrinting().create()
 
     val MATERIAL = M3Palette(
-        name = "Material",
+        name = "Iris",
         surface = Color4b(20, 18, 24, 245),
         surfaceDim = Color4b(17, 15, 21, 250),
         surfaceBright = Color4b(59, 56, 62, 255),
@@ -232,7 +232,7 @@ object ThemeManager {
     var customSurface: Color4b = Color4b(20, 18, 24, 245)
         private set
 
-    var selectedPresetName: String = "Material"
+    var selectedPresetName: String = MATERIAL.name
         private set
 
     var currentTheme: M3Palette = MATERIAL
@@ -257,20 +257,25 @@ object ThemeManager {
         val tertiary = shiftHue(primary, 60)
         val tertiaryContainer = tertiary.interpolateTo(Color4b.BLACK, 0.6)
 
+        val light = (surfaceBase.r * 299 + surfaceBase.g * 587 + surfaceBase.b * 114) > 140000
+        val ink = if (light) Color4b.BLACK else Color4b.WHITE
         return M3Palette(
             name = name,
             surface = surfaceBase,
             surfaceDim = surfaceBase.interpolateTo(Color4b.BLACK, 0.15),
             surfaceBright = surfaceBase.interpolateTo(Color4b.WHITE, 0.15),
-            surfaceContainerLowest = surfaceBase.interpolateTo(Color4b.BLACK, 0.25),
-            surfaceContainerLow = surfaceBase.interpolateTo(Color4b.WHITE, 0.04),
-            surfaceContainer = surfaceBase.interpolateTo(Color4b.WHITE, 0.08),
-            surfaceContainerHigh = surfaceBase.interpolateTo(Color4b.WHITE, 0.13),
-            surfaceContainerHighest = surfaceBase.interpolateTo(Color4b.WHITE, 0.18),
-            onSurface = Color4b(230, 224, 233, 255),
-            onSurfaceVariant = Color4b(202, 196, 208, 255),
-            outline = Color4b(147, 143, 153, 255),
-            outlineVariant = Color4b(73, 69, 79, 140),
+            surfaceContainerLowest = surfaceBase.interpolateTo(if (light) Color4b.WHITE else Color4b.BLACK, 0.25),
+            surfaceContainerLow = surfaceBase.interpolateTo(ink, 0.04),
+            surfaceContainer = surfaceBase.interpolateTo(ink, 0.08),
+            surfaceContainerHigh = surfaceBase.interpolateTo(ink, 0.13),
+            surfaceContainerHighest = surfaceBase.interpolateTo(ink, 0.18),
+            onSurface = surfaceBase.interpolateTo(ink, 0.91),
+            onSurfaceVariant = surfaceBase.interpolateTo(ink, 0.79),
+            outline = surfaceBase.interpolateTo(ink, 0.56),
+            outlineVariant = surfaceBase.interpolateTo(ink, 0.25).alpha(140),
+            stateHover = ink.alpha(18),
+            statePressed = ink.alpha(32),
+            stateFocus = ink.alpha(25),
             primary = primary,
             onPrimary = onPrimary,
             primaryContainer = primaryContainer,
@@ -301,18 +306,10 @@ object ThemeManager {
         save()
     }
 
-    fun setCustomPrimary(color: Color4b) {
-        customPrimary = color
-        isCustom = true
-        currentTheme = createPalette("Custom", customPrimary, customSurface)
-        save()
-    }
-
-    fun setCustomSurface(color: Color4b) {
-        customSurface = color
-        isCustom = true
-        currentTheme = createPalette("Custom", customPrimary, customSurface)
-        save()
+    fun applyCustom(primary: Color4b, surface: Color4b) {
+        customPrimary = primary
+        customSurface = surface
+        selectCustom()
     }
 
     private fun getFile(): File {
@@ -345,7 +342,7 @@ object ThemeManager {
             if (!file.exists()) return
             val json = JsonParser.parseString(file.readText()).asJsonObject
             isCustom = json.get("isCustom")?.asBoolean ?: false
-            selectedPresetName = json.get("preset")?.asString ?: "Material"
+            selectedPresetName = json.get("preset")?.asString?.takeUnless { it.equals("Material", true) } ?: MATERIAL.name
             if (json.has("customPrimary")) {
                 customPrimary = Color4b(json.get("customPrimary").asInt)
             }

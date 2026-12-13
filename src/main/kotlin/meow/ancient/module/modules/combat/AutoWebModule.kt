@@ -14,7 +14,7 @@ import net.minecraft.world.item.Items
 import net.minecraft.world.phys.AABB
 import sweetie.evaware.flora.api.Commando
 
-object AutoWebModule : Module("AutoWeb", COMBAT, "Places cobwebs at enemy feet and predicted positions") {
+object AutoWebModule : Module("AutoWeb", COMBAT) {
     private val range by number("Range", 4.5, 1.0, 6.0, 0.1, 1)
     private val targetRange by number("Target Range", 6.0, 1.0, 12.0, 0.5, 1)
     private val predict by number("Predict Ticks", 1.0, 0.0, 3.0, 0.5, 1)

@@ -1,221 +1,121 @@
 package meow.ancient.client.gui.material.components
 
 import meow.ancient.client.extensions.Category
-import meow.ancient.client.extensions.mc
-import meow.ancient.client.gui.material.AnimFloat
-import meow.ancient.client.gui.material.ClickGuiScreen
-import meow.ancient.client.gui.material.M3Theme
-import meow.ancient.client.util.other.color.Color4b
-import meow.ancient.client.util.render.RenderUtils
+import meow.ancient.client.gui.material.ClickGuiAnimation
 import meow.ancient.client.util.render.ScissorUtil
-import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
-import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.module.ModuleManager
-import net.minecraft.client.input.CharacterEvent
 import org.joml.Matrix4f
-import kotlin.math.hypot
 
-class CategoryPanel(
-    val category: Category,
-    override var x: Float,
-    override var y: Float,
-    override var width: Float = 122f
-) : GuiComponent {
-    override var height: Float = 42f
-    var isExpanded = true
-        set(value) {
-            if (!value) {
-                for (modComp in moduleComponents) {
-                    modComp.releaseInput()
+internal class CategoryPanel(private val category: Category) {
+    private val all = ModuleManager.getByCategory(category).map(::ModuleComponent)
+    private var rows = all
+    private val scroll = ScrollTrack()
+    private var expanded = true
+    private var x = 0f
+    private var y = 0f
+    private var width = 0f
+    private var height = 0f
+    private var grabX = 0f
+    private var grabY = 0f
+    private var dragging = false
+    private var dx = 0f
+    private var dy = 0f
+    private var reveal: ModuleComponent? = null
+    private val header = 21f
+    private val body get() = y + header
+    private val view get() = height - header - 4f
+    val hasMatches get() = rows.isNotEmpty()
+
+    fun filter(query: String) {
+        scroll.reset()
+        reveal = null
+        rows = if (query.isEmpty()) all else all.filter {
+            it.module.name.contains(query, true)
+        }
+        if (query.isNotEmpty() && hasMatches) expanded = true
+    }
+
+    fun layout(origin: Float, startY: Float, w: Float, screenW: Float, screenH: Float, index: Int, frame: Float, dt: Float) {
+        width = w
+        dx = dx.coerceIn(-origin + 4f, screenW - w - origin - 4f)
+        dy = dy.coerceIn(33f - startY, screenH - 78f - startY)
+        x = origin + dx
+        y = startY + dy
+        ClickGuiAnimation.offset(index, frame) { ox, oy ->
+            x += ox
+            y += oy
+        }
+        height = header
+        if (!expanded || !hasMatches) return
+        var scrollTarget = 0f
+        var content = 0f
+        for (entry in rows) {
+            entry.measure(w - 11f, dt)
+            if (entry === reveal) scrollTarget = content
+            content += entry.height
+        }
+        height = minOf(content + header + 4f, screenH - startY - dy - 14f, 340f)
+        scroll.layout(body, view, content)
+        reveal?.let { scroll.reveal(scrollTarget, scrollTarget + minOf(view, it.height)) }
+        if (reveal?.opening != true) reveal = null
+        scroll.update(dt)
+    }
+
+    fun contains(mx: Double, my: Double) = inside(mx, my, x, y, width, height)
+
+    fun render(matrix: Matrix4f, mx: Int, my: Int, dt: Float) {
+        matrix.panel(x, y, width, height)
+        matrix.label(category.displayName, x + 8f, y + 10f, if (hasMatches) colors.primary else colors.outline, 8f)
+        if (!expanded || !hasMatches) return
+        matrix.divider(x + 7f, body - 2f, width - 14f)
+        val overBody = mx >= x && mx >= 0 && my >= 0 && my >= body && my < body + view && mx < x + width - 5f
+        ScissorUtil.withScissor(x, body, width, view) {
+            var row = body - scroll.offset
+            for (entry in rows) {
+                entry.top = row
+                if (row + entry.height > body && row < body + view) {
+                    entry.render(matrix, x + 4f, row, width - 11f, body, body + view,
+                        mx, if (overBody) my else -1, dt)
                 }
+                row += entry.height
             }
-            field = value
         }
-    private val expandAnim = AnimFloat(if (isExpanded) 1f else 0f, if (isExpanded) 1f else 0f, 16f)
-
-    var isDragging = false
-    private var hasMovedWhileDragging = false
-    private var dragStartMouseX = 0.0
-    private var dragStartMouseY = 0.0
-    private var dragOffsetX = 0f
-    private var dragOffsetY = 0f
-
-    val moduleComponents: MutableList<ModuleComponent> = ArrayList()
-
-    init {
-        for (mod in ModuleManager.getByCategory(category)) {
-            moduleComponents.add(ModuleComponent(mod))
-        }
+        scroll.render(matrix, x + width - 4f)
     }
 
-    fun render(
-        matrix: Matrix4f,
-        mouseX: Int,
-        mouseY: Int,
-        dt: Float
-    ): Float {
-        val palette = M3Theme.current
-        val collapsedH = 42f
-        val headerBtnH = 27f
-        val innerPadX = 5f
-        val innerPadY = 5f
-        val outerRadius = 12f
-        val innerRadius = 8f
-        val headerH = 37f
-        var totalBodyContentH = 0f
-        if (moduleComponents.isNotEmpty()) {
-            for (modComp in moduleComponents) {
-                totalBodyContentH += modComp.height + 4f
+    fun click(mx: Double, my: Double, button: Int): ModuleComponent? {
+        reveal = null
+        if (my < body) {
+            if (button == 1) {
+                expanded = !expanded
+            } else if (button == 0) {
+                dragging = true
+                grabX = mx.toFloat() - dx
+                grabY = my.toFloat() - dy
             }
-            totalBodyContentH += 6f
+            return null
         }
-
-        val expandProgress = expandAnim.update(if (isExpanded) 1f else 0f, dt)
-        val currentBodyH = totalBodyContentH * expandProgress
-        val totalPanelH = collapsedH + (headerH + totalBodyContentH - collapsedH) * expandProgress
-        this.height = totalPanelH
-
-
-        val outerCardBg = palette.surfaceContainerLowest
-        RenderUtils.roundedRect(
-            matrix = matrix,
-            x = x,
-            y = y,
-            width = width,
-            height = totalPanelH,
-            color = outerCardBg,
-            radius = outerRadius,
-            pipeline = ClientRenderPipeline.WINDOW_RECT
-        )
-
-        val innerHeaderBg = palette.surfaceContainer
-        val innerBtnW = width - innerPadX * 2f
-        RenderUtils.roundedRect(
-            matrix = matrix,
-            x = x + innerPadX,
-            y = y + innerPadY,
-            width = innerBtnW,
-            height = headerBtnH,
-            color = innerHeaderBg,
-            radius = innerRadius,
-            pipeline = ClientRenderPipeline.WINDOW_RECT
-        )
-        Fonts.google_sans_medium.drawCenteredString(
-            matrix = matrix,
-            text = category.displayName,
-            centerX = x + width * 0.5f,
-            y = y + innerPadY + 7.5f,
-            size = 11.5f,
-            color = palette.onSurface,
-            shadow = false,
-            pipeline = ClientRenderPipeline.WINDOW_TEXT
-        )
-
-        if (currentBodyH > 1f && moduleComponents.isNotEmpty()) {
-            ScissorUtil.withScissor(x, y + headerH, width, currentBodyH) {
-                var curModY = y + headerH
-                for (modComp in moduleComponents) {
-                    val modH = modComp.render(
-                        matrix = matrix,
-                        x = x + 5f,
-                        y = curModY,
-                        width = width - 10f,
-                        mouseX = mouseX,
-                        mouseY = mouseY,
-                        dt = dt
-                    )
-                    curModY += modH + 4f
-                }
-            }
-        }
-
-        return height
+        if (!expanded || my >= body + view) return null
+        if (button == 0 && mx >= x + width - 6f && scroll.press(my)) return null
+        val row = rows.firstOrNull { my >= it.top && my < it.top + it.height } ?: return null
+        if (my < row.top + row.header && !row.module.isExpanded) reveal = row
+        return row
     }
 
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int): Boolean = mouseClicked(mouseX, mouseY, button, 0)
-
-    override fun mouseClicked(mouseX: Double, mouseY: Double, button: Int, modifiers: Int): Boolean {
-        val headerH = 37f
-
-        if (isHovered(mouseX, mouseY, x, y, width, if (isExpanded) headerH else 42f)) {
-            if (button == 0) {
-                ClickGuiScreen.clearAllListening()
-                isDragging = true
-                hasMovedWhileDragging = false
-                dragStartMouseX = mouseX
-                dragStartMouseY = mouseY
-                dragOffsetX = (mouseX - x).toFloat()
-                dragOffsetY = (mouseY - y).toFloat()
-                return true
-            } else if (button == 1) {
-                ClickGuiScreen.clearAllListening()
-                isExpanded = !isExpanded
-                return true
-            }
-        }
-
-        if (isExpanded && isHovered(mouseX, mouseY, x, y + headerH, width, height - headerH)) {
-            for (modComp in moduleComponents) {
-                if (modComp.mouseClicked(mouseX, mouseY, button, modifiers)) {
-                    return true
-                }
-            }
-        }
-
-        return false
+    fun wheel(delta: Double) {
+        reveal = null
+        scroll.move(-delta.toFloat() * 32f)
     }
 
-    override fun mouseReleased(mouseX: Double, mouseY: Double, button: Int) {
-        if (isDragging && button == 0) {
-            if (!hasMovedWhileDragging) {
-                isExpanded = !isExpanded
-            }
-            isDragging = false
-            hasMovedWhileDragging = false
-        }
-        for (modComp in moduleComponents) {
-            modComp.mouseReleased(mouseX, mouseY, button)
-        }
+    fun drag(mx: Double, my: Double) {
+        if (dragging) {
+            dx = mx.toFloat() - grabX
+            dy = my.toFloat() - grabY
+        } else scroll.drag(my)
     }
 
-    override fun mouseDragged(mouseX: Double, mouseY: Double, button: Int, deltaX: Double, deltaY: Double) {
-        if (isDragging) {
-            if (!hasMovedWhileDragging && hypot(mouseX - dragStartMouseX, mouseY - dragStartMouseY) > 2.5) {
-                hasMovedWhileDragging = true
-            }
-            x = (mouseX - dragOffsetX).toFloat().coerceIn(4f, (mc.window.guiScaledWidth - width - 4f).coerceAtLeast(4f))
-            y = (mouseY - dragOffsetY).toFloat().coerceIn(4f, (mc.window.guiScaledHeight - 40f).coerceAtLeast(4f))
-        } else if (isExpanded) {
-            for (modComp in moduleComponents) {
-                modComp.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-            }
-        }
-    }
-
-
-    override fun keyPressed(keyCode: Int, scanCode: Int, modifiers: Int): Boolean {
-        if (isExpanded) {
-            for (modComp in moduleComponents) {
-                if (modComp.keyPressed(keyCode, scanCode, modifiers)) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    fun charTyped(event: CharacterEvent): Boolean {
-        if (isExpanded) {
-            for (modComp in moduleComponents) {
-                if (modComp.charTyped(event)) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
-
-    private fun isHovered(mouseX: Double, mouseY: Double, x: Float, y: Float, w: Float, h: Float): Boolean {
-        return mouseX >= x && mouseX <= x + w && mouseY >= y && mouseY <= y + h
+    fun release() {
+        dragging = false
+        scroll.release()
     }
 }

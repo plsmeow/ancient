@@ -7,9 +7,8 @@ class ModeSetting(
     name: String,
     defaultValue: String,
     val modes: List<String>,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<String>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<String>(name, defaultValue, defaultValue, isVisible) {
 
     fun isMode(m: String): Boolean = value.equals(m, ignoreCase = true)
 

@@ -8,9 +8,8 @@ class MultiModeSetting(
     name: String,
     defaultValue: Set<String>,
     val modes: List<String>,
-    description: String = "",
     isVisible: () -> Boolean = { true }
-) : Setting<Set<String>>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<Set<String>>(name, defaultValue, defaultValue, isVisible) {
 
     fun isSelected(m: String): Boolean = value.contains(m)
 

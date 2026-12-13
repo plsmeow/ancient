@@ -58,8 +58,7 @@ import kotlin.math.ceil
 
 object CrystalAuraModule : Module(
     name = "CrystalAura",
-    category = COMBAT,
-    description = "Automatically places and detonates end crystals against opponents"
+    category = COMBAT
 ) {
     val targetRange by number("Target Range", 10.0, 3.0, 16.0, 0.5, 1)
     val placeRange by number("Place Range", 4.5, 1.0, 6.0, 0.1, 1)
@@ -73,26 +72,25 @@ object CrystalAuraModule : Module(
     val moveFix by moveFixSetting
 
     val rotations by boolean("Rotations", true)
-    val wallCheck by boolean("WallCheck", true, "Checks placement faces through walls; requires a clear view to break crystals")
+    val wallCheck by boolean("WallCheck", true)
     val silentSlots by boolean("Silent Slots", true)
-    val ignoreTerrain by boolean("Ignore Terrain", false, "Ignores blocks with blast resistance below 600; disabled uses vanilla exposure")
-    val basePlace by boolean("Base Place", true, "Places obsidian as base for crystals if none available")
+    val ignoreTerrain by boolean("Ignore Terrain", false)
+    val basePlace by boolean("Base Place", true)
     val lethalOverride by boolean("Lethal Override", true)
-    val antiWeakness by boolean("AntiWeakness", true, "Selects an effective hotbar weapon before breaking crystals")
-    val lethal by boolean("Lethal", false, "Allows a totem trade only for a lethal forecast against an unprotected target")
-    val targetNPCs by boolean("Target NPCs", true, "Includes practice NPCs reported as creative players")
-    val extrapolation by boolean("Extrapolation", true, "Predicts positions at explosion time, including movement collisions")
+    val antiWeakness by boolean("AntiWeakness", true)
+    val lethal by boolean("Lethal", false)
+    val targetNPCs by boolean("Target NPCs", true)
+    val extrapolation by boolean("Extrapolation", true)
     val extrapolationLimit by number("Extrapolation Limit", 20.0, 0.0, 40.0, 1.0, 0, isVisible = { extrapolation })
-    val diagnostics by boolean("Diagnostics", false, "Shows why actions wait and the current AutoMine damage forecast")
+    val diagnostics by boolean("Diagnostics", false)
 
-    val autoMineTerrain by boolean("AutoMine Terrain", false, "Clears soft terrain for Base Place with a suitable hotbar tool",
+    val autoMineTerrain by boolean("AutoMine Terrain", false,
         isVisible = { basePlace })
-    val terrainPacketMine by boolean("Terrain PacketMine", false, "Uses packet mining instead of vanilla block breaking",
+    val terrainPacketMine by boolean("Terrain PacketMine", false,
         isVisible = { basePlace && autoMineTerrain })
     val terrainDamageGain by number("Terrain Damage Gain", 3.0, 1.0, 12.0, 0.5, 1,
-        description = "Minimum damage gain over another aura to prioritize quick terrain mining; ready crystal sites always win",
         isVisible = { basePlace && autoMineTerrain })
-    val render by boolean("Render", true, "Animated placement, crystal and terrain targets")
+    val render by boolean("Render", true)
     val renderSlideSpeed by number("Render Slide Speed", 14.0, 5.0, 30.0, 1.0, 0, isVisible = { render })
 
     private enum class PendingKind { CRYSTAL, BASE, BREAK }

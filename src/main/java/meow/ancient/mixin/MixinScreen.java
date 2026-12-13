@@ -1,5 +1,6 @@
 package meow.ancient.mixin;
 
+import meow.ancient.client.gui.material.ClickGuiScreen;
 import meow.ancient.module.modules.render.NoRenderModule;
 import net.minecraft.client.Minecraft;
 import meow.ancient.event.EventManager;
@@ -21,6 +22,13 @@ public class MixinScreen {
             if (event.getCancel()) {
                 ci.cancel();
             }
+        }
+    }
+
+    @Inject(method = "extractBlurredBackground", at = @At("HEAD"), cancellable = true)
+    private void ancient$deferParentBlur(CallbackInfo ci) {
+        if ((Object) this != ClickGuiScreen.INSTANCE && Minecraft.getInstance().gui.screen() == ClickGuiScreen.INSTANCE) {
+            ci.cancel();
         }
     }
 

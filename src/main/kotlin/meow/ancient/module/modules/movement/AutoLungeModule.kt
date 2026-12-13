@@ -21,8 +21,7 @@ import sweetie.evaware.flora.api.Commando
 
 object AutoLungeModule : Module(
     name = "Auto Lunge",
-    category = MOVEMENT,
-    description = "Swaps to a Lunge spear in the hotbar and sends the STAB attack"
+    category = MOVEMENT
 ) {
     enum class LungeMode(val displayName: String) {
         BIND("Bind"),

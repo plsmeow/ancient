@@ -53,8 +53,19 @@ import meow.ancient.module.modules.other.TestModule
 import meow.ancient.module.modules.other.FtHelperModule
 import meow.ancient.module.modules.other.HwHelperModule
 import meow.ancient.module.modules.other.NeuroRecordModule
+import meow.ancient.module.modules.other.StrongholdFinderModule
+import meow.ancient.module.modules.other.AutoReconnectModule
+import meow.ancient.module.modules.other.BetterChatModule
+import meow.ancient.module.modules.other.DeathPositionModule
+import meow.ancient.module.modules.player.AutoFishModule
+import meow.ancient.module.modules.player.ChestStealerModule
+import meow.ancient.module.modules.player.FastPlaceModule
+import meow.ancient.module.modules.player.ItemScrollerModule
+import meow.ancient.module.modules.render.TrailsModule
+import meow.ancient.module.modules.render.WaypointsModule
 import meow.ancient.module.modules.player.ElytraHelperModule
 import meow.ancient.module.modules.player.PacketMineModule
+import meow.ancient.module.modules.player.MultiActionsModule
 import meow.ancient.module.modules.player.NoDelayModule
 import meow.ancient.module.modules.player.AutoTpacceptModule
 import meow.ancient.module.modules.player.ClickPearlModule
@@ -136,6 +147,11 @@ object ModuleManager : ILoadable {
             StepModule,
             PhaseModule,
             WindChargeAbuseModule,
+            AutoFishModule,
+            ChestStealerModule,
+            FastPlaceModule,
+            ItemScrollerModule,
+            MultiActionsModule,
             NoDelayModule,
             FastExpModule,
             ElytraHelperModule,
@@ -152,6 +168,10 @@ object ModuleManager : ILoadable {
             FtHelperModule,
             HwHelperModule,
             NeuroRecordModule,
+            StrongholdFinderModule,
+            AutoReconnectModule,
+            BetterChatModule,
+            DeathPositionModule,
             meow.ancient.module.modules.other.NotifierModule,
             ClickGuiModule,
             HudModule,
@@ -171,6 +191,8 @@ object ModuleManager : ILoadable {
             meow.ancient.module.modules.render.BreakEspModule,
             LightEspModule,
             PredictionsModule,
+            TrailsModule,
+            WaypointsModule,
             HideModule,
             SwingAnimationsModule,
         )

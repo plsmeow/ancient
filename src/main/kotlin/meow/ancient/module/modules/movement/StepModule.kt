@@ -9,8 +9,7 @@ import sweetie.evaware.flora.api.Commando
 
 object StepModule : Module(
     name = "Step",
-    category = MOVEMENT,
-    description = ""
+    category = MOVEMENT
 ) {
     val height = number("Height", 1.25, 1.0, 10.0, 0.25, 2)
 

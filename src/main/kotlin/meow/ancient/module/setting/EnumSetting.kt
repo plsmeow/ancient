@@ -7,10 +7,9 @@ class EnumSetting<E : Enum<E>>(
     name: String,
     defaultValue: E,
     val entries: Array<E>,
-    description: String = "",
     val nameMapper: (E) -> String = { it.name },
     isVisible: () -> Boolean = { true }
-) : Setting<E>(name, defaultValue, defaultValue, description, isVisible) {
+) : Setting<E>(name, defaultValue, defaultValue, isVisible) {
 
     val modes: List<String> get() = entries.map(nameMapper)
 

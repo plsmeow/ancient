@@ -3,28 +3,13 @@ package meow.ancient.client.gui.material
 import com.mojang.blaze3d.platform.InputConstants
 import net.minecraft.client.input.InputQuirks
 import meow.ancient.client.config.ConfigManager
-import meow.ancient.client.extensions.categories
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.gui.material.components.CategoryPanel
-import meow.ancient.client.gui.material.components.ColorPickerWindow
-import meow.ancient.client.gui.material.components.CustomTextField
-import meow.ancient.client.gui.material.components.EditorWindow
-import meow.ancient.client.gui.material.components.KeybindComponent
-import meow.ancient.client.gui.material.components.ModuleComponent
-import meow.ancient.client.gui.material.components.NumberComponent
-import meow.ancient.client.gui.material.components.PickerWindow
-import meow.ancient.client.gui.material.components.SearchBarComponent
-import meow.ancient.client.gui.material.components.SettingBindingWindow
-import meow.ancient.client.gui.material.components.TargetPickerComponent
-import meow.ancient.client.gui.material.components.TargetPickerWindow
-import meow.ancient.client.gui.material.components.ThemePickerComponent
+import meow.ancient.client.gui.material.components.*
 import meow.ancient.client.interfaces.IRenderable
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.RenderUtils
-import meow.ancient.client.util.render.ScissorUtil
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.engine.controls.MatrixControl
-import meow.ancient.module.Module
 import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.setting.KeybindSetting
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -35,88 +20,24 @@ import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 
 object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderable {
-    val panels: MutableList<CategoryPanel> = ArrayList()
-    private var initialized = false
-    val themePicker = ThemePickerComponent()
-    val searchBar = SearchBarComponent()
-    val searchQuery: String get() = searchBar.query
-    var highlightedModule: Module? = null
-    var highlightStartTime: Long = 0L
-
-    val highlightProgress: Float
-        get() {
-            if (highlightedModule == null) return 0f
-            val elapsed = (System.currentTimeMillis() - highlightStartTime) / 1000f
-            val duration = 2.5f
-            if (elapsed >= duration) {
-                highlightedModule = null
-                return 0f
-            }
-            return (1f - elapsed / duration).coerceIn(0f, 1f)
-        }
-
-    fun scrollToModule(mod: Module) {
-        val panel = panels.find { it.category == mod.category } ?: return
-        if (!panel.isExpanded) panel.isExpanded = true
-        panels.remove(panel)
-        panels.add(panel)
-
-        val comp = panel.moduleComponents.find { it.module === mod } ?: return
-        var modY = panel.y + 37f
-        for (m in panel.moduleComponents) {
-            if (m === comp) break
-            modY += m.height + 4f
-        }
-        val modH = comp.height
-        val modW = panel.width
-
-        val screenW = mc.window.guiScaledWidth.toFloat()
-        val screenH = mc.window.guiScaledHeight.toFloat()
-        val minVisibleY = 48f
-        val maxVisibleY = screenH - 20f
-        val minVisibleX = 16f
-        val maxVisibleX = screenW - 16f
-
-        var dx = 0f
-        if (panel.x < minVisibleX || panel.x + modW > maxVisibleX) {
-            dx = if (panel.x < minVisibleX) minVisibleX - panel.x else maxVisibleX - (panel.x + modW)
-        }
-
-        var dy = 0f
-        if (modY < minVisibleY || modY + modH > maxVisibleY) {
-            dy = if (modY < minVisibleY) (minVisibleY + 12f) - modY else (maxVisibleY - modH - 12f) - modY
-        }
-
-        if (dx != 0f || dy != 0f) {
-            for (p in panels) {
-                p.x += dx
-                p.y += dy
-            }
-        }
-
-        highlightedModule = mod
-        highlightStartTime = System.currentTimeMillis()
-    }
-
-
+    private val browser by lazy { ModuleBrowser() }
+    private val overlayOpen get() = editorWindows.isNotEmpty() || activeSettingBinding != null ||
+        activePicker != null || activeColorPicker != null || Dropdown.active != null
 
     @JvmField
     var parentScreen: Screen? = null
     var activeColorPicker: ColorPickerWindow? = null
         set(value) {
-            activeColorPicker?.mouseReleased(-1.0, -1.0, 0)
+            field?.close()
             if (value != null) {
                 closePicker()
-                closeTargetPicker()
                 if (activeSettingBinding?.owns(value.setting) == false) closeSettingBinding()
                 clearAllListening()
-                releasePanelInput()
+                browser.release()
             }
             field = value
         }
     private var activePicker: PickerWindow? = null
-    var activeTargetPicker: TargetPickerWindow? = null
-        private set
     private var activeSettingBinding: SettingBindingWindow? = null
     private val editorWindows = ArrayDeque<EditorWindow>()
 
@@ -124,10 +45,9 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         editorWindows.lastOrNull()?.releaseInput()
         activeColorPicker = null
         closePicker()
-        closeTargetPicker()
         closeSettingBinding()
         clearAllListening()
-        releasePanelInput()
+        browser.release()
         editorWindows.addLast(window)
     }
 
@@ -142,10 +62,9 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
     fun openSettingBinding(window: SettingBindingWindow) {
         activeColorPicker = null
         closePicker()
-        closeTargetPicker()
         closeSettingBinding()
         clearAllListening(applyNumberEdits = false)
-        releasePanelInput()
+        browser.release()
         activeSettingBinding = window
     }
 
@@ -153,7 +72,6 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         val window = activeSettingBinding ?: return
         activeColorPicker = null
         closePicker()
-        closeTargetPicker()
         window.close()
         activeSettingBinding = null
         clearFocus()
@@ -164,21 +82,9 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         if (activeSettingBinding?.owns(picker.setting) == false) closeSettingBinding()
         activeColorPicker = null
         closePicker()
-        closeTargetPicker()
         clearAllListening()
-        releasePanelInput()
+        browser.release()
         activePicker = picker
-        picker.focusSearch()
-    }
-
-    fun openTargetPicker(picker: TargetPickerWindow) {
-        if (activeSettingBinding?.owns(picker.setting) == false) closeSettingBinding()
-        activeColorPicker = null
-        closePicker()
-        closeTargetPicker()
-        clearAllListening()
-        releasePanelInput()
-        activeTargetPicker = picker
         picker.focusSearch()
     }
 
@@ -189,55 +95,19 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         CustomTextField.clearFocus()
     }
 
-    fun closeTargetPicker() {
-        activeTargetPicker?.close()
-        activeTargetPicker = null
-        clearFocus()
-        CustomTextField.clearFocus()
-    }
-
-    private fun releasePanelInput() {
-        for (panel in panels) {
-            panel.isDragging = false
-            panel.mouseReleased(-1.0, -1.0, 0)
-        }
-    }
-
     private var lastFrameTime = System.currentTimeMillis()
-
-    private fun initPanels() {
-        if (initialized && panels.isNotEmpty()) return
-
-        panels.clear()
-        val panelW = 122f
-        val gap = 8f
-        val totalW = categories.size * panelW + (categories.size - 1) * gap
-        val startX = ((mc.window.guiScaledWidth - totalW) * 0.5f).coerceAtLeast(10f)
-        val startY = minOf(178f, mc.window.guiScaledHeight * 0.2f).coerceAtLeast(20f)
-
-        categories.forEachIndexed { i, category ->
-            panels.add(CategoryPanel(category, startX + i * (panelW + gap), startY, panelW))
-        }
-
-        initialized = true
-    }
 
     override fun init() {
         super.init()
-        initPanels()
+        Dropdown.close()
         closePicker()
-        closeTargetPicker()
         closeSettingBinding()
         activeColorPicker = null
-        releasePanelInput()
-        themePicker.reset()
+        clearAllListening()
+        browser.release()
         lastFrameTime = System.currentTimeMillis()
         parentScreen?.init(width, height)
-        if (ClickGuiModule.animations) {
-            ClickGuiAnimation.startOpen(panels, width.toFloat(), height.toFloat())
-        } else {
-            ClickGuiAnimation.reset()
-        }
+        ClickGuiAnimation.open()
     }
 
     override fun render(mouseX: Int, mouseY: Int) {
@@ -247,71 +117,36 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         lastFrameTime = now
 
         val matrix = MatrixControl.matrix4fStack
+        val closing = ClickGuiAnimation.isClosing
         val screenW = mc.window.guiScaledWidth.toFloat()
         val screenH = mc.window.guiScaledHeight.toFloat()
 
-        if (ClickGuiAnimation.isClosing) {
-            ClickGuiAnimation.renderClosing(RenderUtils.currentGraphics ?: return, dt)
-            return
-        }
-
-        val barOffset = if (ClickGuiAnimation.isOpening) ClickGuiAnimation.getBarOffset() else 0f
-        searchBar.animOffsetY = barOffset
-
         if (parentScreen != null || (ClickGuiModule.blur && mc.options.getMenuBackgroundBlurriness() == 0)) {
-            val alphaMultiplier = if (ClickGuiAnimation.isOpening) ClickGuiAnimation.getOpenProgress() else 1f
-            val baseAlpha = if (parentScreen != null) 110 else 80
-            val scrimAlpha = (baseAlpha * alphaMultiplier).toInt().coerceIn(0, 255)
-            RenderUtils.rect(
-                matrix = matrix,
-                x = 0f,
-                y = 0f,
-                width = screenW,
-                height = screenH,
-                color = Color4b(0, 0, 0, scrimAlpha),
-                pipeline = ClientRenderPipeline.LOW
-            )
-        }
-
-        for (panel in panels) {
-            val offset = if (ClickGuiAnimation.isOpening) ClickGuiAnimation.getPanelOpenOffset(panel) else Pair(0f, 0f)
-            val origX = panel.x
-            val origY = panel.y
-            panel.x += offset.first
-            panel.y += offset.second
-            try {
-                RenderUtils.currentGraphics?.nextStratum()
-                panel.render(matrix, mouseX, mouseY, dt)
-            } finally {
-                panel.x = origX
-                panel.y = origY
+            val alpha = when {
+                closing -> (110 * (1f - ClickGuiAnimation.frame())).toInt()
+                parentScreen != null -> 110
+                else -> 80
             }
-        }
-
-        RenderUtils.currentGraphics?.nextStratum()
-        searchBar.render(matrix, mouseX, mouseY, dt)
-
-        val tpOrigY = themePicker.y
-        themePicker.y += barOffset
-        try {
-            RenderUtils.currentGraphics?.nextStratum()
-            themePicker.render(matrix, mouseX, mouseY, dt)
-        } finally {
-            themePicker.y = tpOrigY
+            RenderUtils.rect(matrix, 0f, 0f, screenW, screenH, Color4b(0, 0, 0, alpha).fade(backgroundOpacity), ClientRenderPipeline.LOW)
         }
 
         pruneEditors()
+        RenderUtils.currentGraphics?.nextStratum()
+        val blocked = closing || overlayOpen
+        browser.render(matrix, if (blocked) -1 else mouseX, if (blocked) -1 else mouseY, dt)
+        if (closing) return
         editorWindows.lastOrNull()?.let {
             RenderUtils.currentGraphics?.nextStratum()
             it.render(matrix, mouseX, mouseY, dt)
         }
-        activeSettingBinding?.render(matrix, mouseX, mouseY, dt, activeColorPicker == null && activePicker == null && activeTargetPicker == null)
+        activeSettingBinding?.render(matrix, mouseX, mouseY, dt,
+            activeColorPicker == null && activePicker == null && Dropdown.active == null)
         activeColorPicker?.let {
             RenderUtils.currentGraphics?.nextStratum()
             it.render(matrix, mouseX, mouseY, dt)
         }
         activePicker?.render(matrix, mouseX, mouseY, dt)
-        activeTargetPicker?.render(matrix, mouseX, mouseY, dt)
+        Dropdown.active?.render(matrix, mouseX, mouseY, dt)
     }
 
     override fun extractRenderState(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
@@ -327,15 +162,12 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
     override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
         val parent = parentScreen
         if (parent != null) {
-            parent.extractRenderState(guiGraphics, -1, -1, partialTick)
-            return
-        }
-        if (mc.level == null) {
+            parent.extractRenderStateWithTooltipAndSubtitles(guiGraphics, -1, -1, partialTick)
+            guiGraphics.nextStratum()
+        } else if (mc.level == null) {
             extractPanorama(guiGraphics, partialTick)
         }
-        if (mc.options.getMenuBackgroundBlurriness() > 0) {
-            extractBlurredBackground(guiGraphics)
-        }
+        extractBlurredBackground(guiGraphics)
     }
 
     private fun normalizeButton(button: Int): Int = when (button) {
@@ -345,39 +177,21 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         else -> button
     }
 
-    fun clearAllListening(exceptModule: ModuleComponent? = null, exceptKeybind: KeybindComponent? = null, exceptNumber: NumberComponent? = null, applyNumberEdits: Boolean = true) {
+    fun clearAllListening(applyNumberEdits: Boolean = true) {
+        activeSettingBinding?.releaseEditorInput(applyNumberEdits)
+        browser.selected?.releaseInput(apply = applyNumberEdits)
         CustomTextField.clearFocus()
-        activeSettingBinding?.releaseEditorInput(exceptNumber, applyNumberEdits)
-        for (panel in panels) {
-            for (modComp in panel.moduleComponents) {
-                if (modComp !== exceptModule) {
-                    modComp.isBinding = false
-                }
-                for (settingComp in modComp.settingComponents) {
-                    if (settingComp is KeybindComponent && settingComp !== exceptKeybind) {
-                        settingComp.stopListening()
-                    }
-                    if (settingComp is NumberComponent && settingComp !== exceptNumber) {
-                        settingComp.stopEditing(apply = applyNumberEdits)
-                    }
-                }
-            }
-        }
     }
 
     override fun mouseClicked(event: MouseButtonEvent, bl: Boolean): Boolean {
         if (ClickGuiAnimation.isClosing) return true
-        if (ClickGuiAnimation.isOpening) {
-            ClickGuiAnimation.finishOpen()
-        }
-        val rawButton = event.button()
+        ClickGuiAnimation.finishOpen()
         val mouseX = event.x()
         val mouseY = event.y()
         val button = normalizeButton(event.button())
-        activeTargetPicker?.let {
-            it.mouseClicked(event, button)
+        Dropdown.active?.let {
+            it.click(mouseX, mouseY, button)
             activeSettingBinding?.commit()
-            if (it.closed) closeTargetPicker()
             return true
         }
         activePicker?.let {
@@ -405,71 +219,27 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             pruneEditors()
             return true
         }
-        if (rawButton > InputConstants.MOUSE_BUTTON_MIDDLE) {
-            for (panel in panels) {
-                for (modComp in panel.moduleComponents) {
-                    if (modComp.isBinding) {
-                        modComp.module.key = KeybindSetting.fromMouseButton(rawButton)
-                        modComp.isBinding = false
-                        ConfigManager.saveCurrentConfig()
-                        return true
-                    }
-                    for (settingComp in modComp.settingComponents) {
-                        if (settingComp is KeybindComponent && settingComp.isListening) {
-                            settingComp.keySetting.set(KeybindSetting.fromMouseButton(rawButton))
-                            settingComp.stopListening()
-                            ConfigManager.saveCurrentConfig()
-                            return true
-                        }
-                    }
-                }
-            }
-            if (ClickGuiModule.key != InputConstants.UNKNOWN.value && KeybindSetting.isMouseButton(ClickGuiModule.key)) {
-                if (rawButton == KeybindSetting.toMouseButton(ClickGuiModule.key)) {
-                    onClose()
-                    return true
-                }
-            }
-        }
-        if (themePicker.mouseClicked(mouseX, mouseY, button)) {
+        if (browser.selected?.mouseBind(button) == true) return true
+        if (button > InputConstants.MOUSE_BUTTON_MIDDLE && KeybindSetting.isMouseButton(ClickGuiModule.key) &&
+            button == KeybindSetting.toMouseButton(ClickGuiModule.key)) {
+            onClose()
             return true
         }
-
-        if (searchBar.mouseClicked(mouseX, mouseY, button)) {
-            return true
-        }
-
-        CustomTextField.clearFocus()
-        for (i in panels.indices.reversed()) {
-            val panel = panels[i]
-            if (panel.mouseClicked(mouseX, mouseY, button, event.modifiers())) {
-                panels.removeAt(i)
-                panels.add(panel)
-                return true
-            }
-        }
-
-        clearAllListening()
-        return super.mouseClicked(event, bl)
+        browser.click(event, button)
+        return true
     }
 
     override fun mouseReleased(event: MouseButtonEvent): Boolean {
         if (ClickGuiAnimation.isClosing) return true
-        val mouseX = event.x()
-        val mouseY = event.y()
         val button = normalizeButton(event.button())
-        activeTargetPicker?.let {
-            it.mouseReleased(event)
-            activeSettingBinding?.commit()
-            return true
-        }
+        Dropdown.active?.release()
         activePicker?.let {
             it.mouseReleased(event)
             activeSettingBinding?.commit()
             return true
         }
         activeColorPicker?.let {
-            it.mouseReleased(mouseX, mouseY, button)
+            it.mouseReleased(button)
             activeSettingBinding?.commit()
             return true
         }
@@ -482,10 +252,8 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             pruneEditors()
             return true
         }
-        for (panel in panels) {
-            panel.mouseReleased(mouseX, mouseY, button)
-        }
-        return super.mouseReleased(event)
+        browser.release()
+        return true
     }
 
     override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
@@ -493,16 +261,13 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         val mouseX = event.x()
         val mouseY = event.y()
         val button = normalizeButton(event.button())
-        activeTargetPicker?.let {
-            it.mouseDragged(event, button, deltaX, deltaY)
-            return true
-        }
+        Dropdown.active?.let { it.drag(mouseY); return true }
         activePicker?.let {
-            it.mouseDragged(event, button, deltaX, deltaY)
+            it.mouseDragged(event, button)
             return true
         }
         activeColorPicker?.let {
-            it.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
+            it.mouseDragged(mouseX, mouseY, button)
             return true
         }
         activeSettingBinding?.let {
@@ -513,79 +278,35 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             it.mouseDragged(event, button, deltaX, deltaY)
             return true
         }
-        for (panel in panels) {
-            panel.mouseDragged(mouseX, mouseY, button, deltaX, deltaY)
-        }
-        return super.mouseDragged(event, deltaX, deltaY)
+        browser.drag(event, button, deltaX, deltaY)
+        return true
     }
 
     override fun mouseScrolled(mouseX: Double, mouseY: Double, scrollX: Double, scrollY: Double): Boolean {
-        activeTargetPicker?.let {
-            it.mouseScrolled(mouseX, mouseY, scrollY)
-            return true
-        }
+        if (ClickGuiAnimation.isClosing) return true
+        Dropdown.active?.let { it.wheel(scrollY); return true }
         activePicker?.let {
             it.mouseScrolled(mouseX, mouseY, scrollY)
             return true
         }
         if (activeColorPicker != null) return true
-        activeSettingBinding?.let {
-            it.mouseScrolled(mouseX, mouseY, scrollY)
-            return true
-        }
+        if (activeSettingBinding != null) return true
         editorWindows.lastOrNull()?.let {
             it.mouseScrolled(mouseX, mouseY, scrollY)
             return true
         }
-        if (searchBar.mouseScrolled(mouseX, mouseY, scrollY)) return true
-        if (panels.isEmpty()) return true
-        val horizontal = scrollX + if (mc.hasShiftDown()) scrollY else 0.0
-        val vertical = if (mc.hasShiftDown()) 0.0 else scrollY
-        movePanelGroup(horizontal.toFloat() * 32f, vertical.toFloat() * 32f)
+        browser.wheel(mouseX, mouseY, scrollY)
         return true
     }
 
-    private fun movePanelGroup(deltaX: Float, deltaY: Float) {
-        val left = panels.minOf { it.x }
-        val right = panels.maxOf { it.x + it.width }
-        val top = panels.minOf { it.y }
-        val bottom = panels.maxOf { it.y + it.height }
-        val screenW = mc.window.guiScaledWidth.toFloat()
-        val screenH = mc.window.guiScaledHeight.toFloat()
-        val padY = (screenH * 0.65f).coerceAtLeast(240f)
-        val padX = 120f
-        val minX = padX - right
-        val maxX = screenW - padX - left
-        val minY = padY - bottom
-        val maxY = screenH - padY - top
-        val allowedMinX = minOf(minX, maxX)
-        val allowedMaxX = maxOf(minX, maxX)
-        val allowedMinY = minOf(minY, maxY)
-        val allowedMaxY = maxOf(minY, maxY)
-        val dx = deltaX.coerceIn(allowedMinX, allowedMaxX)
-        val dy = deltaY.coerceIn(allowedMinY, allowedMaxY)
-        for (panel in panels) {
-            panel.x += dx
-            panel.y += dy
-        }
-    }
-
     override fun keyPressed(event: KeyEvent): Boolean {
+        if (ClickGuiAnimation.isClosing) return true
         val keyCode = event.key()
         val scanCode = event.keycode()
         val modifiers = event.modifiers()
-        if (ClickGuiAnimation.isClosing) {
-            if (keyCode == InputConstants.KEY_ESCAPE || keyCode == InputConstants.KEY_RSHIFT ||
-                (ClickGuiModule.key != InputConstants.UNKNOWN.value && keyCode == ClickGuiModule.key)) {
-                forceClose()
-                return true
-            }
-            return true
-        }
-        activeTargetPicker?.let {
-            it.keyPressed(event)
+        Dropdown.active?.let {
+            it.key(keyCode)
             activeSettingBinding?.commit()
-            if (it.closed) closeTargetPicker()
             return true
         }
         activePicker?.let {
@@ -602,6 +323,7 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
                 return true
             }
             picker.keyPressed(keyCode, scanCode, modifiers)
+            activeSettingBinding?.commit()
             return true
         }
         activeSettingBinding?.let {
@@ -614,23 +336,21 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             pruneEditors()
             return true
         }
-        val isCtrl = (modifiers and InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER != 0) || (modifiers and InputConstants.MOD_CONTROL != 0)
+        if (isBindingKey() && browser.selected?.key(keyCode, scanCode, modifiers) == true) return true
+        val isCtrl = modifiers and (InputQuirks.EDIT_SHORTCUT_KEY_MODIFIER or InputConstants.MOD_CONTROL) != 0
         if (keyCode == InputConstants.KEY_F && isCtrl) {
-            searchBar.openAndFocus()
+            browser.search.focus()
             return true
         }
-
-        if (keyCode == InputConstants.KEY_ESCAPE && (searchBar.isFocused || searchBar.query.isNotEmpty())) {
-            searchBar.clearAndBlur()
+        if (keyCode == InputConstants.KEY_ESCAPE && browser.search.isFocused) {
+            browser.clearSearch()
             return true
         }
-
         if (CustomTextField.keyPressedFocused(keyCode, scanCode, modifiers)) return true
-
-        for (panel in panels) {
-            if (panel.keyPressed(keyCode, scanCode, modifiers)) {
-                return true
-            }
+        if (browser.selected?.key(keyCode, scanCode, modifiers) == true) return true
+        if (keyCode == InputConstants.KEY_ESCAPE && browser.search.text.isNotEmpty()) {
+            browser.clearSearch()
+            return true
         }
 
         if (keyCode == InputConstants.KEY_RSHIFT || (ClickGuiModule.key != InputConstants.UNKNOWN.value && keyCode == ClickGuiModule.key)) {
@@ -643,17 +363,17 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
 
     override fun charTyped(event: CharacterEvent): Boolean {
         if (ClickGuiAnimation.isClosing) return true
-        activeTargetPicker?.let {
-            it.charTyped(event)
-            activeSettingBinding?.commit()
-            return true
-        }
+        if (Dropdown.active != null) return true
         activePicker?.let {
             it.charTyped(event)
             activeSettingBinding?.commit()
             return true
         }
-        if (activeColorPicker != null) return true
+        activeColorPicker?.let {
+            it.charTyped(event)
+            activeSettingBinding?.commit()
+            return true
+        }
         activeSettingBinding?.let {
             it.charTyped(event)
             return true
@@ -663,97 +383,66 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
             return true
         }
         if (CustomTextField.charTypedFocused(event)) return true
-        for (panel in panels) {
-            if (panel.charTyped(event)) {
-                return true
-            }
-        }
-        return super.charTyped(event)
+        return browser.selected?.charTyped(event) == true || super.charTyped(event)
     }
+
+    fun replaceParent(screen: Screen?) {
+        val previous = parentScreen
+        if (previous === screen) return
+        parentScreen = screen
+        previous?.removed()
+        screen?.added()
+        screen?.init(width, height)
+    }
+
+    override fun canInterruptWithAnotherScreen(): Boolean = false
 
     override fun isPauseScreen(): Boolean = parentScreen?.isPauseScreen ?: false
 
     override fun tick() {
         super.tick()
         parentScreen?.tick()
-    }
-
-    fun isBindingKey(): Boolean {
-        if (activeSettingBinding?.isListening == true) return true
-        for (panel in panels) {
-            for (modComp in panel.moduleComponents) {
-                if (modComp.isBinding) return true
-                for (settingComp in modComp.settingComponents) {
-                    if (settingComp is KeybindComponent && settingComp.isListening) return true
-                }
-            }
+        if (ClickGuiAnimation.isClosing && ClickGuiAnimation.finished) {
+            ClickGuiAnimation.finishClose()
+            finishClose()
         }
-        return false
     }
 
-    override fun isInputCaptured(): Boolean = editorWindows.isNotEmpty() || activeSettingBinding != null || activeTargetPicker != null || activePicker != null || activeColorPicker != null || CustomTextField.hasFocus || super.isInputCaptured()
+    fun isBindingKey(): Boolean = activeSettingBinding?.isListening == true ||
+        browser.selected?.binding == true || browser.selected?.listening != null
+
+    override fun isInputCaptured(): Boolean = overlayOpen || CustomTextField.hasFocus || isBindingKey() || super.isInputCaptured()
 
     override fun removed() {
-        if (!ClickGuiAnimation.isClosing) {
-            ClickGuiAnimation.reset()
+        if (ClickGuiModule.isEnabled()) {
+            ClickGuiAnimation.finishClose()
+            ClickGuiModule.onScreenRemoved()
+            replaceParent(null)
         }
-        themePicker.reset()
+        Dropdown.close()
         closeEditors()
         closeSettingBinding()
         closePicker()
-        closeTargetPicker()
         activeColorPicker = null
         clearAllListening()
-        releasePanelInput()
-        searchBar.clearAndBlur()
+        browser.release()
+        browser.clearSearch()
         ConfigManager.saveCurrentConfig()
     }
 
     override fun onClose() {
-        if (ClickGuiModule.animations && !ClickGuiAnimation.isClosing) {
-            startCloseAnimation()
-            return
+        if (ClickGuiAnimation.isClosing) return
+        if (ClickGuiModule.animations) {
+            ClickGuiAnimation.close(browser)
+            // With a parent screen there is no HUD pass above it to draw the departing panels.
+            if (parentScreen != null) return
         }
-        forceClose()
+        finishClose()
     }
 
-    fun startCloseAnimation() {
-        closeEditors()
-        closeSettingBinding()
-        clearAllListening()
-        activeColorPicker = null
-        closePicker()
-        closeTargetPicker()
-        releasePanelInput()
-        searchBar.clearAndBlur()
-        themePicker.reset()
-        ConfigManager.saveCurrentConfig()
-        ClickGuiAnimation.startClose(panels, searchBar, themePicker, width.toFloat(), height.toFloat())
+    private fun finishClose() {
         val parent = parentScreen
-        parentScreen = null
         ClickGuiModule.setEnabled(false)
-        if (mc.gui.screen() === this) {
-            mc.gui.setScreen(parent)
-        }
+        if (mc.gui.screen() === this) mc.gui.setScreen(parent)
     }
-
-    fun forceClose() {
-        ClickGuiAnimation.reset()
-        closeEditors()
-        closeSettingBinding()
-        clearAllListening()
-        activeColorPicker = null
-        closePicker()
-        closeTargetPicker()
-        releasePanelInput()
-        searchBar.clearAndBlur()
-        ConfigManager.saveCurrentConfig()
-        val parent = parentScreen
-        parentScreen = null
-        ClickGuiModule.setEnabled(false)
-        if (mc.gui.screen() === this) {
-            mc.gui.setScreen(parent)
-        }
-    }
-
 }

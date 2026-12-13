@@ -32,11 +32,10 @@ import kotlin.math.sin
 
 object ElytraFlyModule : Module(
     name = "ElytraFly",
-    category = MOVEMENT,
-    description = "Controls elytra motion with movement keys and hovers without input"
+    category = MOVEMENT
 ) {
-    private val rotations by boolean("Rotations", true, "Turns toward the movement keys without moving the camera")
-    private val fireworks by boolean("FireWorks", true, "Silently uses rockets from any hotbar slot while moving")
+    private val rotations by boolean("Rotations", true)
+    private val fireworks by boolean("FireWorks", true)
     private val horizontalSpeed by number("Horizontal Speed", 0.8, 0.1, 3.0, 0.05, 2, unit = "b/t")
     private val verticalSpeed by number("Vertical Speed", 0.5, 0.1, 2.0, 0.05, 2, unit = "b/t")
     private val turnSpeed by number("Turn Speed", 35.0, 5.0, 180.0, 5.0, 0, isVisible = { rotations })

@@ -41,10 +41,9 @@ import java.util.ArrayDeque
 
 object InventoryMoveModule : Module(
     name = "Inventory Move",
-    category = MOVEMENT,
-    description = ""
+    category = MOVEMENT
 ) {
-    val sneak by boolean("Sneak", false, "")
+    val sneak by boolean("Sneak", false)
 
     private val pauseNanos: Long
         get() = if (AnticheatManager.isSwapBypassGrimFast) 50_000_000L else 100_000_000L
