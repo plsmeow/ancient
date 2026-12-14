@@ -23,7 +23,7 @@ class SprintResetProcessor {
         restoreSprint = false
         releaseOnUpdate = false
         if (resume && player != null && player === mc.player && player.connection.connection.isConnected &&
-            !player.isDeadOrDying && player.input.hasForwardImpulse() && !player.isUsingItem &&
+            !player.isDeadOrDying && player.input.hasForwardImpulse() &&
             !player.isShiftKeyDown && !InventoryMoveModule.shouldPreventSprint()) {
             player.isSprinting = true
         }
