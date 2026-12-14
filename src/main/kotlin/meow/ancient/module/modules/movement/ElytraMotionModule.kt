@@ -53,8 +53,7 @@ object ElytraMotionModule : Module(
     fun onDisconnect(event: ClientDisconnectEvent) = restoreGravity()
 
     fun adjust(player: LocalPlayer, movement: Vec3): Vec3? {
-        if (!isEnabled() || !player.isFallFlying || !player.isAlive || player.isPassenger || player.isSpectator ||
-            mc.gui.screen() != null) return null
+        if (!isEnabled() || !player.isFallFlying || !player.isAlive || player.isPassenger || player.isSpectator) return null
         val target = targetFor(player) ?: return null
         if (!target.isFallFlying) {
             return if (freeze && player.eyePosition.closerThan(target.boundingBox.center, freezeDistance)) Vec3.ZERO else null
@@ -80,7 +79,7 @@ object ElytraMotionModule : Module(
 
     private fun targetFor(player: LocalPlayer): LivingEntity? {
         if (!isEnabled() || !player.isFallFlying || !HitAuraModule.isEnabled() || !player.isAlive ||
-            player.isPassenger || player.isSpectator || mc.gui.screen() != null ||
+            player.isPassenger || player.isSpectator ||
             MaceTargetModule.controlledTarget() != null) return null
         val target = HitAuraModule.currentTarget ?: return null
         return target.takeIf { it.isAlive && !it.isRemoved && it.level() === player.level() }

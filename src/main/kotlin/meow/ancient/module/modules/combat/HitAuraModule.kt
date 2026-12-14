@@ -373,13 +373,6 @@ object HitAuraModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         attackExecutor.cancelPreparation(releaseWeapon = false)
         predictedAimPoint = null
-        sprintResetProcessor.onUpdate()
-        if (!ActionCoordinator.canAct(this)) {
-            attackExecutor.cancelPreparation()
-            sprintResetProcessor.cancelPreparation()
-            return
-        }
-        val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
         safeRun {
             if (!canUseContext(player)) {
                 attackExecutor.cancelPreparation()
@@ -389,6 +382,14 @@ object HitAuraModule : Module(
                 RotationManager.resetImmediate()
                 return@safeRun
             }
+
+            sprintResetProcessor.onUpdate()
+            if (!ActionCoordinator.canAct(this)) {
+                attackExecutor.cancelPreparation()
+                sprintResetProcessor.cancelPreparation()
+                return@safeRun
+            }
+            val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
 
             val rotMode = rotationMode
             val maxReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange

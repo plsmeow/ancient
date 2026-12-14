@@ -8,12 +8,12 @@ import net.minecraft.world.effect.MobEffects
 object CritTimings {
     private val blockingEffects = arrayOf(MobEffects.LEVITATION, MobEffects.BLINDNESS, MobEffects.SLOW_FALLING)
 
+    // Item use is gated by MultiActions. Treating it as a crit blocker would allow normal hits.
     fun isCritBlocked(player: LocalPlayer): Boolean =
         player.isInLiquid
             || player.isPassenger
             || player.onClimbable()
             || player.isNoGravity
-            || player.isUsingItem
             || player.abilities.flying
             || player.isAutoSpinAttack
             || player.isMobilityRestricted

@@ -3,6 +3,7 @@ package meow.ancient.module.modules.movement
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
 import meow.ancient.client.gui.material.M3Theme
@@ -273,8 +274,8 @@ object SpeedModule : Module(
         val angularStep = speed / circleRadius
 
         val inputDirection = when {
-            mc.options.keyLeft.isDown == mc.options.keyRight.isDown -> 0
-            mc.options.keyLeft.isDown -> 1
+            mc.options.keyLeft.movementDown == mc.options.keyRight.movementDown -> 0
+            mc.options.keyLeft.movementDown -> 1
             else -> -1
         }
         if (inputDirection != 0 && inputDirection != lastCircleInput) {
@@ -328,7 +329,7 @@ object SpeedModule : Module(
         val player = mc.player ?: return
         if (vulcanOnlyWhileMoving && !MoveUtil.isMoving()) return
         if (!player.onGround() || player.horizontalCollision) return
-        if (mc.options.keyJump.isDown) return
+        if (mc.options.keyJump.movementDown) return
 
         player.jumpFromGround()
         player.deltaMovement = Vec3(player.deltaMovement.x, 0.1, player.deltaMovement.z)

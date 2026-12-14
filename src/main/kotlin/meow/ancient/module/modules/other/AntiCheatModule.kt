@@ -8,11 +8,7 @@ object AntiCheatModule : Module(
     name = "AntiCheat",
     category = OTHER
 ) {
-    val multiAction by multiMode(
-        name = "MultiAction",
-        value = setOf("Use", "Gui"),
-        modes = listOf("Use", "Gui")
-    )
+    val multiActions by boolean("MultiActions", false)
 
     val sprintReset by mode(
         name = "Sprint Reset",

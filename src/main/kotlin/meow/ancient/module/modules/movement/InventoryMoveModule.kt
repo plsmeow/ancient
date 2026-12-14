@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.anticheat.AnticheatManager
+import meow.ancient.client.gui.material.ClickGuiScreen
 import meow.ancient.client.gui.material.components.CustomTextField
 import meow.ancient.client.util.inventory.InventoryActionSource
 import meow.ancient.client.util.inventory.SlownessManager
@@ -14,6 +15,7 @@ import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.event.events.ScreenCloseEvent
 import meow.ancient.module.Module
+import meow.ancient.module.setting.KeybindSetting
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.screens.ChatScreen
@@ -245,7 +247,15 @@ object InventoryMoveModule : Module(
 
     fun shouldPreventSprint(): Boolean = isInventoryActionSlowed()
 
-    fun canMoveInScreen(screen: Screen): Boolean = isEnabled() && mc.isWindowActive && !isTypingScreen(screen)
+    fun canMoveInScreen(screen: Screen): Boolean = isEnabled() && acceptsModuleInput(screen)
+
+    fun acceptsModuleInput(screen: Screen): Boolean = mc.isWindowActive && !isTypingScreen(screen)
+        && (screen !== ClickGuiScreen || !ClickGuiScreen.isBindingKey())
+
+    fun acceptsModuleKey(key: Int): Boolean {
+        val screen = currentScreen ?: return true
+        return !KeybindSetting.isMouseButton(key) && acceptsModuleInput(screen)
+    }
 
     private fun slownessActive(): Boolean = isEnabled() && AnticheatManager.isSwapBypassActive
 

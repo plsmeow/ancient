@@ -224,7 +224,7 @@ object MaceTargetModule : Module(
         player.isAlive && !player.isSpectator && player.connection.connection.isConnected &&
         player.connection.hasClientLoaded() && mc.gameMode != null && mc.cameraEntity === player &&
         !player.abilities.flying && !player.isPassenger && !player.isInWater && !player.isInLava &&
-        !player.onClimbable() && !player.hasEffect(MobEffects.LEVITATION) && mc.gui.screen() == null
+        !player.onClimbable() && !player.hasEffect(MobEffects.LEVITATION)
 
     private fun isGliding(player: LocalPlayer): Boolean =
         !player.onGround() && airborneTicks >= 2 && player.isFallFlying
@@ -294,7 +294,7 @@ object MaceTargetModule : Module(
 
     private fun boost(player: LocalPlayer) {
         if (rocketQueued || player.tickCount < nextRocketTick || !isGliding(player) ||
-            player.isUsingItem || !ActionCoordinator.canAct(this)) return
+            !ActionCoordinator.canAct(this)) return
         if (mc.level?.entitiesForRendering()?.any { it is FireworkRocketEntity && !it.isRemoved &&
                 (it as FireworkRocketEntityAccessor).`ancient$getAttachedToEntity`() === player } == true) return
         val slot = rocketSlot(player)

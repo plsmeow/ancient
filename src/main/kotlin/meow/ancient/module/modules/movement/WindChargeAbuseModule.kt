@@ -2,7 +2,6 @@ package meow.ancient.module.modules.movement
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.MOVEMENT
-import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.event.events.ClientDisconnectEvent
@@ -116,7 +115,7 @@ object WindChargeAbuseModule : Module(
 
     @Commando
     fun onKeyPress(event: KeyPressEvent) {
-        if (event.cancel || event.action != InputConstants.PRESS || currentScreen != null) return
+        if (event.cancel || event.action != InputConstants.PRESS || !InventoryMoveModule.acceptsModuleKey(event.key)) return
         when {
             matches(event.key, releaseAllKey) -> releaseAll()
             matches(event.key, releaseSingleKey) -> releaseSingle()

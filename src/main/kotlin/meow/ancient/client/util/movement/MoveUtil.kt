@@ -62,6 +62,14 @@ object MoveUtil {
         }
     }
 
+    // Screens release vanilla key mappings. Read movement without changing vanilla input.
+    val KeyMapping.movementDown: Boolean
+        get() {
+            val screen = currentScreen ?: return isDown
+            return !InventoryMoveModule.isInventoryActionSlowed() && InventoryMoveModule.acceptsModuleInput(screen)
+                && key.type != InputConstants.Type.MOUSE && isKeyPressed(this)
+        }
+
     fun updateMovementKeys(includeSneak: Boolean = false) {
         val screen = currentScreen
         if (!mc.isWindowActive || screen != null && !InventoryMoveModule.canMoveInScreen(screen)) {

@@ -273,7 +273,7 @@ object CrystalAuraModule : Module(
             val conflict = ActionCoordinator.blockReason(updateOwner)
             diagnosticState.status(if (conflict != null) Reason.PRIORITY else Reason.CONTEXT,
                 conflict ?: when {
-                    !AnticheatManager.canUseContext(player) -> "MultiAction"
+                    !AnticheatManager.canUseContext(player) -> "MultiActions"
                     player.isSpectator -> "Режим наблюдателя"
                     InventoryMoveModule.isInventoryActionSlowed() -> "Ожидание действия инвентаря"
                     else -> "Инвентарь занят"

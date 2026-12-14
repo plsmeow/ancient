@@ -2,6 +2,7 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationManager
@@ -43,14 +44,14 @@ object ElytraRecastModule : Module(
     @Commando(priority = -128)
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player ?: return
-        if (!rotations || !canRecast(player) || !mc.options.keyJump.isDown ||
+        if (!rotations || !canRecast(player) || !mc.options.keyJump.movementDown ||
             (!player.isFallFlying && player.onGround()) || ElytraFlyModule.isEnabled() ||
             ElytraBoosterModule.isGrimSteering() ||
             PacketMineModule.hasTarget() || (HitAuraModule.isEnabled() && HitAuraModule.currentTarget != null) ||
             (SpearKillModule.isEnabled() && SpearKillModule.target != null)) return
 
-        val forward = (if (mc.options.keyUp.isDown) 1 else 0) - (if (mc.options.keyDown.isDown) 1 else 0)
-        val sideways = (if (mc.options.keyRight.isDown) 1 else 0) - (if (mc.options.keyLeft.isDown) 1 else 0)
+        val forward = (if (mc.options.keyUp.movementDown) 1 else 0) - (if (mc.options.keyDown.movementDown) 1 else 0)
+        val sideways = (if (mc.options.keyRight.movementDown) 1 else 0) - (if (mc.options.keyLeft.movementDown) 1 else 0)
         if (forward == 0 && sideways == 0) return
         val yaw = RotationManager.clientYaw + Math.toDegrees(atan2(sideways.toDouble(), forward.toDouble())).toFloat()
         RotationManager.setRotation(Rotation(yaw, pitch.toFloat()), moveFix = MoveFixMode.SILENT, keepTicks = 0)
@@ -62,7 +63,7 @@ object ElytraRecastModule : Module(
         val player = mc.player ?: return
         if (!isEnabled() || player.input !== input || owner !== player) return
         val keys = input.keyPresses
-        val jump = recastInput.jumpForTick(canRecast(player) && mc.options.keyJump.isDown,
+        val jump = recastInput.jumpForTick(canRecast(player) && mc.options.keyJump.movementDown,
             player.isFallFlying, player.onGround(), keys.jump(), player.lastSentInput.jump())
         if (jump != keys.jump()) {
             input.keyPresses = Input(keys.forward(), keys.backward(), keys.left(), keys.right(),
@@ -78,14 +79,14 @@ object ElytraRecastModule : Module(
             recastInput.reset(player.isFallFlying, player.input.keyPresses.jump())
             return
         }
-        recastInput.afterMovement(canRecast(player) && mc.options.keyJump.isDown,
+        recastInput.afterMovement(canRecast(player) && mc.options.keyJump.movementDown,
             player.isFallFlying, player.onGround(), player.input.keyPresses.jump())
     }
 
     private fun canRecast(player: LocalPlayer): Boolean = player.connection.connection.isConnected &&
         player.isAlive && !player.isSpectator && !player.abilities.flying && !player.isPassenger &&
         !player.onClimbable() && !player.isInWater && !player.isInLava &&
-        !player.hasEffect(MobEffects.LEVITATION) && mc.gui.screen() == null &&
+        !player.hasEffect(MobEffects.LEVITATION) &&
         !InventoryMoveModule.isInventoryActionSlowed() &&
         LivingEntity.canGlideUsing(player.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST)
 

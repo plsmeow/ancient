@@ -2,9 +2,9 @@ package meow.ancient.module.modules.render
 
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.RENDER
-import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.module.modules.movement.InventoryMoveModule
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.KeyPressEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -39,7 +39,7 @@ object FreeLookModule : Module(
 
         when (event.action) {
             InputConstants.PRESS -> {
-                if (!event.cancel && (currentScreen == null || !KeybindSetting.isMouseButton(event.key))) startLooking()
+                if (!event.cancel && InventoryMoveModule.acceptsModuleKey(event.key)) startLooking()
             }
             InputConstants.RELEASE -> stopLooking()
         }
@@ -56,13 +56,13 @@ object FreeLookModule : Module(
             return
         }
         if (!looking) {
-            if (currentScreen == null && lookKey != InputConstants.UNKNOWN.value && isLookKeyDown(lookKey)
+            if (InventoryMoveModule.acceptsModuleKey(lookKey) && lookKey != InputConstants.UNKNOWN.value && isLookKeyDown(lookKey)
                 && !KeybindSetting.isMouseButton(lookKey)) {
                 startLooking()
             }
             return
         }
-        if (!inGame || currentScreen != null || FreeCameraModule.isEnabled()) {
+        if (!inGame || FreeCameraModule.isEnabled()) {
             stopLooking()
             return
         }
@@ -88,7 +88,7 @@ object FreeLookModule : Module(
     fun getPitch(tickDelta: Float): Float = Mth.lerp(tickDelta, previousPitch, pitch)
 
     private fun startLooking() {
-        if (looking || !inGame || currentScreen != null || FreeCameraModule.isEnabled()) return
+        if (looking || !inGame || FreeCameraModule.isEnabled()) return
         val player = mc.player ?: return
 
         yaw = player.yRot

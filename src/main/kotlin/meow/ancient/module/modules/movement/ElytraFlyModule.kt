@@ -2,6 +2,8 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
+import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
@@ -117,7 +119,7 @@ object ElytraFlyModule : Module(
     // Swap before the movement packet, so the managed silent-swap mode can accept the hotbar change.
     private fun useFirework(player: LocalPlayer) {
         val level = mc.level ?: return
-        if (!fireworks || tick < nextFireworkTick || !canFly(player) || player.isUsingItem) return
+        if (!fireworks || tick < nextFireworkTick || !canFly(player) || !AnticheatManager.canUseContext(player)) return
         if (level.entitiesForRendering().any {
                 it is FireworkRocketEntity && !it.isRemoved &&
                     (it as FireworkRocketEntityAccessor).`ancient$getAttachedToEntity`() === player
@@ -137,7 +139,7 @@ object ElytraFlyModule : Module(
     private fun launchRocket(player: LocalPlayer, hand: InteractionHand): Boolean {
         val level = mc.level ?: return false
         val gameMode = mc.gameMode ?: return false
-        if (!canFly(player) || player.isUsingItem) return false
+        if (!canFly(player) || !AnticheatManager.canUseContext(player)) return false
         // The visible hand can still hold another item during a silent swap; use the flight rotation explicitly.
         val rotation = RotationManager.getServerRotation()
         RotationManager.lockOutgoingRotation()
@@ -152,18 +154,18 @@ object ElytraFlyModule : Module(
         !stack.isEmpty && stack.`is`(Items.FIREWORK_ROCKET) && !player.cooldowns.isOnCooldown(stack)
 
     private fun forwardInput(): Int =
-        (if (mc.options.keyUp.isDown) 1 else 0) - (if (mc.options.keyDown.isDown) 1 else 0)
+        (if (mc.options.keyUp.movementDown) 1 else 0) - (if (mc.options.keyDown.movementDown) 1 else 0)
 
     private fun sidewaysInput(): Int =
-        (if (mc.options.keyRight.isDown) 1 else 0) - (if (mc.options.keyLeft.isDown) 1 else 0)
+        (if (mc.options.keyRight.movementDown) 1 else 0) - (if (mc.options.keyLeft.movementDown) 1 else 0)
 
     private fun verticalInput(): Int =
-        (if (mc.options.keyJump.isDown) 1 else 0) - (if (mc.options.keyShift.isDown) 1 else 0)
+        (if (mc.options.keyJump.movementDown) 1 else 0) - (if (mc.options.keyShift.movementDown) 1 else 0)
 
     private fun canFly(player: LocalPlayer): Boolean = mc.player === player && mc.level != null &&
         player.connection.connection.isConnected && player.isAlive && !player.isSpectator && !player.isPassenger &&
         !player.abilities.flying && !player.isInWater && !player.isInLava && player.isFallFlying &&
-        mc.gui.screen() == null && !InventoryMoveModule.isInventoryActionSlowed() &&
+        !InventoryMoveModule.isInventoryActionSlowed() &&
         player.containerMenu === player.inventoryMenu && player.containerMenu.carried.isEmpty &&
         LivingEntity.canGlideUsing(player.getItemBySlot(EquipmentSlot.CHEST), EquipmentSlot.CHEST)
 

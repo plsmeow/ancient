@@ -7,15 +7,9 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.scores.DisplaySlot
 
 object AnticheatManager {
-    val canUseWhileUsing: Boolean
-        get() = "Use" in AntiCheatModule.multiAction
-
-    val canUseInGui: Boolean
-        get() = "Gui" in AntiCheatModule.multiAction
-
-    fun canUseContext(player: Player? = mc.player): Boolean = player != null
-        && (canUseInGui || mc.gui.screen() == null)
-        && (canUseWhileUsing || !player.isUsingItem && !mc.options.keyUse.isDown)
+    // isUsingItem covers both hands, including use started without a held key.
+    fun canUseContext(player: Player? = mc.player): Boolean =
+        player != null && (AntiCheatModule.multiActions || !player.isUsingItem)
 
     val sprintReset: String
         get() = AntiCheatModule.sprintReset

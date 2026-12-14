@@ -140,7 +140,6 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
             return
         }
         motion = Vec3.ZERO
-        if (mc.gui.screen() != null) return
 
         val targetPos = if (predict) {
             if (predictMode == "Extrapolation") {

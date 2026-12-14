@@ -3,7 +3,7 @@ package meow.ancient.module.modules.player
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.PLAYER
 import meow.ancient.client.extensions.mc
-import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
+import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.inventory.InventoryActionSource
 import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.movement.MoveUtil
@@ -12,7 +12,6 @@ import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.KeyPressEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.module.setting.KeybindSetting
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
@@ -56,7 +55,7 @@ object ElytraHelperModule : Module(
     @Commando(priority = 1)
     fun onKey(event: KeyPressEvent) {
         if (event.cancel || event.action != InputConstants.PRESS || event.key == InputConstants.UNKNOWN.value) return
-        if (mc.gui.screen() != null && KeybindSetting.isMouseButton(event.key)) return
+        if (!InventoryMoveModule.acceptsModuleKey(event.key)) return
         val player = mc.player ?: return
         if (!canAct(player)) return
 
@@ -107,8 +106,7 @@ object ElytraHelperModule : Module(
 
     private fun canAct(player: LocalPlayer, inventory: Boolean = false): Boolean {
         if (mc.player !== player || !player.connection.connection.isConnected || mc.gameMode == null || player.isSpectator) return false
-        val screen = mc.gui.screen()
-        if (screen != null && (screen !is AbstractContainerScreen<*> || !InventoryMoveModule.canMoveInScreen(screen))) return false
+        if (!AnticheatManager.canUseContext(player)) return false
         return !inventory || player.containerMenu === player.inventoryMenu && player.inventoryMenu.carried.isEmpty
     }
 

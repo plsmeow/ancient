@@ -2,6 +2,7 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -61,8 +62,8 @@ object NoWebModule : Module(
 
         val forward = player.input.movementForward
         val strafe = player.input.movementSideways
-        val up = mc.options.keyJump.isDown
-        val down = mc.options.keyShift.isDown
+        val up = mc.options.keyJump.movementDown
+        val down = mc.options.keyShift.movementDown
         if (forward == 0.0f && strafe == 0.0f && !up && !down) return
 
         val dir = inputDirection(forward, strafe, player.yRot)

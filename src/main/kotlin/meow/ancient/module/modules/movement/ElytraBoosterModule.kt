@@ -141,7 +141,7 @@ object ElytraBoosterModule : Module(
     private fun canGrimBoost(player: LocalPlayer): Boolean = mc.player === player && mc.level != null &&
         player.connection.connection.isConnected && player.isAlive && !player.isSpectator && !player.isPassenger &&
         player.isFallFlying && !player.onGround() && !player.abilities.flying && !player.isInWater && !player.isInLava &&
-        !player.hasEffect(MobEffects.LEVITATION) && player.tickCount >= resumeTick && mc.gui.screen() == null &&
+        !player.hasEffect(MobEffects.LEVITATION) && player.tickCount >= resumeTick &&
         !InventoryMoveModule.isInventoryActionSlowed() && !ElytraFlyModule.isEnabled() && !PacketMineModule.hasTarget() &&
         !(HitAuraModule.isEnabled() && HitAuraModule.currentTarget != null) &&
         !(SpearKillModule.isEnabled() && SpearKillModule.target != null)

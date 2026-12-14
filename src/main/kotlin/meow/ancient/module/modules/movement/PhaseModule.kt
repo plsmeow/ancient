@@ -2,6 +2,8 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
+import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.inventory.SilentSwapUtil
@@ -92,14 +94,13 @@ object PhaseModule : Module("Phase", MOVEMENT) {
     fun getVanillaMotion(player: LocalPlayer): Vec3? {
         if (!isEnabled() || mode != "Vanilla" || player !== mc.player || mc.level == null || !player.isAlive
             || player.isSpectator || player.isPassenger || FreeCameraModule.isEnabled()) return null
-        if (mc.gui.screen() != null) return Vec3.ZERO
 
         val options = mc.options
-        val up = options.keyJump.isDown
-        val down = options.keyShift.isDown
+        val up = options.keyJump.movementDown
+        val down = options.keyShift.movementDown
         val dy = if (up == down) 0.0 else if (up) riseSpeed else -descendSpeed
-        val forward = (if (options.keyUp.isDown) 1.0 else 0.0) - (if (options.keyDown.isDown) 1.0 else 0.0)
-        val strafe = (if (options.keyLeft.isDown) 1.0 else 0.0) - (if (options.keyRight.isDown) 1.0 else 0.0)
+        val forward = (if (options.keyUp.movementDown) 1.0 else 0.0) - (if (options.keyDown.movementDown) 1.0 else 0.0)
+        val strafe = (if (options.keyLeft.movementDown) 1.0 else 0.0) - (if (options.keyRight.movementDown) 1.0 else 0.0)
         if (forward == 0.0 && strafe == 0.0) return if (dy == 0.0) Vec3.ZERO else Vec3(0.0, dy, 0.0)
 
         val yaw = Math.toRadians(player.yRot.toDouble()) + atan2(-strafe, forward)
@@ -167,14 +168,14 @@ object PhaseModule : Module("Phase", MOVEMENT) {
 
     private fun canBlink(player: LocalPlayer): Boolean =
         player.connection.connection.isConnected && player.isAlive && !player.isSpectator && !player.isPassenger
-            && !FreeCameraModule.isEnabled() && mc.gui.screen() == null && !player.isUsingItem
+            && !FreeCameraModule.isEnabled() && AnticheatManager.canUseContext(player)
             && player.containerMenu === player.inventoryMenu && player.containerMenu.carried.isEmpty
             && !InventoryMoveModule.isInventoryActionSlowed()
 
     private fun movementDirection(player: LocalPlayer): Vec3? {
         val options = mc.options
-        val forward = (if (options.keyUp.isDown) 1.0 else 0.0) - (if (options.keyDown.isDown) 1.0 else 0.0)
-        val strafe = (if (options.keyLeft.isDown) 1.0 else 0.0) - (if (options.keyRight.isDown) 1.0 else 0.0)
+        val forward = (if (options.keyUp.movementDown) 1.0 else 0.0) - (if (options.keyDown.movementDown) 1.0 else 0.0)
+        val strafe = (if (options.keyLeft.movementDown) 1.0 else 0.0) - (if (options.keyRight.movementDown) 1.0 else 0.0)
         if (forward != 0.0 || strafe != 0.0) {
             val yaw = Math.toRadians(player.yRot.toDouble()) + atan2(-strafe, forward)
             return Vec3(-sin(yaw), 0.0, cos(yaw))
@@ -188,8 +189,8 @@ object PhaseModule : Module("Phase", MOVEMENT) {
         val direction = movementDirection(player)
         if (direction != null && wallAhead(player, level, direction, searchRange)) return true
         val vertical = when {
-            mc.options.keyShift.isDown -> -searchRange
-            mc.options.keyJump.isDown -> searchRange
+            mc.options.keyShift.movementDown -> -searchRange
+            mc.options.keyJump.movementDown -> searchRange
             else -> return false
         }
         val box = player.boundingBox.expandTowards(0.0, vertical, 0.0).deflate(0.002)
@@ -252,7 +253,7 @@ object PhaseModule : Module("Phase", MOVEMENT) {
             return
         }
         if (!player.connection.connection.isConnected || !player.isAlive || player.isSpectator || player.isPassenger
-            || FreeCameraModule.isEnabled() || mc.gui.screen() != null || player.isUsingItem
+            || FreeCameraModule.isEnabled() || !AnticheatManager.canUseContext(player)
             || player.containerMenu !== player.inventoryMenu || !player.containerMenu.carried.isEmpty
             || InventoryMoveModule.isInventoryActionSlowed()) return
 
@@ -438,7 +439,7 @@ object PhaseModule : Module("Phase", MOVEMENT) {
     fun onPreMovement(event: PlayerPreMovementEvent) {
         val current = prepared ?: return
         if (mc.player !== current.player || mc.level !== current.level || tick != current.tick
-            || !ActionCoordinator.canAct(this) || current.player.isUsingItem
+            || !ActionCoordinator.canAct(this)
             || SilentSwapUtil.serverSlot != current.slot || current.player.position().distanceToSqr(sentFeet) > 0.36) {
             prepared = null
             return

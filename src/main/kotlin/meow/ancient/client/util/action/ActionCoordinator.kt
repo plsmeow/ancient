@@ -67,10 +67,10 @@ object ActionCoordinator {
 
     fun manualUseActive(): Boolean {
         val player = mc.player ?: return false
-        if (AnticheatManager.canUseWhileUsing) return false
+        if (AnticheatManager.canUseContext(player)) return false
         // SpearKill deliberately steers an already held spear; that use belongs to its combat action.
-        if (SpearKillModule.isEnabled() && player.isUsingItem && player.useItem.`is`(ItemTags.SPEARS)) return false
-        return player.isUsingItem || mc.options.keyUse.isDown
+        if (SpearKillModule.isEnabled() && player.useItem.`is`(ItemTags.SPEARS)) return false
+        return true
     }
 
     fun crystalTerrainOwner(): ActionOwner = ownerFor("meow.ancient.module.modules.combat.CrystalTerrainModule")
@@ -98,7 +98,8 @@ object ActionCoordinator {
     fun canAct(owner: Any? = null): Boolean {
         if (!mc.isSameThread || mc.player == null || mc.level == null) return false
         val resolved = resolveOwner(owner)
-        if (resolved.group != ActionGroup.MANUAL && !AnticheatManager.canUseContext()) return false
+        // Module binds have manual priority, but still follow MultiActions.
+        if (resolved != manual && !AnticheatManager.canUseContext()) return false
         return state.canAct(resolved, preferred())
     }
 

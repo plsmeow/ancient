@@ -44,7 +44,7 @@ object AutoFishModule : Module("AutoFish", PLAYER) {
         } else {
             if (pending == null) return
             if (pending.playerOwner !== player || !player.getItemInHand(recastHand).`is`(Items.FISHING_ROD)
-                || mc.options.keyUse.isDown || !player.isAlive || player.isSpectator) return reset()
+                || !player.isAlive || player.isSpectator) return reset()
             if (player.tickCount < recastTick) return
             recastHand
         }

@@ -2,6 +2,7 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.MovementInputEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -68,12 +69,12 @@ object DragonFlyModule : Module(
         }
 
         val options = mc.options
-        val forward = (if (options.keyUp.isDown) 1.0 else 0.0) - (if (options.keyDown.isDown) 1.0 else 0.0)
-        val sideways = (if (options.keyLeft.isDown) 1.0 else 0.0) - (if (options.keyRight.isDown) 1.0 else 0.0)
+        val forward = (if (options.keyUp.movementDown) 1.0 else 0.0) - (if (options.keyDown.movementDown) 1.0 else 0.0)
+        val sideways = (if (options.keyLeft.movementDown) 1.0 else 0.0) - (if (options.keyRight.movementDown) 1.0 else 0.0)
         val velocity = player.deltaMovement
         val vertical = when {
-            options.keyJump.isDown -> speedY * 0.2
-            options.keyShift.isDown -> -speedY * 0.2
+            options.keyJump.movementDown -> speedY * 0.2
+            options.keyShift.movementDown -> -speedY * 0.2
             else -> velocity.y
         }
         if (forward == 0.0 && sideways == 0.0) {

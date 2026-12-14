@@ -20,7 +20,7 @@ object AutoSprintModule : Module(
         if (HitAuraModule.shouldPreventSprint() || TriggerBotModule.shouldPreventSprint()) return false
         if (InventoryMoveModule.shouldPreventSprint()) return false
         val screen = currentScreen
-        if (screen != null && !InventoryMoveModule.canMoveInScreen(screen)) return false
+        if (screen != null && !InventoryMoveModule.acceptsModuleInput(screen)) return false
         return true
     }
 

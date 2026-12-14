@@ -3,6 +3,7 @@ package meow.ancient.module.modules.movement
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
 import meow.ancient.client.util.movement.MoveUtil
@@ -81,8 +82,8 @@ object FlightModule : Module(
     private fun handleVanilla() {
         val player = mc.player ?: return
         val velY = when {
-            mc.options.keyJump.isDown -> speed.value * 0.5
-            mc.options.keyShift.isDown -> -speed.value * 0.5
+            mc.options.keyJump.movementDown -> speed.value * 0.5
+            mc.options.keyShift.movementDown -> -speed.value * 0.5
             antiKick.value && player.tickCount % 40 == 0 -> -0.0313
             else -> 0.0
         }
@@ -102,8 +103,8 @@ object FlightModule : Module(
 
     private fun handleVulcan() {
         val player = mc.player ?: return
-        val downwards = mc.options.keyShift.isDown
-        val upwards = mc.options.keyJump.isDown
+        val downwards = mc.options.keyShift.movementDown
+        val upwards = mc.options.keyJump.movementDown
 
         if (player.onGround()) {
             vulcanStartHeight = player.y

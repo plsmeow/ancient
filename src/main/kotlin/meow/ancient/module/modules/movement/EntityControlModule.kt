@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
@@ -77,19 +78,19 @@ object EntityControlModule : Module(
         entity.interpolation.cancel()
 
         val screen = currentScreen
-        val acceptsInput = mc.isWindowActive && (screen == null || InventoryMoveModule.canMoveInScreen(screen))
+        val acceptsInput = mc.isWindowActive && (screen == null || InventoryMoveModule.acceptsModuleInput(screen))
             && !InventoryMoveModule.isInventoryActionSlowed()
         // Use camera-relative keys, since silent aura move-fix has already rotated player.input.
         val forward = if (acceptsInput) {
-            (if (mc.options.keyUp.isDown) 1.0 else 0.0) - (if (mc.options.keyDown.isDown) 1.0 else 0.0)
+            (if (mc.options.keyUp.movementDown) 1.0 else 0.0) - (if (mc.options.keyDown.movementDown) 1.0 else 0.0)
         } else 0.0
         val sideways = if (acceptsInput) {
-            (if (mc.options.keyLeft.isDown) 1.0 else 0.0) - (if (mc.options.keyRight.isDown) 1.0 else 0.0)
+            (if (mc.options.keyLeft.movementDown) 1.0 else 0.0) - (if (mc.options.keyRight.movementDown) 1.0 else 0.0)
         } else 0.0
         val length = hypot(forward, sideways)
         val yaw = Math.toRadians(player.yRot.toDouble())
         val horizontal = if (length > 1.0e-4) speed / length else 0.0
-        val up = acceptsInput && mc.options.keyJump.isDown
+        val up = acceptsInput && mc.options.keyJump.movementDown
         val down = acceptsInput && isDescendPressed()
         val vertical = if (up == down) -glide else if (up) verticalSpeed else -verticalSpeed
         val motion = Vec3(

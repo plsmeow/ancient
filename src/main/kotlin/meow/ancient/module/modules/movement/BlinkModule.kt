@@ -15,7 +15,6 @@ import meow.ancient.event.events.PacketReceiveEvent
 import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.module.setting.KeybindSetting
 import meow.ancient.network.SilentPacketQueue
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.gizmos.GizmoStyle
@@ -133,7 +132,7 @@ object BlinkModule : Module(
     }
 
     fun renderTicksOverlay() {
-        if (!isEnabled() || !active || !renderTicks.value || !inGame || mc.gui.screen() != null) return
+        if (!isEnabled() || !active || !renderTicks.value || !inGame) return
         if (mc.gui.hud.isHidden || RenderUtils.currentGraphics == null) return
         val centerX = mc.window.guiScaledWidth / 2f
         val centerY = mc.window.guiScaledHeight / 2f
@@ -154,7 +153,7 @@ object BlinkModule : Module(
         if (event.action != InputConstants.PRESS || event.cancel) return
         val key = cancelKey.value
         if (key == InputConstants.UNKNOWN.value || event.key != key) return
-        if (mc.gui.screen() != null && KeybindSetting.isMouseButton(key)) return
+        if (!InventoryMoveModule.acceptsModuleKey(key)) return
         cancelToOrigin()
         event.cancel = true
     }

@@ -3,6 +3,7 @@ package meow.ancient.module.modules.render
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.module.modules.movement.InventoryMoveModule
 import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.MovementInputEvent
@@ -96,7 +97,8 @@ object FreeCameraModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         unpress()
-        if (mc.gui.screen() != null) {
+        val screen = mc.gui.screen()
+        if (screen != null && !InventoryMoveModule.acceptsModuleInput(screen)) {
             prevPos = pos
             prevYaw = yaw
             prevPitch = pitch
