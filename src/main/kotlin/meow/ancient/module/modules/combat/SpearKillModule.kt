@@ -6,7 +6,6 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.TeleportPath
 import meow.ancient.client.util.friend.FriendRepository
 import meow.ancient.client.util.target.TargetRepository
-import meow.ancient.client.util.other.DamageUtils
 import meow.ancient.client.util.rotation.GCDUtil
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationManager
@@ -29,7 +28,6 @@ import net.minecraft.world.phys.HitResult
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.abs
 import kotlin.math.acos
-import kotlin.math.ceil
 import kotlin.math.min
 
 object SpearKillModule : Module(
@@ -41,7 +39,6 @@ object SpearKillModule : Module(
 
     val retry = boolean("Retry", false)
     val tpBack = boolean("TP Back", false, isVisible = { !retry.value })
-    val onlyInstKill = boolean("Only InstKill", false, isVisible = { mode == "Teleport" })
 
     val teleportTypeSetting = mode("Teleport Type", "Simple", listOf("Simple", "Step", "Vault", "Bypass", "Wind"), isVisible = { mode == "Teleport" })
     val teleportType by teleportTypeSetting
@@ -429,31 +426,6 @@ object SpearKillModule : Module(
         return position
     }
 
-    private fun canInstKill(destination: Vec3): Boolean {
-        val targetEntity = target ?: return false
-        if (targetEntity !is LivingEntity || !targetPresent(targetEntity) || !ready()) return false
-        val player = mc.player ?: return false
-        if (targetEntity.mainHandItem.has(DataComponents.DEATH_PROTECTION) || targetEntity.offhandItem.has(DataComponents.DEATH_PROTECTION)) return false
-
-        var origin = player.position()
-        var ticksUntilStrike = 1
-        if (teleportType == "Vault") {
-            origin = Vec3(destination.x, origin.y + 129.0, destination.z)
-            ticksUntilStrike = 3
-        }
-        var movement = destination.subtract(origin)
-        if (teleportType == "Step") {
-            val distance = movement.length()
-            ticksUntilStrike = maxOf(1, ceil(distance / stepDistance.value).toInt())
-            movement = if (distance < 1.0E-6) Vec3.ZERO else movement.scale((distance - (ticksUntilStrike - 1) * stepDistance.value) / distance)
-        }
-        val box = targetBox ?: return false
-        val direction = box.center.subtract(destination.add(0.0, player.eyeHeight.toDouble(), 0.0)).normalize()
-        val damage = DamageUtils.getSpearDamage(player, targetEntity, player.useItem, movement, direction, player.ticksUsingItem + ticksUntilStrike)
-        val health = targetEntity.health + targetEntity.absorptionAmount
-        return health.isFinite() && health > 0 && damage >= health
-    }
-
     private fun updateTeleportDestination(spear: ItemStack) {
         val destination = straightTeleportPosition(spear)
         if (destination == null) {
@@ -473,7 +445,6 @@ object SpearKillModule : Module(
     }
 
     private fun teleport(position: Vec3): Boolean {
-        if (phase != Phase.Return && onlyInstKill.value && !canInstKill(position)) return false
         val player = mc.player ?: return false
         val destEye = position.add(0.0, player.eyeHeight.toDouble(), 0.0)
         val strikeRot = calculateAim(destEye)

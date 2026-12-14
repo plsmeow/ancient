@@ -33,9 +33,6 @@ object AimAssistModule : Module(
     private val fovSetting = number("FOV", 90.0, 30.0, 180.0, 5.0, 0)
     private val fov by fovSetting
 
-    private val onlyMouseSetting = boolean("Only On Mouse", true)
-    private val onlyMouse by onlyMouseSetting
-
     private val targetsSetting = targets("Targets")
 
     private val windStrengthSetting = number("Wind Strength", 1.5, 0.0, 5.0, 0.1, 1, isVisible = { mode == "Humanize" })
@@ -64,7 +61,6 @@ object AimAssistModule : Module(
     private var windY = 0.0
     private var velocityX = 0.0
     private var velocityY = 0.0
-    private var lastMouseActive = false
     private var tickCounter = 0
 
     @Commando
@@ -74,19 +70,6 @@ object AimAssistModule : Module(
             return
         }
         if (mode != "Neuro") neuroRotation.reset()
-
-        if (onlyMouse) {
-            val mouseActive = mc.options.keyAttack.isDown || mc.options.keyUse.isDown
-            if (!mouseActive) {
-                lastMouseActive = false
-                neuroRotation.reset()
-                return
-            }
-            if (!lastMouseActive) {
-                resetHumanizeState()
-            }
-            lastMouseActive = true
-        }
 
         val target = targetSelector.updateTarget(
             range, fov.toFloat(), TargetPriority.DISTANCE, TargetMode.SWITCH,

@@ -17,7 +17,7 @@ class ActionComponent(private val actionSetting: ActionSetting) : SettingCompone
         val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
         RenderUtils.roundedRect(matrix, x + 1f, y + 1f, width - 2f, height - 2f,
             if (hovered) palette.stateHover else palette.primary.alpha(18), 2.5f, ClientRenderPipeline.WINDOW_RECT)
-        val title = fitText(setting.name, width - 18f, 7f, 6.5f)
+        val title = fitText(setting.displayName, width - 18f, 7f, 6.5f)
         Fonts.google_sans_medium.drawCenteredString(matrix, title.text, x + width * 0.5f, y + 5f, title.size,
             palette.primary, false, ClientRenderPipeline.WINDOW_TEXT)
         return height

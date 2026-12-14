@@ -1,5 +1,7 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.localized
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.client.gui.material.ClickGuiScreen
@@ -75,8 +77,6 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
     private var presetsY = 0f
     private var inputValue: List<HitboxPoint>? = null
     private var inputIndex = -1
-    private var pointCaption = ""
-    private var captionSize = -1
     private val rectPipeline get() = if (popup) ClientRenderPipeline.POPUP_RECT else ClientRenderPipeline.WINDOW_RECT
     private val textPipeline get() = if (popup) ClientRenderPipeline.POPUP_TEXT else ClientRenderPipeline.WINDOW_TEXT
     private val projectionColumns get() = when { width >= 280f -> 3; width >= 170f -> 2; else -> 1 }
@@ -110,10 +110,8 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
         expanded = nextExpanded
         height = measureHeight(this.width, forceExpanded)
         selectedIndex = selectedIndex.coerceIn(0, pointsSetting.value.lastIndex)
-        if (captionSize != pointsSetting.value.size) {
-            captionSize = pointsSetting.value.size
-            pointCaption = "$captionSize/${pointsSetting.maxPoints} points"
-        }
+        val count = "${pointsSetting.value.size}/${pointsSetting.maxPoints}"
+        val pointCaption = localized("$count points", "Точки: $count")
         ScissorUtil.start(x, y, this.width, height)
         try {
             val clip = ChromaRenderer.scissorStack.current
@@ -126,15 +124,15 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
                 palette.surfaceContainer, 8f, rectPipeline)
             RenderUtils.currentGraphics?.nextStratum()
             val titleWidth = if (expanded && !standalone) this.width - 100f else this.width - 30f
-            val title = fitText(pointsSetting.name, titleWidth, 10f, 8f)
+            val title = fitText(pointsSetting.displayName, titleWidth, 10f, 8f)
             Fonts.google_sans_medium.drawString(matrix, title.text, innerX, y + 9f, title.size, palette.onSurface, false, textPipeline)
             if (expanded) {
-                if (!standalone) button(matrix, "Open editor", x + this.width - 86f, y + 5f, 76f, 23f, false, mouseX, mouseY)
-                renderExpanded(matrix, mouseX, mouseY, dt)
+                if (!standalone) button(matrix, tr("Open editor"), x + this.width - 86f, y + 5f, 76f, 23f, false, mouseX, mouseY)
+                renderExpanded(matrix, mouseX, mouseY, dt, pointCaption)
             } else {
                 Fonts.google_sans_medium.drawRightString(matrix, "›", x + this.width - 9f, y + 5f, 15f, palette.primary, false, textPipeline)
                 renderPreview(matrix, mouseX, mouseY)
-                Fonts.google_sans_regular.drawCenteredString(matrix, "$pointCaption · Edit", x + this.width * 0.5f, y + 90f,
+                Fonts.google_sans_regular.drawCenteredString(matrix, "$pointCaption · ${tr("Edit")}", x + this.width * 0.5f, y + 90f,
                     8f, palette.onSurfaceVariant, false, textPipeline)
             }
         } finally {
@@ -166,10 +164,10 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
         }
     }
 
-    private fun renderExpanded(matrix: Matrix4f, mouseX: Int, mouseY: Int, dt: Float) {
+    private fun renderExpanded(matrix: Matrix4f, mouseX: Int, mouseY: Int, dt: Float, pointCaption: String) {
         val palette = M3Theme.current
         val hint = if (width >= 400f) "Left: add / drag · Right: remove · New point keeps selected depth" else "Left: add / drag · Right: remove · Depth kept"
-        val fittedHint = fitText(hint, innerWidth, 8f, 7f)
+        val fittedHint = fitText(tr(hint), innerWidth, 8f, 7f)
         Fonts.google_sans_regular.drawString(matrix, fittedHint.text, innerX, y + 36f, fittedHint.size, palette.onSurfaceVariant, false, textPipeline)
         val columns = projectionColumns
         val cardWidth = (innerWidth - (columns - 1) * 7f) / columns
@@ -186,7 +184,7 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
         val selectionCaption = fitText("#${selectedIndex + 1} · $pointCaption", selectorWidth - 48f, 8f, 7f)
         Fonts.google_sans_regular.drawCenteredString(matrix, selectionCaption.text, innerX + selectorWidth * 0.5f,
             controlsY + 7f, selectionCaption.size, palette.onSurfaceVariant, false, textPipeline)
-        button(matrix, "Remove", x + width - 70f, controlsY, 60f, 22f, false, mouseX, mouseY, pointsSetting.value.size > 1)
+        button(matrix, tr("Remove"), x + width - 70f, controlsY, 60f, 22f, false, mouseX, mouseY, pointsSetting.value.size > 1)
         numericY = controlsY + 30f
         syncInputs()
         val fieldWidth = (innerWidth - 12f) / 3f
@@ -202,7 +200,7 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
                 0 -> pointsSetting.value == pointsSetting.defaultValue
                 else -> pointsSetting.value == presets[i - 1]
             }
-            button(matrix, PRESET_LABELS[i], innerX + (i % presetColumns) * (presetWidth + 5f), presetsY + (i / presetColumns) * 26f,
+            button(matrix, tr(PRESET_LABELS[i]), innerX + (i % presetColumns) * (presetWidth + 5f), presetsY + (i / presetColumns) * 26f,
                 presetWidth, 22f, selected, mouseX, mouseY)
         }
     }
@@ -213,7 +211,7 @@ class HitboxPointsComponent(private val pointsSetting: HitboxPointsSetting) : Se
         RenderUtils.roundedRect(matrix, projection.x, projection.y, projection.width, projection.height, palette.surfaceContainerLowest, 6f, rectPipeline)
         RenderUtils.currentGraphics?.nextStratum()
         if (interactive) {
-            val title = fitText(view.title, projection.width - 10f, 8.5f, 7f)
+            val title = fitText(tr(view.title), projection.width - 10f, 8.5f, 7f)
             Fonts.google_sans_medium.drawCenteredString(matrix, title.text, projection.x + projection.width * 0.5f, projection.y + 8f,
                 title.size, palette.onSurface, false, textPipeline)
         }

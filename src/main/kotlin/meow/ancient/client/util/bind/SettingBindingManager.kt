@@ -94,7 +94,7 @@ object SettingBindingManager {
         for (state in states) {
             val module = ModuleManager.modules.firstOrNull { it.settings.any { setting -> setting === state.setting } }
             if (module == null) continue
-            result += BoundSettingEntry(module.name, state.setting.name, state.binding.key, state.active, state.binding.visible)
+            result += BoundSettingEntry(module.name, state.setting.displayName, state.binding.key, state.active, state.binding.visible)
         }
         return result
     }
@@ -143,7 +143,7 @@ object SettingBindingManager {
             ClientSoundsModule.play(active)
             if (state.binding.visible) {
                 val module = ModuleManager.modules.firstOrNull { it.settings.any { candidate -> candidate === setting } }
-                val name = if (module != null) "${module.name} ${setting.name}" else setting.name
+                val name = if (module != null) "${module.name} ${setting.displayName}" else setting.displayName
                 HudNotificationCenter.settingToggled(name, active)
             }
         }
@@ -196,7 +196,8 @@ object SettingBindingManager {
         is KeybindSetting -> throw IllegalArgumentException("Keybind settings cannot have setting binds")
         is HitboxPointsSetting -> throw IllegalArgumentException("Hitbox point settings cannot have setting binds")
         is ActionSetting -> throw IllegalArgumentException("Action settings cannot have setting binds")
-    }
+    }.apply { moduleName = setting.moduleName }
+
     private fun <E : Enum<E>> cloneEnum(setting: EnumSetting<E>): EnumSetting<E> = EnumSetting(
         setting.name, setting.value, setting.entries, setting.nameMapper
     )

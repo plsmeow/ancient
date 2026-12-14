@@ -55,7 +55,7 @@ class NumberComponent(private val numSetting: NumberSetting) : SettingComponent(
             val desired = (Fonts.google_sans_regular.width(field.text, FONT) + 18f).coerceIn(36f, 68f)
             if (!ClickGuiModule.animations) inputWidth.setImmediate(desired)
             val fieldWidth = minOf(inputWidth.update(desired, dt), width * 0.56f) * (0.72f + 0.28f * edit)
-            labelMarquee.render(matrix, numSetting.name, trackX, y + 5.5f, width - fieldWidth - 8f,
+            labelMarquee.render(matrix, numSetting.displayName, trackX, y + 5.5f, width - fieldWidth - 8f,
                 FONT, colors.onSurface, hot, dt)
             field.setBounds(x + width - 2f - fieldWidth, y + 2f, fieldWidth, 15f)
             field.render(matrix, dt)
@@ -65,7 +65,7 @@ class NumberComponent(private val numSetting: NumberSetting) : SettingComponent(
 
         val value = numSetting.getFormattedValue()
         val valueWidth = Fonts.google_sans_medium.width(value, FONT)
-        labelMarquee.render(matrix, numSetting.name, trackX, y + 1f, width - valueWidth - 10f,
+        labelMarquee.render(matrix, numSetting.displayName, trackX, y + 1f, width - valueWidth - 10f,
             FONT, colors.onSurface, hot, dt)
         matrix.label(value, x + width - 2f - valueWidth, y + 5f, colors.primary)
         val target = fraction

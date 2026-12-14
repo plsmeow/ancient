@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.tr
 import meow.ancient.client.gui.material.ClickGuiScreen
 import meow.ancient.client.gui.material.ThemeManager
 import meow.ancient.client.util.render.RenderUtils
@@ -26,8 +27,8 @@ internal class ThemePickerComponent {
         this.y = y
         this.width = width
         RenderUtils.roundedRect(matrix, x + 5f, y + 4.5f, 6f, 6f, colors.primary, 1.5f, rect)
-        matrix.label("Theme", x + 16f, y + 7.5f, colors.onSurfaceVariant, 6.7f)
-        menu.renderValue(matrix, colors.name, x + 43f, y + 7.5f, width - 56f)
+        matrix.label(tr("Theme"), x + 16f, y + 7.5f, colors.onSurfaceVariant, 6.7f)
+        menu.renderValue(matrix, colors.name, x + 41f, y + 7.5f, width - 54f)
         matrix.arrow(x + width - 7f, y + 7.5f, Dropdown.active === menu || ClickGuiScreen.activeColorPicker != null)
     }
 

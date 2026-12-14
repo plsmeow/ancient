@@ -1,5 +1,6 @@
 package meow.ancient.module.setting
 
+import meow.ancient.client.i18n.tr
 import com.google.gson.JsonElement
 import com.google.gson.JsonPrimitive
 import java.util.Locale
@@ -30,10 +31,11 @@ class NumberSetting(
     }
 
     fun getFormattedValue(): String {
+        val suffix = if (unit.isBlank() || unit == "%" || unit == "°") unit else " " + tr(unit.trim())
         return if (precision <= 0) {
-            String.format(Locale.US, "%.0f", value) + unit
+            String.format(Locale.US, "%.0f", value) + suffix
         } else {
-            String.format(Locale.US, "%.${precision}f$unit", value)
+            String.format(Locale.US, "%.${precision}f", value) + suffix
         }
     }
 

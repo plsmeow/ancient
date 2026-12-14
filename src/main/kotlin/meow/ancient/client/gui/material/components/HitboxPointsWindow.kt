@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.AnimFloat
@@ -82,7 +83,7 @@ class HitboxPointsWindow(private val setting: HitboxPointsSetting) : EditorWindo
         RenderUtils.roundedRect(matrix, x, y, width, height, palette.surface.fade(backgroundOpacity), 11f, ClientRenderPipeline.POPUP_RECT)
         RenderUtils.currentGraphics?.nextStratum()
         ScissorUtil.withScissor(x + 13f, y + 7f, (width - 51f).coerceAtLeast(1f), 23f) {
-            Fonts.google_sans_medium.drawString(matrix, "${setting.name} · Point Editor", x + 13f, y + 13f,
+            Fonts.google_sans_medium.drawString(matrix, "${setting.displayName} · ${tr("Point Editor")}", x + 13f, y + 13f,
                 11f, palette.onSurface, false, ClientRenderPipeline.POPUP_TEXT)
         }
         val closeHovered = over(mouseX.toDouble(), mouseY.toDouble(), x + width - 33f, y + 5f, 27f, 27f)

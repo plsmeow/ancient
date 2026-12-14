@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.hud
 
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.client.extensions.currentScreen
@@ -50,7 +51,7 @@ object HudSettingsPopup {
         this.element = element
         components = HudModule.elementSettings(element).map(SettingComponentFactory::create)
         this.x = x.toFloat()
-        title = element.name.lowercase().replace('_', ' ').split(' ')
+        title = if (element == HudElement.TARGET) "HUD.Target" else element.name.lowercase().replace('_', ' ').split(' ')
             .joinToString(" ") { it.replaceFirstChar(Char::titlecase) }
         this.y = y.toFloat()
         viewportWidth = mc.window.guiScaledWidth
@@ -86,7 +87,7 @@ object HudSettingsPopup {
         RenderUtils.hudBackground(matrix, x, y, width, height, hudBackgroundColor,
             HUD_CARD_RADIUS, pipeline = ClientRenderPipeline.POPUP_RECT)
         ScissorUtil.withScissor(x, y, width, height) {
-            matrix.label(title, x + 8f, y + 9f, palette.primary, 7.5f, width - 28f, true)
+            matrix.label(tr(title), x + 8f, y + 9f, palette.primary, 7.5f, width - 28f, true)
             val closeHovered = mouseX >= x + width - 18f && mouseY < y + HEADER &&
                 over(mouseX.toDouble(), mouseY.toDouble())
             if (closeHovered) RenderUtils.roundedRect(matrix, x + width - 17f, y + 3f, 13f, 13f,

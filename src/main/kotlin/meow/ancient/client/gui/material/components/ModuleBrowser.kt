@@ -1,5 +1,8 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.Language
+import meow.ancient.client.i18n.tr
+import meow.ancient.client.gui.material.ThemeManager
 import meow.ancient.client.extensions.categories
 import meow.ancient.client.gui.material.ClickGuiAnimation
 import meow.ancient.client.gui.material.ClickGuiScreen
@@ -18,8 +21,15 @@ internal class ModuleBrowser {
     private var toolbarX = 0f
     private var toolbarY = 0f
     private var toolbarW = 0f
-    private val themeW = 146f
-    private val searchW get() = toolbarW - themeW - 6f
+    private val languageW = 34f
+    private val themeW = 146f - languageW - 6f
+    private val languageX get() = toolbarX + toolbarW - languageW
+    private val languageMenu = Dropdown(Language.entries.map { it.title }, { it == Language.current.title },
+        minWidth = 56f) { title ->
+        Language.current = Language.entries.first { it.title == title }
+        ThemeManager.save()
+    }
+    private val searchW get() = toolbarW - themeW - languageW - 12f
     private val clearX get() = toolbarX + searchW - 14f
     var selected: ModuleComponent? = null
         private set
@@ -71,14 +81,19 @@ internal class ModuleBrowser {
         search.setBounds(toolbarX, toolbarY, searchW - 14f, ROW)
         search.render(matrix, dt, drawBackground = false)
         if (search.text.isNotEmpty()) matrix.label("×", clearX + 3f, toolbarY + 7f, colors.primary, 9f)
-        val themeX = toolbarX + toolbarW - themeW
+        val themeX = languageX - themeW - 6f
         val themeEditor = ClickGuiScreen.activeColorPicker
         if (themeEditor != null) {
             themeEditor.x = themeX
             themeEditor.y = toolbarY + ROW
         }
-        matrix.panel(themeX - 2f, toolbarY - 2f, themeW + 4f, ROW + 4f + (themeEditor?.height ?: 0f))
+        matrix.panel(themeX - 2f, toolbarY - 2f, (themeEditor?.width ?: themeW) + 4f, ROW + 4f + (themeEditor?.height ?: 0f))
         theme.render(matrix, themeX, toolbarY, themeW)
+        if (themeEditor == null) {
+            matrix.panel(languageX - 2f, toolbarY - 2f, languageW + 4f, ROW + 4f)
+            matrix.label(Language.current.code, languageX + 6f, toolbarY + ROW / 2, colors.primary, 6.7f)
+            matrix.arrow(languageX + languageW - 7f, toolbarY + ROW / 2, Dropdown.active === languageMenu)
+        }
         if (count < categories.size) {
             for (direction in listOf(-1, 1)) {
                 val left = if (direction < 0) toolbarX - 21f else toolbarX + toolbarW + 6f
@@ -89,7 +104,7 @@ internal class ModuleBrowser {
             }
         }
         if (search.text.isNotBlank() && layers.none { it.hasMatches }) {
-            val message = "No matching modules"
+            val message = tr("No matching modules")
             val w = minOf(sw - 12f, Fonts.google_sans_medium.width(message, 6.7f) + 16f)
             matrix.panel((sw - w) / 2, sh - 15f, w, 14f)
             matrix.label(message, (sw - w) / 2 + 8f, sh - 8f, colors.onSurfaceVariant, 6.7f, w - 16f)
@@ -103,6 +118,8 @@ internal class ModuleBrowser {
         if (button == 0 && inside(mx, my, toolbarX - 22f, toolbarY - 2f, toolbarW + 44f, ROW + 4f)) {
             selected?.releaseInput()
             when {
+                inside(mx, my, languageX, toolbarY, languageW, ROW) ->
+                    languageMenu.open(languageX, toolbarY, languageW, ROW)
                 theme.click(mx, my) -> return
                 inside(mx, my, clearX, toolbarY, 14f, ROW) -> clearSearch()
                 search.mouseClicked(mx, my, button) -> return

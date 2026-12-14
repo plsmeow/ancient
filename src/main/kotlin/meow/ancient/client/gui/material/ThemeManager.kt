@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material
 
+import meow.ancient.client.i18n.Language
 import meow.ancient.client.config.ClientStorage
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonObject
@@ -326,6 +327,7 @@ object ThemeManager {
         try {
             val file = getFile()
             val json = JsonObject()
+            json.addProperty("language", Language.current.code)
             json.addProperty("isCustom", isCustom)
             json.addProperty("preset", selectedPresetName)
             json.addProperty("customPrimary", customPrimary.argb)
@@ -341,6 +343,8 @@ object ThemeManager {
             val file = getFile()
             if (!file.exists()) return
             val json = JsonParser.parseString(file.readText()).asJsonObject
+            val language = json.get("language")?.takeIf { it.isJsonPrimitive }?.asString
+            Language.current = Language.entries.firstOrNull { it.code == language } ?: Language.EN
             isCustom = json.get("isCustom")?.asBoolean ?: false
             selectedPresetName = json.get("preset")?.asString?.takeUnless { it.equals("Material", true) } ?: MATERIAL.name
             if (json.has("customPrimary")) {

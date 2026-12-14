@@ -1,5 +1,7 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.localized
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.client.extensions.mc
@@ -42,7 +44,7 @@ class PickerWindow(val setting: Setting<Set<String>>, private val catalog: Picke
     private val search = CustomTextField(hint = "Search name or ID") { refresh() }
     private val scroll = ScrollTrack()
     private val entries = ArrayList<PickerEntry<*>>()
-    private val title = if (setting.name == catalog.title) setting.name else "${setting.name}  ·  ${catalog.title}"
+    private val title get() = if (setting.name == catalog.title) setting.displayName else "${setting.displayName}  ·  ${tr(catalog.title)}"
     private val entities = catalog === MinecraftPickerCatalogs.entities
     private var group: TargetCategory? = null
     private val groups = Dropdown(listOf("All types") + TargetCategory.entries.map { it.title },
@@ -88,7 +90,7 @@ class PickerWindow(val setting: Setting<Set<String>>, private val catalog: Picke
         }
         if (group == null) for (id in setting.value) {
             if (catalog.find(id) != null) continue
-            val missing = PickerEntry<Any>(id, "Missing registry entry", null, null)
+            val missing = PickerEntry<Any>(id, tr("Missing registry entry"), null, null)
             if (missing.matches(query)) entries.add(missing)
         }
         if (reset) {
@@ -131,18 +133,18 @@ class PickerWindow(val setting: Setting<Set<String>>, private val catalog: Picke
         if (search.text.isNotEmpty()) matrix.label("×", x + searchWidth - 3f, y + 31f, colors.primary, 9f, overlay = true)
         if (entities) {
             RenderUtils.roundedRect(matrix, x + width - 100f, y + 23f, 92f, 16f, colors.surfaceContainer, 2.5f, popup)
-            matrix.label(group?.title ?: "All types", x + width - 95f, y + 31f, colors.primary, overlay = true)
+            matrix.label(tr(group?.title ?: "All types"), x + width - 95f, y + 31f, colors.primary, overlay = true)
             matrix.arrow(x + width - 15f, y + 31f, Dropdown.active === groups)
         }
-        matrix.label("Browse", x + 10f, y + 51f, if (!selectedOnly) colors.primary else colors.onSurfaceVariant, overlay = true)
-        matrix.label("Selected (${setting.value.size})", x + 50f, y + 51f,
+        matrix.label(tr("Browse"), x + 10f, y + 51f, if (!selectedOnly) colors.primary else colors.onSurfaceVariant, overlay = true)
+        matrix.label("${tr("Selected")} (${setting.value.size})", x + 50f, y + 51f,
             if (selectedOnly) colors.primary else colors.onSurfaceVariant, overlay = true)
-        matrix.label("${entries.size} matches", x + width - 165f, y + 51f, colors.outline, 6.4f, 58f, true)
-        if (!selectedOnly) matrix.label("Select all", x + width - 95f, y + 51f, colors.primary, overlay = true)
-        matrix.label("Clear list", x + width - 45f, y + 51f, colors.error, overlay = true)
+        matrix.label(localized("${entries.size} matches", "Найдено: ${entries.size}"), x + width - 165f, y + 51f, colors.outline, 6.4f, 58f, true)
+        if (!selectedOnly) matrix.label(tr("Select all"), x + width - 95f, y + 51f, colors.primary, overlay = true)
+        matrix.label(tr("Clear list"), x + width - 45f, y + 51f, colors.error, overlay = true)
         matrix.divider(x + 8f, y + 60f, width - 16f, true)
         ScissorUtil.withScissor(x + 7f, listY, width - 17f, listHeight) {
-            if (entries.isEmpty()) matrix.label("No matches", x + 12f, listY + 12f, colors.onSurfaceVariant, overlay = true)
+            if (entries.isEmpty()) matrix.label(tr("No matches"), x + 12f, listY + 12f, colors.onSurfaceVariant, overlay = true)
             val first = (scroll.offset / step).toInt() * columns
             val end = minOf(entries.size, first + ((listHeight / step).toInt() + 2) * columns)
             for (index in first until end) {

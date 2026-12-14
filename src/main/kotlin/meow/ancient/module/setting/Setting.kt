@@ -1,6 +1,7 @@
 package meow.ancient.module.setting
 
 import com.google.gson.JsonElement
+import meow.ancient.client.i18n.settingLabel
 import meow.ancient.client.util.bind.SettingBindingManager
 import meow.ancient.module.Module
 import kotlin.properties.ReadWriteProperty
@@ -12,6 +13,10 @@ sealed class Setting<T>(
     val defaultValue: T,
     val isVisible: () -> Boolean = { true }
 ) : ReadWriteProperty<Any?, T> {
+    // Keep configuration keys stable even when two settings need different wording.
+    internal var moduleName = ""
+    val displayName: String get() = settingLabel(moduleName, name)
+
     private val listeners = mutableListOf<(T) -> Unit>()
     private var storedValue: T = value
     private var overriddenValue: T = value

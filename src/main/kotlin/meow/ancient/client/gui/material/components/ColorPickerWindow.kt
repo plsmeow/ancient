@@ -1,5 +1,7 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.localized
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.cursor.CursorTypes
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.M3Theme
@@ -96,16 +98,16 @@ class ColorPickerWindow(
         val mx = mouseX.toDouble()
         val my = mouseY.toDouble()
         if (surface != null) {
-            matrix.label("Custom theme", left, y + 9f, colors.onSurface, 7.6f, 71f, true)
+            matrix.label(tr("Custom theme"), left, y + 9f, colors.onSurface, 7.6f, 71f, true)
             matrix.label("×", x + width - 13f, y + 9f, colors.onSurfaceVariant, 10f, overlay = true)
             matrix.divider(left, y + 17f, inner, true)
             val hover = inside(mx, my, x + 79f, y, 49f, 17f)
-            matrix.label("Use ${preset.name}", x + 81f, y + 9f,
+            matrix.label(localized("Use ${preset.name}", "↶ ${tr(preset.name)}"), x + 81f, y + 9f,
                 if (hover) colors.primary else colors.onSurfaceVariant, 6.5f, 46f, true)
             tab(matrix, setting, left, mx, my)
             tab(matrix, surface, left + 68f, mx, my)
-            button(matrix, "Cancel", left, footerY, 64f, mx, my)
-            button(matrix, "Apply", left + 68f, footerY, 64f, mx, my, true)
+            button(matrix, tr("Cancel"), left, footerY, 64f, mx, my)
+            button(matrix, tr("Apply"), left + 68f, footerY, 64f, mx, my, true)
         }
 
         // Separate gradients keep saturation and brightness independent across both triangles.
@@ -140,7 +142,7 @@ class ColorPickerWindow(
         hex.render(matrix, dt, popup = true)
         if (hex.contains(mx, my)) RenderUtils.currentGraphics?.requestCursor(CursorTypes.IBEAM)
         val copied = System.nanoTime() - copiedAt < 1_000_000_000L
-        button(matrix, if (copied) "Copied" else "Copy", copyX, hexY, 31f, mx, my)
+        button(matrix, tr(if (copied) "Copied" else "Copy"), copyX, hexY, 31f, mx, my)
     }
 
     private fun tab(matrix: Matrix4f, target: ColorSetting, at: Float, mx: Double, my: Double) {
@@ -150,7 +152,7 @@ class ColorPickerWindow(
         RenderUtils.roundedRect(matrix, at, y + 21f, 64f, ROW, bg, 2.5f, popup)
         RenderUtils.roundedRectWithBorder(matrix, at + 5f, y + 25f, 7f, 7f, target.value.alpha(255),
             1.7f, 0.5f, colors.outline, popup)
-        matrix.label(target.name, at + 17f, y + 28.5f,
+        matrix.label(target.displayName, at + 17f, y + 28.5f,
             if (selected) colors.onSurface else colors.onSurfaceVariant.fade(0.73f), overlay = true)
     }
 

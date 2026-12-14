@@ -1,6 +1,8 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
+import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.RenderUtils
@@ -14,6 +16,8 @@ internal class Dropdown(
     private val selected: (String) -> Boolean,
     private val multiple: Boolean = false,
     private val swatch: ((String) -> Color4b?)? = null,
+    private val minWidth: Float = 98f,
+    private val label: (String) -> String = { tr(it) },
     private val select: (String) -> Unit
 ) {
     companion object {
@@ -36,7 +40,8 @@ internal class Dropdown(
         if (options.isEmpty()) return
         val screenW = mc.window.guiScaledWidth.toFloat()
         val screenH = mc.window.guiScaledHeight.toFloat()
-        width = maxOf(98f, w).coerceAtMost(screenW - 6f)
+        val contentWidth = options.maxOf { Fonts.google_sans_medium.width(label(it), 6.7f) }
+        width = maxOf(minWidth, w, contentWidth + if (swatch == null) 13f else 23f).coerceAtMost(screenW - 6f)
         x = (left + w - width).coerceIn(3f, screenW - width - 3f)
         val below = screenH - top - h - 5f
         val above = top - 5f
@@ -79,7 +84,7 @@ internal class Dropdown(
                     hot -> colors.onSurfaceVariant
                     else -> colors.onSurfaceVariant.fade(0.65f)
                 }
-                matrix.label(name, x + pad, cy, textColor, 6.7f, width - pad - 7f, true)
+                matrix.label(label(name), x + pad, cy, textColor, 6.7f, width - pad - 7f, true)
             }
         }
         if (hidden == 0f) scroll.render(matrix, x + width - 3f, true)
@@ -89,7 +94,8 @@ internal class Dropdown(
     private var previous = ""
     private var changedAt = 0L
 
-    fun renderValue(matrix: Matrix4f, text: String, left: Float, cy: Float, available: Float, overlay: Boolean = false) {
+    fun renderValue(matrix: Matrix4f, key: String, left: Float, cy: Float, available: Float, overlay: Boolean = false) {
+        val text = label(key)
         if (value != text) {
             previous = value
             value = text

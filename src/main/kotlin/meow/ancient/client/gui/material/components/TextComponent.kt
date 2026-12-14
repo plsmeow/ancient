@@ -18,7 +18,7 @@ class TextComponent(private val textSetting: TextSetting) : SettingComponent(tex
         if (!field.isFocused) {
             field.setText(textSetting.value)
         }
-        val title = fitText(textSetting.name, width * 0.38f - 5f, FONT, 6.5f)
+        val title = fitText(textSetting.displayName, width * 0.38f - 5f, FONT, 6.5f)
         Fonts.google_sans_medium.drawString(matrix, title.text, x + 2f, y + 5f, title.size, M3Theme.current.onSurface, false, ClientRenderPipeline.WINDOW_TEXT)
         field.setBounds(x + width * 0.38f, y + 1f, width * 0.62f, 16f)
         field.render(matrix, dt)

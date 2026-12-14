@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.client.extensions.mc
@@ -62,8 +63,8 @@ class SettingBindingWindow(val setting: Setting<*>, private var x: Float, privat
         matrix.panel(x, y, width, height, true)
         val mx = if (interactive) mouseX else -1
         val my = if (interactive) mouseY else -1
-        matrix.label(setting.name, x + 8f, y + 9f, colors.primary, 7.5f, width - 54f, true)
-        if (setting.binding != null) matrix.label("Remove", x + width - 49f, y + 9f, colors.error, 6.4f, overlay = true)
+        matrix.label(setting.displayName, x + 8f, y + 9f, colors.primary, 7.5f, width - 54f, true)
+        if (setting.binding != null) matrix.label(tr("Remove"), x + width - 49f, y + 9f, colors.error, 6.4f, overlay = true)
         matrix.label("×", x + width - 13f, y + 9f, colors.onSurfaceVariant, 10f, overlay = true)
         matrix.divider(x + 7f, y + 17f, width - 14f, true)
         for (i in 0..2) {
@@ -72,20 +73,20 @@ class SettingBindingWindow(val setting: Setting<*>, private var x: Float, privat
                 RenderUtils.roundedRect(matrix, x + 4f, row, width - 8f, step, colors.stateHover, 2f, popup)
             }
         }
-        matrix.label("Key", x + 8f, keyY + step / 2, overlay = true)
-        matrix.label("Activation", x + 8f, modeY + step / 2, overlay = true)
-        matrix.label("Show in HUD", x + 8f, visibleY + step / 2, overlay = true)
+        matrix.label(tr("Key"), x + 8f, keyY + step / 2, overlay = true)
+        matrix.label(tr("Activation"), x + 8f, modeY + step / 2, overlay = true)
+        matrix.label(tr("Show in HUD"), x + 8f, visibleY + step / 2, overlay = true)
         val left = x + 77f
         RenderUtils.roundedRect(matrix, left, keyY + 1f, 83f, step - 2f,
             if (isListening) colors.primary.alpha(35) else colors.surfaceContainerHigh, 2f, popup)
-        matrix.label(if (isListening) "Press key or mouse…" else KeybindSetting.formatKey(key), left + 5f,
+        matrix.label(if (isListening) tr("Press key or mouse…") else tr(KeybindSetting.formatKey(key)), left + 5f,
             keyY + step / 2, colors.tertiary, 6.6f, 74f, true)
         RenderUtils.roundedRect(matrix, left, modeY + 1f, 83f, step - 2f, colors.surfaceContainerHigh, 2f, popup)
         modes.renderValue(matrix, mode.displayName, left + 5f, modeY + step / 2, 64f, true)
         matrix.arrow(left + 76f, modeY + step / 2, Dropdown.active === modes)
         ToggleSwitch.render(matrix, x + width - 25f, visibleY + (step - ToggleSwitch.HEIGHT) / 2, if (visible) 1f else 0f, popup)
         matrix.divider(x + 7f, visibleY + step + 2f, width - 14f, true)
-        matrix.label("Active value", x + 8f, valueY - 7f, colors.onSurfaceVariant, 6.5f, overlay = true)
+        matrix.label(tr("Active value"), x + 8f, valueY - 7f, colors.onSurfaceVariant, 6.5f, overlay = true)
         RenderUtils.currentGraphics?.nextStratum()
         editor.render(matrix, x + 7f, valueY, width - 14f, mx, my, dt)
     }

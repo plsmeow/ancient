@@ -1,5 +1,7 @@
 package meow.ancient.module.setting
 
+import meow.ancient.client.i18n.Language
+import meow.ancient.client.i18n.tr
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
@@ -42,14 +44,16 @@ class PickerEntry<T>(val id: String, val label: String, val value: T?, val previ
 }
 
 class PickerCatalog<T>(val title: String, private val provider: () -> List<PickerEntry<T>>) {
+    private var cachedLanguage: Language? = null
     private var cachedEntries: List<PickerEntry<T>>? = null
     private var index: Map<String, PickerEntry<T>> = emptyMap()
 
     val entries: List<PickerEntry<T>>
         get() {
-            cachedEntries?.let { return it }
+            if (cachedLanguage == Language.current) cachedEntries?.let { return it }
             val loaded = provider().distinctBy { it.id }.sortedWith(compareBy({ it.label.lowercase(Locale.ROOT) }, { it.id }))
             index = loaded.associateBy { it.id }
+            cachedLanguage = Language.current
             cachedEntries = loaded
             return loaded
         }
@@ -62,12 +66,12 @@ class PickerCatalog<T>(val title: String, private val provider: () -> List<Picke
     companion object {
         fun of(title: String, options: Collection<String>): PickerCatalog<String> =
             PickerCatalog(title) {
-                options.map { PickerEntry(it, it, it, null) }
+                options.map { PickerEntry(it, tr(it), it, null) }
             }
 
         fun of(title: String, options: Map<String, String>): PickerCatalog<String> =
             PickerCatalog(title) {
-                options.map { (id, label) -> PickerEntry(id, label, id, null) }
+                options.map { (id, label) -> PickerEntry(id, tr(label), id, null) }
             }
 
         fun of(title: String, vararg options: String): PickerCatalog<String> =

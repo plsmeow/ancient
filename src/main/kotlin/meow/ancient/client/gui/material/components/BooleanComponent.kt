@@ -35,7 +35,7 @@ class BooleanComponent(private val boolSetting: BooleanSetting) : SettingCompone
         val hovered = isHovered(mouseX.toDouble(), mouseY.toDouble(), x, y, width, height)
         labelMarquee.render(
             matrix = matrix,
-            text = boolSetting.name,
+            text = boolSetting.displayName,
             x = x + 2f,
             y = switchY + (switchH - FONT) * 0.5f - 0.4f,
             maxWidth = maxTextW,

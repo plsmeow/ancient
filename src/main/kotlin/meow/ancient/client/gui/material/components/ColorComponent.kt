@@ -27,7 +27,7 @@ class ColorComponent(private val colorSetting: ColorSetting) : SettingComponent(
         this.y = y
         this.width = width
         height = measuredHeight
-        matrix.label(setting.name, x + 2f, y + ROW / 2, maxWidth = width - 36f)
+        matrix.label(setting.displayName, x + 2f, y + ROW / 2, maxWidth = width - 36f)
         RenderUtils.roundedRectWithBorder(matrix, x + width - 31f, y + 3f, 17f, 9f, colorSetting.value,
             2f, 0.6f, colors.outline, rect)
         matrix.arrow(x + width - 7f, y + ROW / 2, expanded, progress = progress)

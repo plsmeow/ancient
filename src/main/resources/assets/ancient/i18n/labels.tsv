@@ -1,0 +1,732 @@
+Render	Отображение
+Player	Игрок
+Other	Прочее
+Theme	Тема
+Iris	Ирис
+Crimson	Багрянец
+Emerald	Изумруд
+Sapphire	Сапфир
+Sunset	Закат
+Sakura	Сакура
+Neon Cyan	Голубой неон
+Slate	Графит
+Custom	Своя
+Edit custom…	Настроить тему…
+Custom theme	Своя тема
+Accent	Акцент
+Surface	Фон
+Cancel	Отмена
+Apply	Применить
+Copy	Копир.
+Copied	Готово
+Search modules    Ctrl+F	Поиск модулей    Ctrl+F
+No matching modules	Модули не найдены
+Search name or ID	Поиск по названию или ID
+Monsters	Монстры
+Water & Ambient	Водные и летучие мыши
+All types	Все типы
+Missing registry entry	Нет в реестре
+Browse	Список
+Selected	Выбрано
+Select all	Выбрать всё
+Clear list	Очистить
+No matches	Ничего не найдено
+Key	Клавиша
+Activation	Активация
+Show in HUD	Видно в HUD
+Press key or mouse…	Нажмите кнопку…
+Press key…	Нажмите…
+Active value	При активации
+Enter text	Введите текст
+Remove	Удалить
+Inverse Hold	Пока отпущена
+Point Editor	Редактор точек
+Open editor	Редактор
+Edit	Изменить
+Reset	Сброс
+Body	Тело
+Corners	Углы
+Front · X/Y	Спереди · X/Y
+Side · Z/Y	Сбоку · Z/Y
+Top · X/Z	Сверху · X/Z
+Left: add / drag · Right: remove · New point keeps selected depth	ЛКМ — добавить или переместить · ПКМ — удалить · Глубина сохраняется
+Left: add / drag · Right: remove · Depth kept	ЛКМ — добавить или двигать · ПКМ — удалить
+Keybinds	Бинды
+Staff	Список стафа
+Array List	Список модулей
+Таргеты	Цели	Targets
+Эндерперлы	Жемчуг Эндера	Ender pearls
+Стрелы	Стрелы	Arrows
+Трезубцы	Трезубцы	Tridents
+Зелья	Зелья	Potions
+Опыт	Пузырьки опыта	Experience bottles
+Снежки/яйца	Снежки и яйца	Snowballs and eggs
+Предметы	Предметы	Items
+В руке	Показывать в руке	Include held item
+Мод	Режим	Mode
+Сила	Сила	Strength
+Скорость	Скорость	Speed
+Угол	Угол	Angle
+Божья Аура	Божья аура	Divine aura
+Взрывная Трапка	Взрывная ловушка	Explosive trap
+Взрывная штучка	Взрывное устройство	Explosive device
+Вывод в чат	Сообщения в чате	Chat messages
+Дезориентация	Дезориентация	Disorientation
+Заряд ветра	Заряд ветра	Wind charge
+Ком снега	Ком снега	Snowball
+Ломтик Дыни	Ломтик дыни	Melon slice
+Огненный заряд	Огненный заряд	Fire charge
+Очистить заряды	Сбросить заряды	Clear charges
+Пласт	Пласт	Layer
+Поочередно (1 шт)	По одному	One at a time
+Снежок Заморозка	Ледяной снежок	Freezing snowball
+Спустить все	Выпустить все	Release all
+Стан	Оглушение	Stun
+Трапка	Ловушка	Trap
+Явная пыль	Проявляющая пыль	Revealing dust
+1.21 Mace	Булава 1.21
+Actions	Действия
+Aggressive	Агрессивный
+Aim Point	Точка прицеливания
+Aim Range	Доп. дистанция
+Air Place	Установка в воздухе
+All Light Sources	Все источники света
+All	Все
+Always	Всегда
+AnchorAura	Атака якорями	Anchor aura
+Animals	Животные
+Animations	Анимации
+Announce Prediction	Прогноз в чате
+Anti Suicide	Защита от гибели	Prevent self-kills
+Anti-Kick	Антикик
+AntiWeakness	Защита от слабости	Counter weakness
+Any	Любой
+Armor	Броня
+ArrayList	Список модулей	Module list
+Attack Delay	Задержка атаки
+Attack Dist	Дистанция атаки	Attack distance
+Attack Range	Дальность атаки
+Attack	Атака
+Attacking While Using	Атака при использовании
+Auto Close	Закрывать автоматически
+Auto Disable	Отключать автоматически
+Auto Leave	Автовыход
+Auto Swap Chest	Автосвап нагрудника	Auto-swap chestplate
+Auto Takeoff	Автовзлёт
+Auto Tool	Подбор инструмента
+Auto	Авто
+AutoMine Terrain	Расчищать блоки	Auto-mine terrain
+BELOW_CENTER	Ниже центра	Below center
+CENTER	По центру	Center
+RANDOM_OFFSET	Случайный сдвиг	Random offset
+Back Elytra	Вернуть элитры	Restore elytra
+Background Blur	Размытие фона
+Background Opacity	Непрозрачность фона
+Background Scrim	Затемнение фона
+Base Place	Ставить основание	Place base
+Base Speed	Базовая скорость
+Basic	Базовый
+Beacon Beams	Лучи маяков
+Bind Key	Клавиша активации
+Bind	По клавише
+BlackList	Чёрный список	Blocklist
+Blindness	Слепота
+Blink	Задержка пакетов
+Block Entities	Блоки с данными
+BlockHit	Удар с блоком	Block hit
+Blocks	Блоки
+Blur Quality	Качество размытия
+Blur Radius	Радиус размытия
+Boat Gap	Интервал для лодки
+Boat Mode	Режим лодки
+Boost	Ускорение
+Boss Bar	Полоса босса
+Bows	Луки
+Breach	Пробитие
+Break Delay	Задержка разрушения
+Break Progress	Ход разрушения
+Break Range	Дальность разрушения
+Break Shield	Ломать щит
+Breaking While Using	Ломать при использовании
+Bypass Mode	Способ обхода
+Bypass On Ground	Обход на земле
+Bypass OnGround	Обход на земле	Bypass on ground
+Bypass	Обход
+CPS	Кликов в секунду
+Calculate	Рассчитать
+Camera Clip	Камера сквозь стены
+Cancel Key	Клавиша отмены
+Cards	Карточки
+Center	Центр
+Chance	Вероятность
+Chest	Грудь
+Circle Radius	Радиус круга
+Circle	Круг
+Click Mode	Тайминг удара
+Client	Клиент
+Climb Height	Высота подъёма
+Clip Height	Высота смещения
+Clip Up	Сместиться вверх
+Color Picker	Выбор цвета
+Color	Цвет
+Command	Команда
+Compact	Компактный
+Contact Range	Дальность контакта
+Contact	Контакт
+Coords	Координаты	Coordinates
+Copy Inventory	Копировать инвентарь
+Correct Sequence	Порядок действий
+Corrections	Поправки
+Cross	Крест
+Crosshair	Прицел
+Crystal Range	Радиус кристаллов
+CrystalAura	Атака кристаллами	Crystal aura
+Crystals Check	Проверять кристаллы	Check crystals
+Ctrl + Left Click Copy	Ctrl + ЛКМ — копировать	Ctrl + left click to copy
+Ctrl + Middle Click Waypoint	Ctrl + СКМ — метка	Ctrl + middle click for waypoint
+Custom Delay	Своя задержка
+Darkness	Тьма
+Dataset	Набор данных
+Dead Entities	Погибшие существа
+Death	Смерть
+Debug Panel	Панель отладки
+Debug Scale	Масштаб панели
+Debug Sections	Разделы отладки
+Debug Timer	Таймер отладки
+Debug X	Панель по X
+Debug Y	Панель по Y
+Default	По умолчанию
+Delay	Задержка
+Density	Плотность
+Descend Key	Клавиша спуска
+Descend Speed	Скорость спуска
+Diagnostics	Диагностика
+Disable	Отключить
+Distance	Расстояние
+Dot	Точка
+DoubleBreak	Двойная добыча	Double break
+Down Speed	Скорость вниз
+Down	Вниз
+EPearls	Жемчуг Эндера	Ender pearls
+Eating Particles	Частицы еды
+Effects	Эффекты
+Eggs	Яйца
+Elements	Элементы
+Elytra Dist	Дистанция на элитрах	Elytra distance
+Elytra HP	Здоровье на элитрах	Health with elytra
+Elytra Handling	Управление элитрами
+Elytra Predict	Предикт
+ElytraTarget	ElytraTarget	Elytra pursuit
+Enchantment Glint	Блеск зачарований
+Enchantment Table Book	Книга на столе чар
+Entities	Сущности
+Entity Types	Типы сущностей
+Entity	Сущность
+Exploit	Уязвимость
+Extrapolation Limit	Предел прогноза
+Extrapolation	Прогноз движения
+FOV	Угол обзора
+Factor	Множитель
+Factorised	С множителем	Scaled
+Fade	Затухание
+Fade Time	Время затухания
+Fall Check	Проверка падения
+Fall Height	Высота падения
+Falling Blocks	Падающие блоки
+False	Нет
+Fast	Быстрый
+Fast Break	Быстрое разрушение
+Feet	Ноги
+Fill	Заливка
+Fill Opacity	Непрозрачность заливки
+Filled	С заливкой
+Filter	Фильтр
+Fire	Огонь
+Fire Resistance	Огнестойкость
+FireWorks	Фейерверки	Fireworks
+Firework Delay	Задержка ракет
+Firework Explosions	Взрывы фейерверков
+Firework Key	Клавиша запуска ракеты
+First	Первый
+Fix	Исправление
+Fix Delay	Задержка исправления
+Fog	Туман
+Force	Принудительно
+Forward	Вперёд
+Fps	Кадры в секунду	FPS
+Free	Свободный
+Freeze	Заморозка
+Freeze Distance	Дальность заморозки
+Freeze Time	Время заморозки
+Frequency	Частота
+Friend Color	Цвет друзей
+Friend Protection	Защита друзей
+Funsky Auto	Авто для Funsky
+Funsky Mode	Режим Funsky
+GCD Fix	GCD Fix
+Glide	Планирование
+Glow	Свечение
+Glow Radius	Радиус свечения
+Glow Strength	Яркость свечения
+Glowing	Свечение
+Gravity	Гравитация
+Group	Группа
+Gui Background	Фон меню	Menu background
+Hands	Руки
+Head	Голова
+Healing	Исцеление
+Health	Здоровье
+Health Source	Источник здоровья
+Height	Высота
+Height Sep	Разница высот	Height difference
+Held Item Name	Название предмета в руке
+Hit	Удар
+Hold	Удержание
+Hold Distance	Держать дистанцию
+Horizontal	По горизонтали
+Horizontal Offset	Сдвиг по горизонтали
+Horizontal Speed	Скорость по горизонтали
+Hotbar	Панель быстрого доступа
+Human Speed	Скорость Humanize
+Humanize	Естественные движения
+HurtTime	HurtTime	Time since hit
+HvH Target	Таргет	Target
+Hypothesis Count	Число гипотез
+Ignore NPC	Игнорировать NPC
+Ignore Terrain	Игнорировать блоки
+Impulse Delay	Задержка импульса
+In-Wall	Внутри блока	Inside blocks
+Instant Motion	Мгновенное движение
+Interval	Интервал
+Invisibility	Невидимость
+Invisibles	Невидимые игроки	Invisible players
+Item Size	Размер предмета
+Items	Предметы
+Jitter	Дрожание
+Jitter Falloff	Затухание дрожания
+Jump	Прыжок
+Jump By Delay	Прыжок по таймеру	Timed jump
+Jump By Received Hits	Прыжок после удара	Jump after hits
+JumpReset	Сброс прыжком	Jump reset
+Keep Elytra	Оставить элитры
+Keybind	Бинды	Keybinds
+Knockback	Отбрасывание
+Launch Mode	Способ запуска
+Leave	Отход
+Leave Command	Команда выхода
+Leave Dist	Дистанция отхода	Retreat distance
+Left Hand X	Левая рука по X
+Left Hand Y	Левая рука по Y
+Left Hand Z	Левая рука по Z
+Legit	Естественный
+Lethal	Смертельный урон
+Lethal Override	Игнорировать при летальном уроне
+Lifetime	Время жизни
+Limit	Ограничение
+Limit Mode	Режим ограничения
+Line Width	Толщина линии
+Liquid	Жидкость
+Look Key	Клавиша обзора
+Mace Priority	Приоритет булавы
+Material You Shapes	Фигуры Material You
+Max Distance	Макс. расстояние
+Max Eye Spawn Distance	Дальность появления ока
+Max Hits	Макс. ударов
+Max Sample Age Ticks	Срок замера в тактах	Max sample age (ticks)
+Max Self Damage	Макс. урон себе
+Max Thickness	Макс. толщина
+Max Ticks	Макс. тактов
+Maximum	Максимум
+Min Damage	Мин. урон
+Min Damage Gain	Мин. прирост урона
+Min Eye Horizontal Speed	Мин. скорость ока по горизонтали
+Min Hits	Мин. ударов
+Min Ticks	Мин. тактов
+Minimize	Свести к минимуму
+Mining	Добыча
+Mob Effects	Эффекты
+Mobs	Мобы
+Mode	Режим
+Modes	Режимы
+Motion	Движение
+Move Fix	Коррекция движения	Movement correction
+MoveFix	Коррекция движения	Movement correction
+Multi	Несколько
+MultiActions	Одновременные действия	Simultaneous actions
+Multipoint	Несколько точек
+NaN Delay	Задержка NaN
+Naked	Без брони	Unarmored
+Name	Имя
+Nametags	Имена над игроками	Name tags
+Nausea	Тошнота
+Nearest	Ближайшая
+Neuro	Нейросеть
+Neuro Snap	Neuro Snap
+Neuro Snap Ticks	Тики Neuro Snap	Neuro snap duration (ticks)
+Neuro Speed	Скорость Neuro
+New	Новый
+Nickname	Имя игрока
+No Delay	Без задержки
+NoClip	Сквозь блоки	No clip
+NoRot	Без поворота	No rotation
+None	Нет
+Normal	Обычный
+Notification Limit	Лимит уведомлений
+Notification Style	Вид уведомлений
+Notifications	Уведомления
+Off	Выкл.
+Offset	Смещение
+Only Combat	Только в бою
+Only Crits	Только криты	Critical hits only
+Only Friends	Только друзья
+Only Ground	Только на земле	Only on ground
+Only Hotbar	Только с хотбара	Hotbar only
+Only Invisible	Только за экраном
+Only On Attack	Только при атаке
+Only On Ground	Только на земле
+Only While Moving	Только в движении
+Only With Aura	Только с HitAura
+Origin Box	Контур исходной позиции
+Origin Fill	Заливка исходной позиции
+Origin Through Walls	Исходная позиция сквозь стены
+Origin Width	Толщина исходного контура
+Other Players	Другие игроки
+Outline	Контур
+Overlays	Наложения
+Packet	Пакет
+Packets	Пакеты
+Paper Packets	Пакеты Paper
+Parallax	Параллакс
+Particles	Частицы
+Pearl	Жемчуг Эндера
+Ping	Пинг
+Pitch	Наклон
+Place	Установка
+Place Delay	Задержка установки
+Place Range	Дальность установки
+Placing While Breaking	Ставить при разрушении
+Players	Игроки
+Players Only	Только игроки
+Portal	Портал
+Potion Icons	Значки эффектов
+Potions	Зелья
+Powdered Snow	Рыхлый снег	Powder snow
+Predict	Предикт
+Predict Mode	Режим прогноза
+Predict Ticks	Тики предикта	Prediction (ticks)
+Prediction	Прогноз
+Priority	Приоритет
+Pumpkin	Тыква
+Random	Случайный
+Randomization	Случайный разброс
+Range	Дальность
+RayTrace	Проверка наведения	Ray tracing
+Rebreak	Повторное разрушение
+Recast Delay	Задержка повтора
+Refresh	Обновление
+Regeneration	Регенерация
+Release on Actions	Отправлять при действии
+Reload Chunks	Перезагрузить чанки
+Render Best Chunk	Показать лучший чанк
+Render Path	Показать путь
+Render Predict	Показать прогноз	Show prediction
+Render Rays	Показать лучи
+Render Slide Speed	Скорость перемещения подсветки
+Render Top Chunks	Показать лучшие чанки
+Require Same Stronghold Across Throws	Искать одну крепость для всех бросков
+Reset On World Change	Сбрасывать при смене мира
+Resistance	Сопротивление
+Restart	Перезапустить
+Retry	Повторить
+Return Delay	Задержка возврата
+Return Elytra	Вернуть элитры
+Right Click Paste	ПКМ — вставить	Right click to paste
+Right Hand X	Правая рука по X
+Right Hand Y	Правая рука по Y
+Right Hand Z	Правая рука по Z
+Rise Speed	Скорость подъёма
+Rot Speed	Скорость поворота	Rotation speed
+Rotate	Поворачиваться
+Rotation	Поворот
+Rotations	Повороты
+Safe Damage	Безопасный урон
+Safe Walk	Не сходить с края
+Sample	Замер
+Sample Delay Ticks	Интервал замеров в тактах	Sample interval (ticks)
+Scale	Масштаб
+Scoreboard	Табло
+Search Radius	Радиус поиска
+Search Range	Дальность поиска
+Second	Второй
+Select	Выбрать
+Selection	Выбор
+Self	Показывать себя	Show self
+Self 2	К себе 2
+Set Waypoint	Поставить метку
+Show Top Candidates	Показать лучшие варианты
+Shulker Y	Высота шалкера
+Sigma	Сигма
+Sign Text	Текст на табличках
+Signatures	Подписи
+Silent	Скрытый
+Silent Slots	Скрытая смена слота
+Silent Swap	Сайлент свап
+Simple	Простой
+Simple Mode	Простой режим
+Single	Одна
+Size	Размер
+Slider	Ползунок
+Smart	Умный
+Smart Crits	Криты только с пробелом	Smart critical hits
+Smooth	Плавный
+Snap	Резкий
+Sneak	Красться
+Snowballs	Снежки
+Sound Mode	Набор звуков
+Speed	Скорость
+Speed (BPS)	Скорость (блоков/с)
+Speed X	Скорость по X
+Speed XZ	Скорость по XZ
+Speed Y	Скорость по Y
+SplashPotions	Взрывные зелья	Splash potions
+Split Speed	Раздельная скорость
+Spread	Разброс
+Sprint Reset	Сброс спринта
+Spyglass	Подзорная труба
+Stack Direction	Направление списка
+Stack Messages	Объединять сообщения
+StaffList	Список стафа	Staff list
+Step	Шаг
+Steps	По шагам
+Step Dist	Длина шага	Step distance
+Strength	Сила
+Strict	Строгий
+Strict Direction	Строгое направление
+Strong	Сильный
+Stronghold	Крепость
+Supports	Опоры
+Swap	Смена
+Swap Back	Вернуть предмет
+Swap Bypass	Обход при смене
+Swap Key	Клавиша смены
+Swing	Взмах
+Switch	Переключение
+Sync HurtTime	Учитывать время после удара	Sync with damage cooldown
+TP Back	Вернуться	Teleport back
+TP Mode	Способ телепортации	Teleport mode
+TP	Телепорт	Teleport
+Target	Цель
+Target Distance	Расстояние до цели
+Target Mode	Выбор цели
+Target NPCs	Выбирать NPC
+Target Range	Дальность выбора цели
+TargetHUD	Таргет худ	Target info
+Targets	Цели
+Teleport	Телепортация
+Teleport Type	Тип телепортации
+Terrain Damage Gain	Прирост урона от расчистки
+Terrain PacketMine	Расчистка через PacketMine
+Test	Тест
+Test2	Тест 2	Test 2
+Text	Текст
+Third	Третий
+Third Person	От третьего лица
+Threshold	Порог
+Through Walls	Сквозь стены
+Throw Key	Клавиша броска
+Tick Limit	Лимит тактов
+Ticks Counter	Счётчик тактов	Tick counter
+Timeout	Время ожидания
+Title	Заголовок
+Toggle	Переключение
+Totem Animation	Анимация тотема
+Totem Pop	Срабатывание тотема
+Totem Pops	Срабатывания тотемов
+Totems	Тотемы
+Touch	Касание
+Tracking	Отслеживание
+Trail	След
+Trail Glow	Свечение следа
+Trail Lifetime	Время видимости следа
+True	Да
+Turn Speed	Скорость поворота
+Up	Вверх
+Up Speed	Скорость вверх
+Vanilla	Стандартный
+Vault	Перепрыгивание
+Vault Delay	Задержка прыжка
+Vertical Speed	Скорость по вертикали
+Vignette	Виньетка
+Volume	Громкость
+WallCheck	Не бить через стены	Wall check
+Watermark	Ватермарка
+Watermark Parts	Элементы ватермарки
+Weather	Погода
+WhiteList	Белый список	Allowlist
+Width	Ширина
+Wind	Ветер
+Wind Strength	Сила ветра
+WindCharge Vanilla	Обычный заряд ветра	Vanilla wind charge
+World	Мир
+World Border	Граница мира
+XP	Опыт
+Y Offset	Сдвиг по Y
+ms	мс
+s	с
+b	бл.
+b/t	бл./такт
+m	м
+t	т.
+ticks	т.
+Tps	TPS	TPS
+NONE	Нет	None
+The Switch	Переключатель	Switch
+Sel 1	Вариант 1	Option 1
+Sel 2	Вариант 2	Option 2
+Sel 3	Вариант 3	Option 3
+Sel 4	Вариант 4	Option 4
+Gp 1	Группа 1	Group 1
+Gp 2	Группа 2	Group 2
+Gp 3	Группа 3	Group 3
+Force 1	Первый удар сразу	Force first strike
+4.5s	4,5 с	4.5 s
+5s	5 с	5 s
+Angry villager	Недовольный житель
+Block	Блок
+Block marker	Метка блока
+Bubble	Пузырёк
+Sulfur bubbles	Серные пузырьки
+Noxious gas	Ядовитый газ
+Noxious gas cloud	Облако ядовитого газа
+Geyser	Гейзер
+Geyser base	Основание гейзера
+Geyser poof	Выброс гейзера
+Geyser plume	Струя гейзера
+Cloud	Облако
+Copper fire flame	Медное пламя
+Crit	Критический удар	Critical hit
+Damage indicator	Индикатор урона
+Dragon breath	Дыхание дракона
+Dripping lava	Капли лавы
+Falling lava	Падающая лава
+Landing lava	Брызги лавы
+Dripping water	Капли воды
+Falling water	Падающая вода
+Dust	Пыль
+Dust color transition	Переливающаяся пыль
+Effect	Эффект
+Elder guardian	Древний страж
+Enchanted hit	Зачарованный удар
+Enchant	Зачарование
+End rod	Стержень Энда
+Entity effect	Эффект сущности
+Explosion emitter	Источник взрыва
+Explosion	Взрыв
+Gust	Порыв ветра
+Small gust	Слабый порыв ветра
+Gust emitter large	Источник сильного порыва
+Gust emitter small	Источник слабого порыва
+Sonic boom	Звуковой удар
+Falling dust	Падающая пыль
+Firework	Фейерверк
+Fishing	Рыбалка
+Flame	Пламя
+Infested	Заражение
+Cherry leaves	Листья вишни
+Pale oak leaves	Листья бледного дуба
+Red poplar leaves	Красные листья тополя
+Orange poplar leaves	Оранжевые листья тополя
+Yellow poplar leaves	Жёлтые листья тополя
+Tinted leaves	Окрашенные листья
+Sculk soul	Скалковая душа
+Sculk charge	Заряд скалка
+Sculk charge pop	Вспышка скалка
+Soul fire flame	Огонь душ
+Soul	Душа
+Flash	Вспышка
+Happy villager	Довольный житель
+Composter	Компостер
+Heart	Сердце
+Instant effect	Мгновенный эффект
+Item	Предмет
+Vibration	Вибрация
+Pause mob growth	Остановка роста моба
+Reset mob growth	Сброс роста моба
+Item slime	Слизь
+Item cobweb	Паутина
+Item snowball	Снежок
+Large smoke	Густой дым
+Lava	Лава
+Mycelium	Мицелий
+Note	Нота
+Poof	Клубок дыма
+Rain	Дождь
+Smoke	Дым
+White smoke	Белый дым
+Sneeze	Чихание
+Spit	Плевок
+Squid ink	Чернила спрута
+Sweep attack	Разящий удар
+Totem of undying	Тотем бессмертия
+Underwater	Под водой
+Splash	Всплеск
+Witch	Ведьма
+Bubble pop	Лопнувший пузырёк
+Current down	Нисходящий поток
+Bubble column up	Восходящий поток пузырьков
+Nautilus	Наутилус
+Dolphin	Дельфин
+Campfire cosy smoke	Дым костра
+Campfire signal smoke	Сигнальный дым
+Dripping honey	Капли мёда
+Falling honey	Падающий мёд
+Landing honey	Брызги мёда
+Falling nectar	Капли нектара
+Falling spore blossom	Падающие споры
+Ash	Пепел
+Crimson spore	Багровые споры
+Warped spore	Искажённые споры
+Spore blossom air	Споры в воздухе
+Dripping obsidian tear	Слёзы обсидиана
+Falling obsidian tear	Падающие слёзы обсидиана
+Landing obsidian tear	Брызги слёз обсидиана
+Reverse portal	Обратный портал
+White ash	Белый пепел
+Small flame	Малое пламя
+Snowflake	Снежинка
+Dripping dripstone lava	Капли лавы с капельника
+Falling dripstone lava	Падающая лава с капельника
+Dripping dripstone water	Капли воды с капельника
+Falling dripstone water	Падающая вода с капельника
+Glow squid ink	Чернила светящегося спрута
+Wax on	Нанесение воска
+Wax off	Снятие воска
+Electric spark	Электрическая искра
+Scrape	Соскабливание
+Shriek	Визг
+Egg crack	Трещина на яйце
+Dust plume	Облако пыли
+Trial spawner detection	Обнаружение игрока в испытании
+Trial spawner detection ominous	Обнаружение игрока в зловещем испытании
+Vault connection	Связь с хранилищем
+Dust pillar	Столб пыли
+Ominous spawning	Зловещее появление
+Raid omen	Предвестие набега
+Trial omen	Предвестие испытания
+Block crumble	Крошение блока
+Firefly	Светлячок
+Sulfur cube goo	Слизь серного куба
+Sign	Табличка
+Hanging sign	Подвесная табличка
+Mob spawner	Рассадник монстров
+Skull	Череп
+Banner	Флаг
+Brushable block	Блок для очистки кистью
+Sound pitch	Высота звука	Pitch
+HUD	Интерфейс
+Grim NaN	Grim NaN
+Totem counter	Счетчик тотемов
+Telly	Telly
+Surround	Блоки вокруг цели	Surrounding blocks
+HUD.RayTrace	Показывать при наведении	Ray tracing
+HUD.Target	Таргет худ	Target

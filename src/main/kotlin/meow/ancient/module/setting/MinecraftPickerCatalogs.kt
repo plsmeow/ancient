@@ -2,7 +2,9 @@ package meow.ancient.module.setting
 
 import meow.ancient.client.extensions.mc
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.network.chat.Component
+import meow.ancient.client.i18n.Language
+import meow.ancient.client.i18n.tr
+import net.minecraft.client.resources.language.ClientLanguage
 import net.minecraft.core.Registry
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
@@ -14,6 +16,17 @@ import net.minecraft.world.item.SpawnEggItem
 import net.minecraft.world.level.block.Block
 
 object MinecraftPickerCatalogs {
+    // Use the menu language without changing Minecraft's global language.
+    private val translations = Language.entries.associateWith { language ->
+        lazy {
+            val locales = if (language == Language.RU) listOf("en_us", "ru_ru") else listOf("en_us")
+            ClientLanguage.loadFrom(mc.resourceManager, locales, false)
+        }
+    }
+
+    private fun translated(key: String, fallback: String) =
+        translations.getValue(Language.current).value.getOrDefault(key, fallback)
+
     // At the title screen registry IDs exist, but item components are only bound in a world.
     private class WorldPreview(factory: () -> PickerPreview?) : PickerPreview {
         private val preview by lazy(factory)
@@ -30,11 +43,11 @@ object MinecraftPickerCatalogs {
             }
         }
 
-    val items: PickerCatalog<Item> = registry("Items", BuiltInRegistries.ITEM, { Component.translatable(it.descriptionId).string }) { item, _ ->
+    val items: PickerCatalog<Item> = registry("Items", BuiltInRegistries.ITEM, { translated(it.descriptionId, it.descriptionId) }) { item, _ ->
         if (item === Items.AIR) null else PickerPreview.Item(item.defaultInstance)
     }
 
-    val blocks: PickerCatalog<Block> = registry("Blocks", BuiltInRegistries.BLOCK, { it.name.string }) { block, id ->
+    val blocks: PickerCatalog<Block> = registry("Blocks", BuiltInRegistries.BLOCK, { translated(it.descriptionId, it.name.string) }) { block, id ->
         val item = block.asItem()
         if (item !== Items.AIR) PickerPreview.Item(item.defaultInstance)
         else when (id.path) {
@@ -46,7 +59,7 @@ object MinecraftPickerCatalogs {
         }
     }
 
-    val entities: PickerCatalog<EntityType<*>> = registry("Entity Types", BuiltInRegistries.ENTITY_TYPE, { it.description.string }) { type, id ->
+    val entities: PickerCatalog<EntityType<*>> = registry("Entity Types", BuiltInRegistries.ENTITY_TYPE, { translated(it.descriptionId, it.description.string) }) { type, id ->
         val egg = SpawnEggItem.byId(type).orElse(null)
         if (egg != null) PickerPreview.Item(egg.value().defaultInstance)
         else {
@@ -68,19 +81,26 @@ object MinecraftPickerCatalogs {
         }
     }
 
-    val effects: PickerCatalog<MobEffect> = registry("Mob Effects", BuiltInRegistries.MOB_EFFECT, { it.displayName.string }) { _, id ->
+    val effects: PickerCatalog<MobEffect> = registry("Mob Effects", BuiltInRegistries.MOB_EFFECT, { translated(it.descriptionId, it.displayName.string) }) { _, id ->
         PickerPreview.Sprite(Identifier.fromNamespaceAndPath(id.namespace, "mob_effect/${id.path}"))
     }
 
     val particles: PickerCatalog<net.minecraft.core.particles.ParticleType<*>> = registry(
         "Particles",
         BuiltInRegistries.PARTICLE_TYPE,
-        { type -> (BuiltInRegistries.PARTICLE_TYPE.getKey(type)?.path ?: "particle").replace('_', ' ').replaceFirstChar { it.uppercase() } }
+        { type ->
+            val path = BuiltInRegistries.PARTICLE_TYPE.getKey(type)?.path ?: "particle"
+            tr(path.replace('_', ' ').replaceFirstChar { it.uppercase() })
+        }
     ) { _, _ -> null }
 
     val blockEntities: PickerCatalog<net.minecraft.world.level.block.entity.BlockEntityType<*>> = registry(
         "Block Entities",
         BuiltInRegistries.BLOCK_ENTITY_TYPE,
-        { type -> (BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type)?.path ?: "block_entity").replace('_', ' ').replaceFirstChar { it.uppercase() } }
+        { type ->
+            val id = checkNotNull(BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type))
+            val fallback = tr(id.path.replace('_', ' ').replaceFirstChar { it.uppercase() })
+            translated("block.${id.namespace}.${id.path}", fallback)
+        }
     ) { _, _ -> null }
 }

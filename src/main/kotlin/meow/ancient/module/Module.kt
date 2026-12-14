@@ -73,6 +73,7 @@ open class Module(
 
     fun <T : Setting<*>> register(setting: T): T {
         if (!settings.contains(setting)) {
+            setting.moduleName = name
             settings.add(setting)
         }
         return setting

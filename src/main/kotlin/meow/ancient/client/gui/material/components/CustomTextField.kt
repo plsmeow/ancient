@@ -1,5 +1,6 @@
 package meow.ancient.client.gui.material.components
 
+import meow.ancient.client.i18n.tr
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.AnimFloat
@@ -138,7 +139,7 @@ class CustomTextField(
                 val right = advances[maxOf(anchor, cursor)]
                 RenderUtils.rect(matrix, textX + left, textY - 1f, right - left, size + 3f, palette.primary.with(a = 72), rectPipeline)
             }
-            Fonts.google_sans_regular.drawString(matrix, if (text.isEmpty()) hint else text, if (text.isEmpty()) x + 7f else textX, textY, size, if (text.isEmpty()) palette.onSurfaceVariant else palette.onSurface, false, textPipeline)
+            Fonts.google_sans_regular.drawString(matrix, if (text.isEmpty()) tr(hint) else text, if (text.isEmpty()) x + 7f else textX, textY, size, if (text.isEmpty()) palette.onSurfaceVariant else palette.onSurface, false, textPipeline)
             val elapsed = (System.nanoTime() - blinkStart) / 1_000_000_000.0
             if (isFocused && (elapsed % 1.0 < 0.6 || typing > 0.1f)) {
                 RenderUtils.rect(matrix, textX + caret, textY - 1f, 1f, size + 3f, palette.primary, rectPipeline)
