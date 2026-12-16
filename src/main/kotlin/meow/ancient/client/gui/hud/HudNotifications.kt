@@ -20,7 +20,8 @@ class HudNotifications {
         var createdAt = 0L
         var width = 0f
         var remaining = 1f
-        val opacity = AnimFloat(speed = 18f)
+        val motion = HudMotion()
+        var fresh = true
         val position = AnimFloat(speed = 18f)
 
         fun prepare(title: String, detail: String, text: String, enabled: Boolean, preview: Boolean, createdAt: Long) {
@@ -36,7 +37,8 @@ class HudNotifications {
                 Fonts.google_sans_regular.width(detail, DETAIL_SIZE)
             ) + TEXT_X + PADDING
             remaining = 1f
-            opacity.setImmediate(0f)
+            motion.reset()
+            fresh = true
             position.setImmediate(0f)
         }
 
@@ -99,11 +101,8 @@ class HudNotifications {
         while (i < count) {
             val entry = entries[i]
             val age = (now - entry.createdAt).coerceAtLeast(0L)
-            val exiting = age >= HUD_NOTIFICATION_LIFETIME_NANOS - EXIT_NANOS
-            entry.opacity.update(if (exiting) 0f else 1f, dt, if (exiting) 12f else 18f)
             entry.remaining = (1.0 - age.toDouble() / HUD_NOTIFICATION_LIFETIME_NANOS).toFloat().coerceIn(0f, 1f)
-            if (age >= HUD_NOTIFICATION_LIFETIME_NANOS && entry.opacity.value < 0.04f ||
-                age >= HUD_NOTIFICATION_LIFETIME_NANOS + 100_000_000L) {
+            if (age >= HUD_NOTIFICATION_LIFETIME_NANOS) {
                 remove(i)
             } else {
                 i++
@@ -115,31 +114,38 @@ class HudNotifications {
             if (count == this.limit) remove(0)
             entries[count].prepare(message.name, message.detail, message.text,
                 message.enabled, false, message.createdAt)
-            entries[count].opacity.update(1f, dt)
             count++
         }
-        exampleVisible = preview && count < this.limit
-        if (exampleVisible) {
-            if (!examplePrepared) {
-                example.prepare("Preview", "Enabled", "Preview · Enabled", true, true, now)
-                examplePrepared = true
-            }
-            example.opacity.update(1f, dt)
-            example.position.update(0f, dt)
-        } else {
-            example.opacity.setImmediate(0f)
+        val showExample = preview && count < this.limit
+        if (showExample && !examplePrepared) {
+            example.prepare("Preview", "Enabled", "Preview · Enabled", true, true, now)
+            examplePrepared = true
+        }
+        example.motion.update(showExample, dt, if (showExample) ENTER_SECONDS else 0.18f)
+        exampleVisible = count < this.limit && (showExample || example.motion.alpha > 0f)
+        if (!exampleVisible) {
+            example.motion.reset()
             examplePrepared = false
         }
         width = 0f
         height = 0f
-        i = 0
-        while (i < count) {
-            val entry = entries[i]
-            val slot = count - 1 - i + if (exampleVisible) 1 else 0
-            entry.position.update(slot * stackStep, dt)
+        var minimumOffset = if (exampleVisible) example.motion.alpha * stackStep else 0f
+        for (index in count - 1 downTo 0) {
+            val entry = entries[index]
+            val slot = count - 1 - index
+            val exiting = now - entry.createdAt >= HUD_NOTIFICATION_LIFETIME_NANOS - EXIT_NANOS
+            entry.motion.update(!exiting, dt, if (exiting) EXIT_NANOS * 1e-9f else ENTER_SECONDS,
+                minOf(slot, 4) * 0.035f)
+            val target = (slot + if (exampleVisible) 1 else 0) * stackStep
+            // A burst starts in separate slots. Only older messages need to move out of the way.
+            if (entry.fresh) entry.position.setImmediate(target)
+            else if (entry.position.update(target, dt, 22f) < minimumOffset) {
+                entry.position.setImmediate(minimumOffset)
+            }
+            minimumOffset = entry.position.value + entry.motion.alpha * stackStep
+            entry.fresh = false
             width = maxOf(width, if (compact) entry.compactWidth else entry.width + HORIZONTAL_SLIDE)
             height = maxOf(height, entry.position.value + cardHeight)
-            i++
         }
         if (exampleVisible) {
             width = maxOf(width, if (compact) example.compactWidth else example.width + HORIZONTAL_SLIDE)
@@ -149,39 +155,36 @@ class HudNotifications {
 
     fun draw(matrix: Matrix4f, x: Float, y: Float, scale: Float, alignment: HudAlignment) {
         if (RenderUtils.currentGraphics == null || scale <= 0f) return
-        var i = 0
-        while (i < count) {
-            drawToast(matrix, entries[i], x, y, scale, alignment)
-            i++
+        for (index in 0 until count) {
+            drawToast(matrix, entries[index], x, y, scale, alignment)
         }
         if (exampleVisible) drawToast(matrix, example, x, y, scale, alignment)
     }
 
     private fun drawToast(matrix: Matrix4f, entry: Toast, x: Float, y: Float, scale: Float, alignment: HudAlignment) {
-        val alpha = entry.opacity.value
+        val alpha = entry.motion.alpha
         if (alpha <= 0.001f) return
+        val away = entry.motion.away
+        val pivot = alignment.pivot
+        val toastWidth = if (compact) entry.compactWidth else entry.width
+        val toastScale = scale * (1f - 0.12f * away)
+        val drawWidth = toastWidth * toastScale
+        val slide = (1f - 2f * pivot) * HORIZONTAL_SLIDE * away
+        val drawX = x + (width * scale - drawWidth) * pivot + slide * scale
+        val offset = if (upward) height - cardHeight - entry.position.value else entry.position.value
+        val lift = if (upward) ENTRY_SLIDE else -ENTRY_SLIDE
+        val drawY = y + (offset + lift * away) * scale + cardHeight * (scale - toastScale) * 0.5f
+        if (compact) drawCompact(matrix, entry, drawX, drawY, toastScale, alpha)
+        else drawFull(matrix, entry, drawX, drawY, toastScale, alpha)
+    }
+
+    private fun drawFull(matrix: Matrix4f, entry: Toast, drawX: Float, drawY: Float, scale: Float, alpha: Float) {
         val palette = M3Theme.current
         val accent = when {
             entry.preview -> palette.tertiary
             entry.enabled -> palette.primary
             else -> palette.secondary
         }
-        if (compact) {
-            drawCompact(matrix, entry, x, y, scale, alignment, alpha)
-            return
-        }
-        val rowOffset = when (alignment) {
-            HudAlignment.CENTER -> (width - entry.width) * 0.5f
-            HudAlignment.RIGHT -> width - entry.width
-            else -> 0f
-        }
-        val slideDirection = when (alignment) {
-            HudAlignment.RIGHT -> -1f
-            HudAlignment.CENTER -> 0f
-            else -> 1f
-        }
-        val drawX = x + (rowOffset + (1f - alpha) * HORIZONTAL_SLIDE * slideDirection) * scale
-        val drawY = y + rowY(entry, alpha) * scale
         val drawWidth = entry.width * scale
         RenderUtils.hudBackground(matrix, drawX, drawY, drawWidth, CARD_HEIGHT * scale,
             palette.surfaceContainerLow.alpha(if (HudModule.blur) 140 else 255), 4f * scale, opacity = alpha)
@@ -202,26 +205,13 @@ class HudNotifications {
         }
     }
 
-    private fun rowY(entry: Toast, alpha: Float): Float {
-        val offset = if (upward) height - cardHeight - entry.position.value else entry.position.value
-        return offset + (1f - alpha) * ENTRY_SLIDE * if (upward) 1f else -1f
-    }
-
-    private fun drawCompact(matrix: Matrix4f, entry: Toast, x: Float, y: Float, scale: Float,
-                            alignment: HudAlignment, alpha: Float) {
+    private fun drawCompact(matrix: Matrix4f, entry: Toast, drawX: Float, drawY: Float, scale: Float, alpha: Float) {
         val palette = M3Theme.current
         val accent = when {
             entry.preview -> palette.tertiary
             entry.enabled -> palette.primary
             else -> palette.secondary
         }
-        val rowOffset = when (alignment) {
-            HudAlignment.CENTER -> (width - entry.compactWidth) * 0.5f
-            HudAlignment.RIGHT -> width - entry.compactWidth
-            else -> 0f
-        }
-        val drawX = x + rowOffset * scale
-        val drawY = y + rowY(entry, alpha) * scale
         val drawWidth = entry.compactWidth * scale
         RenderUtils.hudBackground(matrix, drawX, drawY, drawWidth, COMPACT_HEIGHT * scale,
             palette.surfaceContainerLow.alpha(if (HudModule.blur) 140 else 255), 4f * scale, opacity = alpha)
@@ -249,7 +239,7 @@ class HudNotifications {
         count = 0
         exampleVisible = false
         examplePrepared = false
-        example.opacity.setImmediate(0f)
+        example.motion.reset()
         width = 0f
         height = 0f
     }
@@ -269,7 +259,8 @@ class HudNotifications {
         const val MAX_COMPACT_WIDTH = 240f
         const val MAX_CARD_WIDTH = 152f
         const val HORIZONTAL_SLIDE = 8f
-        const val ENTRY_SLIDE = 3f
+        const val ENTRY_SLIDE = 10f
+        const val ENTER_SECONDS = 0.36f
         const val EXIT_NANOS = 300_000_000L
     }
 }

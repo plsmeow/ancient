@@ -8,7 +8,6 @@ import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.module.Module
 import meow.ancient.module.setting.EnumSetting
 import meow.ancient.module.setting.NumberSetting
-import meow.ancient.module.setting.Setting
 import net.minecraft.client.gui.screens.ChatScreen
 import org.lwjgl.sdl.SDLMouse
 import kotlin.math.abs
@@ -46,7 +45,7 @@ class HudDrag internal constructor(
     val element: HudElement,
     internal val positionX: NumberSetting,
     internal val positionY: NumberSetting,
-    internal val alignmentSetting: EnumSetting<HudAlignment>,
+    internal val alignmentSetting: EnumSetting<HudAlignment>?,
     internal val anchorSide: EnumSetting<HudAlignment>,
     internal val dockX: HudDockSettings,
     internal val dockY: HudDockSettings
@@ -65,8 +64,10 @@ class HudDrag internal constructor(
     internal var previousVerticalOffset = 0f
     internal val verticalOffset: Float get() = (height - referenceHeight) * verticalAnchor
 
+    internal val alignmentMode: HudAlignment get() = alignmentSetting?.value ?: HudAlignment.AUTO
+
     val alignment: HudAlignment
-        get() = if (alignmentSetting.value != HudAlignment.AUTO) alignmentSetting.value
+        get() = if (alignmentMode != HudAlignment.AUTO) alignmentMode
             else anchorSide.value.takeUnless { it == HudAlignment.AUTO } ?: HudAlignment.LEFT
     val x: Float get() = animatedX.value
     val y: Float get() = animatedY.value
@@ -88,7 +89,7 @@ class HudDragController(private val module: Module) {
             element,
             module.number("HUD ${element.name} X", -1.0, -1.0, 1.0, 0.0, 6, isVisible = { false }),
             module.number("HUD ${element.name} Y", -1.0, -1.0, 1.0, 0.0, 6, isVisible = { false }),
-            module.enum("${element.name.replace('_', ' ')} Alignment", HudAlignment.AUTO,
+            if (element == HudElement.NOTIFICATIONS) null else module.enum("${element.name.replace('_', ' ')} Alignment", HudAlignment.AUTO,
                 nameMapper = { it.name.lowercase().replaceFirstChar(Char::titlecase) }, isVisible = { false }),
             module.enum("HUD ${element.name} Anchor Side", HudAlignment.AUTO, isVisible = { false }),
             HudDockSettings(module, element, "X"),
@@ -118,7 +119,7 @@ class HudDragController(private val module: Module) {
 
     init {
         for (drag in drags) {
-            drag.alignmentSetting.addListener { choice ->
+            drag.alignmentSetting?.addListener { choice ->
                 if (drag.initialized && screenWidth > 0f) {
                     drag.dockX.reset()
                     drag.anchorSide.set(if (choice == HudAlignment.AUTO) automaticAlignment(drag.desiredX, drag.width) else choice)
@@ -129,8 +130,6 @@ class HudDragController(private val module: Module) {
     }
 
     val isDragging: Boolean get() = active != null
-
-    fun alignmentSetting(element: HudElement): Setting<*> = drags[element.ordinal].alignmentSetting
 
     fun prepareConfigLoad() {
         HudSettingsPopup.close()
@@ -199,7 +198,7 @@ class HudDragController(private val module: Module) {
         if (drag.visible && drag.anchorSide.value == HudAlignment.AUTO && screenWidth > 0f) {
             val legacyX = if (drag.positionX.value >= 0.0) (drag.positionX.value * maxX).toFloat()
                 else defaultX.coerceIn(0f, maxX)
-            val choice = drag.alignmentSetting.value
+            val choice = drag.alignmentMode
             drag.anchorSide.set(if (choice == HudAlignment.AUTO) automaticAlignment(legacyX, drag.width) else choice)
             drag.desiredX = legacyX
             storeAnchor(drag)
@@ -209,6 +208,14 @@ class HudDragController(private val module: Module) {
                 (drag.positionX.value * screenWidth - drag.width * anchorFraction(drag.alignment)).toFloat().coerceIn(0f, maxX)
             } else {
                 defaultX.coerceIn(0f, maxX)
+            }
+            // Convert an old manual notification anchor without moving the card.
+            if (drag.element == HudElement.NOTIFICATIONS && drag.visible && !drag.initialized && screenWidth > 0f) {
+                val side = automaticAlignment(drag.desiredX, drag.width)
+                if (side != drag.anchorSide.value) {
+                    drag.anchorSide.set(side)
+                    storeAnchor(drag)
+                }
             }
             drag.desiredY = if (drag.positionY.value >= 0.0) {
                 ((drag.positionY.value * (screenHeight - drag.referenceHeight).coerceAtLeast(0f)).toFloat() -
@@ -401,7 +408,7 @@ class HudDragController(private val module: Module) {
             snapX?.let { drag.desiredX = it.position }
             snapY?.let { drag.desiredY = it.position }
         }
-        if (moved && drag.alignmentSetting.value == HudAlignment.AUTO) {
+        if (moved && drag.alignmentMode == HudAlignment.AUTO) {
             drag.anchorSide.set(automaticAlignment(drag.desiredX, drag.width))
         }
     }
@@ -419,7 +426,7 @@ class HudDragController(private val module: Module) {
         moved = false
         drag.dockX.store(finalSnapX)
         drag.dockY.store(finalSnapY)
-        if (drag.alignmentSetting.value == HudAlignment.AUTO) drag.anchorSide.set(automaticAlignment(drag.desiredX, drag.width))
+        if (drag.alignmentMode == HudAlignment.AUTO) drag.anchorSide.set(automaticAlignment(drag.desiredX, drag.width))
         storeAnchor(drag)
         val referenceRange = (screenHeight - drag.referenceHeight).coerceAtLeast(0f)
         if (referenceRange > 0f) drag.positionY.set(((drag.desiredY + drag.verticalOffset) / referenceRange)

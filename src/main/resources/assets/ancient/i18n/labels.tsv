@@ -212,11 +212,10 @@ Eating Particles	Частицы еды
 Effects	Эффекты
 Eggs	Яйца
 Elements	Элементы
-Elytra Dist	Дистанция на элитрах	Elytra distance
 Elytra HP	Здоровье на элитрах	Health with elytra
 Elytra Handling	Управление элитрами
 Elytra Predict	Предикт
-ElytraTarget	ElytraTarget	Elytra pursuit
+ElytraTarget	ElytraTarget	ElytraTarget
 Enchantment Glint	Блеск зачарований
 Enchantment Table Book	Книга на столе чар
 Entities	Сущности
@@ -352,7 +351,7 @@ Motion	Движение
 Move Fix	Коррекция движения	Movement correction
 MoveFix	Коррекция движения	Movement correction
 Multi	Несколько
-MultiActions	Одновременные действия	Simultaneous actions
+MultiActions	MultiActions	MultiActions
 Multipoint	Несколько точек
 NaN Delay	Задержка NaN
 Naked	Без брони	Unarmored
@@ -381,6 +380,7 @@ Only Crits	Только криты	Critical hits only
 Only Friends	Только друзья
 Only Ground	Только на земле	Only on ground
 Only Hotbar	Только с хотбара	Hotbar only
+Only in F5	Только в F5
 Only Invisible	Только за экраном
 Only On Attack	Только при атаке
 Only On Ground	Только на земле

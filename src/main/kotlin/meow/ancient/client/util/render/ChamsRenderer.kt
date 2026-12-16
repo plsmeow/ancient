@@ -36,11 +36,8 @@ object ChamsRenderer {
     private val handsStorage = SubmitNodeStorage()
     private val worldCollectors = IdentityHashMap<SubmitNodeCollector, ChamsSubmitNodeCollector>()
     private val handsCollectors = IdentityHashMap<SubmitNodeCollector, ChamsSubmitNodeCollector>()
-    private val worldModelView = Matrix4f()
-    private var worldProjection: GpuBufferSlice? = null
-    private var worldProjectionType = ProjectionType.PERSPECTIVE
-    private var worldCaptured = false
-    private var handsCaptured = false
+    private val worldMatrices = MaskMatrices()
+    private val handsMatrices = MaskMatrices()
     private var maskTarget: TextureTarget? = null
     private var glowTargetA: TextureTarget? = null
     private var glowTargetB: TextureTarget? = null
@@ -54,51 +51,63 @@ object ChamsRenderer {
     fun beginFrame() {
         clearStorage(worldStorage)
         clearStorage(handsStorage)
-        worldCaptured = false
-        handsCaptured = false
-        worldProjection = null
+        worldMatrices.reset()
+        handsMatrices.reset()
     }
 
     fun wrapWorld(collector: SubmitNodeCollector): SubmitNodeCollector {
-        if (!worldCaptured) {
-            worldModelView.set(RenderSystem.getModelViewStack())
-            worldProjection = RenderSystem.getProjectionMatrixBuffer()
-            worldProjectionType = RenderSystem.getProjectionType()
-            worldCaptured = true
-        }
+        worldMatrices.capture()
         return worldCollectors[collector] ?: ChamsSubmitNodeCollector(collector, worldStorage).also {
             worldCollectors[collector] = it
         }
     }
 
     fun wrapHands(collector: SubmitNodeCollector): SubmitNodeCollector {
-        handsCaptured = true
+        handsMatrices.capture()
         return handsCollectors[collector] ?: ChamsSubmitNodeCollector(collector, handsStorage).also {
             handsCollectors[collector] = it
         }
     }
 
     fun renderWorld() {
-        if (!worldCaptured || !ChamsModule.isEnabled()) return
-        worldCaptured = false
-        val projection = worldProjection ?: return
-        val modelView = RenderSystem.getModelViewStack()
-        RenderSystem.backupProjectionMatrix()
-        modelView.pushMatrix()
-        try {
-            modelView.set(worldModelView)
-            RenderSystem.setProjectionMatrix(projection, worldProjectionType)
-            renderMask(worldStorage)
-        } finally {
-            modelView.popMatrix()
-            RenderSystem.restoreProjectionMatrix()
-        }
+        if (ChamsModule.isEnabled()) worldMatrices.render(worldStorage)
     }
 
     fun renderHands() {
-        if (!handsCaptured || !ChamsModule.shouldRenderHands()) return
-        handsCaptured = false
-        renderMask(handsStorage)
+        if (ChamsModule.shouldRenderHands()) handsMatrices.render(handsStorage)
+    }
+
+    private class MaskMatrices {
+        private val modelView = Matrix4f()
+        private var projection: GpuBufferSlice? = null
+        private var projectionType = ProjectionType.PERSPECTIVE
+
+        fun reset() {
+            projection = null
+        }
+
+        fun capture() {
+            if (projection != null) return
+            modelView.set(RenderSystem.getModelViewStack())
+            projection = RenderSystem.getProjectionMatrixBuffer()
+            projectionType = RenderSystem.getProjectionType()
+        }
+
+        fun render(storage: SubmitNodeStorage) {
+            val capturedProjection = projection ?: return
+            reset()
+            val stack = RenderSystem.getModelViewStack()
+            RenderSystem.backupProjectionMatrix()
+            stack.pushMatrix()
+            try {
+                stack.set(modelView)
+                RenderSystem.setProjectionMatrix(capturedProjection, projectionType)
+                renderMask(storage)
+            } finally {
+                stack.popMatrix()
+                RenderSystem.restoreProjectionMatrix()
+            }
+        }
     }
 
     private fun renderMask(storage: SubmitNodeStorage) {

@@ -7,6 +7,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.injection.Redirect;
 import meow.ancient.module.modules.render.CameraTweaksModule;
+import meow.ancient.module.modules.render.SmoothCameraModule;
 import meow.ancient.module.modules.render.FreeCameraModule;
 import meow.ancient.module.modules.render.FreeLookModule;
 import net.minecraft.client.CameraType;
@@ -35,30 +36,35 @@ public abstract class MixinCamera {
     @Inject(method = "alignWithEntity", at = @At("TAIL"))
     private void onAlignWithEntityTail(float partialTicks, CallbackInfo ci) {
         if (FreeCameraModule.INSTANCE.isEnabled()) {
+            SmoothCameraModule.INSTANCE.reset();
             this.setRotation(FreeCameraModule.INSTANCE.getYaw(partialTicks), FreeCameraModule.INSTANCE.getPitch(partialTicks));
             this.setPosition(FreeCameraModule.INSTANCE.getX(partialTicks), FreeCameraModule.INSTANCE.getY(partialTicks), FreeCameraModule.INSTANCE.getZ(partialTicks));
             this.detached = true;
             return;
         }
-        if (FreeLookModule.INSTANCE.isActive()) {
-            float yaw = FreeLookModule.INSTANCE.getYaw(partialTicks);
-            float pitch = FreeLookModule.INSTANCE.getPitch(partialTicks);
-            if (Minecraft.getInstance().options.getCameraType() == CameraType.THIRD_PERSON_FRONT) {
-                yaw += 180.0f;
-                pitch = -pitch;
+        if (!this.detached) {
+            SmoothCameraModule.INSTANCE.reset();
+            if (FreeLookModule.INSTANCE.isActive()) {
+                ancient$applyFreeLookRotation(partialTicks);
             }
-            this.setRotation(yaw, pitch);
         }
     }
 
     @Inject(method = "alignWithEntity", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Camera;getMaxZoom(F)F"))
-    private void onFreeLookBeforeOffset(float partialTicks, CallbackInfo ci) {
-        ancient$applyFreeLookRotation(partialTicks);
+    private void onBeforeCameraOffset(float partialTicks, CallbackInfo ci) {
+        if (FreeCameraModule.INSTANCE.isEnabled()) return;
+        SmoothCameraModule smooth = SmoothCameraModule.INSTANCE;
+        if (FreeLookModule.INSTANCE.isActive()) {
+            ancient$applyFreeLookRotation(smooth.isEnabled() ? 1.0f : partialTicks);
+        }
+        if (!smooth.isEnabled()) return;
+        smooth.update((Camera) (Object) this);
+        this.setPosition(smooth.getX(), smooth.getY(), smooth.getZ());
+        this.setRotation(smooth.getYaw(), smooth.getPitch());
     }
 
     @Unique
     private void ancient$applyFreeLookRotation(float partialTicks) {
-        if (!FreeLookModule.INSTANCE.isActive()) return;
         float yaw = FreeLookModule.INSTANCE.getYaw(partialTicks);
         float pitch = FreeLookModule.INSTANCE.getPitch(partialTicks);
         if (Minecraft.getInstance().options.getCameraType() == CameraType.THIRD_PERSON_FRONT) {

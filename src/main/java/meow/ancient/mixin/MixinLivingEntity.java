@@ -37,7 +37,7 @@ public class MixinLivingEntity {
                 Vec3 bounded = ElytraBoosterModule.INSTANCE.getGrimMovement(player, cir.getReturnValue());
                 if (bounded != null) cir.setReturnValue(bounded);
             }
-            Vec3 adjusted = ElytraMotionModule.INSTANCE.adjust(player, cir.getReturnValue());
+            Vec3 adjusted = ElytraMotionModule.INSTANCE.adjust(player);
             if (adjusted != null) cir.setReturnValue(adjusted);
         }
     }

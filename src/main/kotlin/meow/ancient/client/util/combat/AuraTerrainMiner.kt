@@ -3,7 +3,6 @@ package meow.ancient.client.util.combat
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.action.ActionCoordinator
-import meow.ancient.client.util.inventory.InventoryUtil
 import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.event.EventManager
@@ -25,8 +24,9 @@ import net.minecraft.network.protocol.game.ClientboundUpdateAttributesPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket
 import net.minecraft.network.protocol.game.ServerboundPunchPacket
 import net.minecraft.world.InteractionHand
-import net.minecraft.world.entity.ai.attributes.Attributes
 import net.minecraft.world.entity.ai.attributes.Attribute
+import net.minecraft.world.entity.ai.attributes.Attributes
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.level.block.state.BlockState
 import net.minecraft.world.phys.AABB
@@ -63,9 +63,10 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
     private var abort: Target? = null
     private var sending: Packet<*>? = null
     private var accepted = false
-    private val toolSpeeds = HashMap<Pair<BlockState, Int>, Float>()
+    private val toolSpeeds = HashMap<BlockState, FloatArray>()
     val active get() = target != null
     val position get() = target?.pos
+    internal val holdsDestroyChannel get() = target?.let(::needsAbort) == true || abort?.current() == true
     val progress: Float get() = target?.let {
         when {
             it.confirmed || it.stopTick > 0 || it.progress.phase == PacketMineProgress.Phase.CONFIRM -> 1f
@@ -91,8 +92,7 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
         val state = level.getBlockState(pos)
         val slot = toolSlot(player, state, pos)
         if (slot < 0) return Int.MAX_VALUE
-        val tool = player.inventory.getItem(slot)
-        val delta = toolProgress(player, state, pos, tool)
+        val delta = cachedToolProgress(player, state, pos, slot)
         return if (delta > 0f) ceil(1.0 / delta).toInt().coerceAtLeast(1) else Int.MAX_VALUE
     }
 
@@ -106,10 +106,36 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
             attribute(Attributes.MINING_EFFICIENCY), attribute(Attributes.BLOCK_BREAK_SPEED))
     }
 
+    private fun cachedToolProgress(player: LocalPlayer, state: BlockState, pos: BlockPos, slot: Int): Float {
+        val speeds = toolSpeeds.getOrPut(state) { FloatArray(9) { Float.NaN } }
+        return speeds[slot].takeUnless { it.isNaN() }
+            ?: toolProgress(player, state, pos, player.inventory.getItem(slot)).also { speeds[slot] = it }
+    }
+
     companion object {
         private var vanillaDepth = 0
+        private var visibleMiningTool: ItemStack? = null
         private fun terrainHardness(hardness: Float) = hardness.isFinite() && hardness in 0f..3f
         @JvmStatic fun isVanillaCall() = vanillaDepth > 0
+
+        @JvmStatic
+        fun vanillaMiningAttribute(player: Player, attribute: Holder<Attribute>): Double {
+            val visibleTool = visibleMiningTool
+            if (visibleTool == null || player !== mc.player) return player.getAttributeValue(attribute)
+            val actual = player.getAttribute(attribute) ?: return attribute.value().defaultValue
+            return PacketMineToolSpeed.attributeValue(actual, attribute, visibleTool, player.mainHandItem)
+        }
+
+        private fun continueSilently(player: LocalPlayer, pos: BlockPos, direction: Direction): Boolean {
+            val gameMode = mc.gameMode ?: return false
+            val previousTool = visibleMiningTool
+            visibleMiningTool = player.mainHandItem.takeIf { player.inventory.selectedSlot != SilentSwapUtil.serverSlot }
+            return try {
+                SilentSwapUtil.withServerSelection { vanilla { gameMode.continueDestroyBlock(pos, direction) } }
+            } finally {
+                visibleMiningTool = previousTool
+            }
+        }
         private fun <T> vanilla(action: () -> T): T {
             vanillaDepth++
             return try { action() } finally { vanillaDepth-- }
@@ -117,9 +143,8 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
     }
 
     fun keepVanillaMining(): Boolean = target?.let {
-        it.current() && !it.packet && it.started && !isVanillaCall() && !mc.options.keyAttack.isDown
+        !it.packet && needsAbort(it) && !isVanillaCall() && !mc.options.keyAttack.isDown
             && AnticheatManager.canUseContext(it.player)
-            && ActionCoordinator.canAct(owner)
     } == true
 
     fun canMine(player: LocalPlayer, pos: BlockPos, range: Double): Boolean {
@@ -140,15 +165,24 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
         toolSlot(player, it.getBlockState(pos), pos) >= 0
     } == true
 
-    private fun toolSlot(player: LocalPlayer, state: BlockState, pos: BlockPos): Int = (0..8)
-        .filter {
-            val stack = player.inventory.getItem(it)
-            !stack.isEmpty && stack.getDestroySpeed(state) > 1f
-                && (!state.requiresCorrectToolForDrops() || stack.isCorrectToolForDrops(state))
-                && stack.canDestroyBlock(state, mc.level!!, pos, player)
-        }.maxByOrNull { slot -> toolSpeeds.getOrPut(state to slot) {
-            toolProgress(player, state, pos, player.inventory.getItem(slot))
-        } } ?: -1
+    private fun toolSlot(player: LocalPlayer, state: BlockState, pos: BlockPos): Int {
+        val level = mc.level ?: return -1
+        val selected = player.inventory.selectedSlot
+        var bestSlot = -1
+        var bestSpeed = 0f
+        for (slot in 0..8) {
+            val stack = player.inventory.getItem(slot)
+            if (stack.isEmpty || stack.getDestroySpeed(state) <= 1f ||
+                state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state) ||
+                !stack.canDestroyBlock(state, level, pos, player)) continue
+            val speed = cachedToolProgress(player, state, pos, slot)
+            if (speed > bestSpeed || speed == bestSpeed && slot == selected) {
+                bestSpeed = speed
+                bestSlot = slot
+            }
+        }
+        return bestSlot
+    }
 
     fun select(pos: BlockPos): Boolean {
         val player = mc.player ?: return false
@@ -163,22 +197,24 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
         status = Status.IDLE
         val current = target ?: return
         target = null
-        if (current.started && !current.confirmed) abort = current
+        if (needsAbort(current)) abort = current
         SilentSwapUtil.releasePreparedSlot(owner)
     }
+
+    private fun needsAbort(current: Target): Boolean = current.current() && current.started &&
+        !current.confirmed && current.stopTick == 0 && current.progress.phase != PacketMineProgress.Phase.CONFIRM
 
     @Commando(priority = 127)
     fun onPreMovement(event: PlayerPreMovementEvent) {
         val current = abort ?: return
         abort = null
         if (!current.current()) return
-        // ABORT clears the server's mining state even when it names another position.
-        // The manual miner's START replaces our old target; never abort its new operation.
-        if (PacketMineModule.hasPendingAction() || mc.options.keyAttack.isDown) return
+        if (PacketMineModule.holdsDestroyChannel() ||
+            mc.options.keyAttack.isDown && !PacketMineModule.interceptsMining()) return
         ActionCoordinator.withOwner(ActionCoordinator.resolveOwner(owner)) {
             if (current.packet) current.player.connection.send(ServerboundPlayerActionPacket(
                 ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK, current.pos, current.direction))
-            else if (!mc.options.keyAttack.isDown) vanilla { mc.gameMode?.stopDestroyBlock() }
+            else vanilla { mc.gameMode?.stopDestroyBlock() }
         }
     }
 
@@ -196,6 +232,7 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
             if (current.player.tickCount - current.stopTick >= timeout) { confirmationFailures++; cancel() }
             return
         }
+        if (PacketMineModule.holdsDestroyChannel()) return
         if (!canMine(current.player, current.pos, range)) { cancel(); return }
         if (current.started && current.packet != packet) { cancel(); return }
         current.packet = packet
@@ -208,8 +245,8 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
         val hit = actions.visibleHit(current.pos, range, wallCheck, rotations = rotations)
             ?: run { cancel(); status = Status.FACE; return }
         if (current.progress.timedOut(player.tickCount.toLong(), timeout.toLong())) { confirmationFailures++; cancel(); return }
+        if (!SilentSwapUtil.prepareSlot(slot, 2, owner)) { status = Status.SLOT; return }
         if (packet) {
-            if (!SilentSwapUtil.prepareSlot(slot, 2, owner)) { status = Status.SLOT; return }
             if (!current.started) {
                 current.efficiency = minOf(player.getAttributeValue(Attributes.MINING_EFFICIENCY),
                     PacketMineToolSpeed.attributeValue(player.getAttribute(Attributes.MINING_EFFICIENCY)!!,
@@ -222,20 +259,19 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
                 current.ready = current.progress.advance(current.delta, player.tickCount.toLong())
                     && current.progress.enoughTime(System.nanoTime() - current.startNanos, current.delta, 1f)
             }
-        } else {
-            InventoryUtil.swapToSlot(slot)
-            if (player.inventory.selectedSlot != slot) { status = Status.SLOT; return }
         }
-        current.slot = slot
+        if (current.slot != slot || !ItemStack.isSameItemSameComponents(current.tool, tool)) {
+            current.slot = slot
+            current.tool = tool.copy()
+        }
         current.state = state
-        current.tool = tool.copy()
         val aimed = actions.block(hit, range, rotations, moveFix, wallCheck = wallCheck) { actualHit ->
-            if (target !== current || !canMine(player, current.pos, range)
+            if (target !== current || SilentSwapUtil.serverSlot != slot || PacketMineModule.holdsDestroyChannel()
+                || !canMine(player, current.pos, range)
                 || !ItemStack.isSameItemSameComponents(player.inventory.getItem(slot), current.tool)) return@block
             if (!current.started && !startAllowed(current.pos)) return@block
             current.direction = actualHit.direction
             if (packet) {
-                if (SilentSwapUtil.serverSlot != slot) return@block
                 if (!current.started) {
                     if (!send(current, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK)) return@block
                     current.started = true
@@ -248,10 +284,11 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
                     status = Status.CONFIRM
                 }
             } else {
-                vanilla { mc.gameMode?.continueDestroyBlock(current.pos, actualHit.direction) }
-                current.started = true
-                status = Status.MINING
+                if (!continueSilently(player, current.pos, actualHit.direction)) return@block
                 if (current.level.getBlockState(current.pos).isAir) current.stopTick = player.tickCount
+                current.started = current.stopTick != 0 || mc.gameMode?.isDestroying == true
+                if (!current.started) return@block
+                status = if (current.stopTick != 0) Status.CONFIRM else Status.MINING
             }
             player.swing(InteractionHand.MAIN_HAND, tool.attackAnimation, false)
             player.connection.send(ServerboundPunchPacket.INSTANCE)

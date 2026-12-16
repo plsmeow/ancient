@@ -82,6 +82,10 @@ object SilentSwapUtil {
                 && current.serverSlot in HOTBAR) current.serverSlot else player.inventory.selectedSlot
         }
 
+    internal fun isSlotReserved(slot: Int): Boolean = state?.let {
+        it.isCurrent() && it.serverSlot == slot && (it.pendingSlot >= 0 || it.scopeDepth > 0)
+    } == true
+
     data class DebugSnapshot(val serverSlot: Int, val clientSlot: Int, val pendingSlot: Int,
         val holdTicks: Int, val actionLocked: Boolean, val movementSent: Boolean, val teleportPending: Boolean)
 

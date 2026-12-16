@@ -133,10 +133,9 @@ object TargetEspModule : Module(
     }
 
     private fun renderPredictedBox(target: LivingEntity?, dt: Float, palette: M3Palette) {
-        val aimPoint = HitAuraModule.predictedAimPoint
-        if (aimPoint != null && target != null) {
+        val pBox = HitAuraModule.elytraPrediction?.box
+        if (pBox != null && target != null) {
             predictAlpha = (predictAlpha + dt * 10f).coerceAtMost(1f)
-            val pBox = target.boundingBox.move(aimPoint.subtract(target.boundingBox.center))
             val prev = predictBox
             predictBox = if (prev == null || !smooth.value) pBox
             else lerpBox(prev, pBox, (1.0 - exp((-dt * speed.value))).coerceIn(0.0, 1.0))
@@ -147,15 +146,15 @@ object TargetEspModule : Module(
                 return
             }
         }
-        val pBox = predictBox ?: return
+        val renderedBox = predictBox ?: return
         if (predictAlpha <= 0.01f) return
         val strokeAlpha = (110 * predictAlpha).toInt().coerceIn(0, 255)
         val strokeColor = palette.secondary.alpha(strokeAlpha)
         val style = GizmoStyle.stroke(strokeColor.argb, (lineWidth.value.toFloat() * 0.7f).coerceAtLeast(0.5f))
         if (throughWalls.value) {
-            Gizmos.cuboid(pBox, style).setAlwaysOnTop()
+            Gizmos.cuboid(renderedBox, style).setAlwaysOnTop()
         } else {
-            Gizmos.cuboid(pBox, style)
+            Gizmos.cuboid(renderedBox, style)
         }
     }
 }

@@ -88,7 +88,7 @@ class AuraRotationProcessor {
         }
         val currentRot = RotationManager.getServerRotation()
         fun resolvePoint(preferred: Vec3): Vec3? =
-            if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
+            if (overrideAimPoint == null && HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
                 RayTraceUtil.findVisiblePoint(target, visibilityRange, preferred) else preferred
         if (rotationMode == RotationMode.NEURO) {
             val neuro = strategy as NeuroRotation

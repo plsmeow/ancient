@@ -80,7 +80,7 @@ object ActionCoordinator {
         manualUseActive() -> manual
         PhaseModule.isPreparingThrow() -> resolveOwner(PhaseModule)
         meow.ancient.module.modules.combat.AutoPotionModule.hasPendingAction() -> resolveOwner(meow.ancient.module.modules.combat.AutoPotionModule)
-        PacketMineModule.hasPendingAction() -> resolveOwner(PacketMineModule)
+        PacketMineModule.hasPreparedAction() -> resolveOwner(PacketMineModule)
         ScaffoldModule.hasPendingAction() -> resolveOwner(ScaffoldModule)
         SurroundModule.hasPendingAction() -> resolveOwner(SurroundModule)
         meow.ancient.module.modules.combat.SelfTrapModule.hasPendingAction() -> resolveOwner(meow.ancient.module.modules.combat.SelfTrapModule)
@@ -94,6 +94,8 @@ object ActionCoordinator {
         TriggerBotModule.isEnabled() && TriggerBotModule.target != null -> resolveOwner(TriggerBotModule)
         else -> null
     }
+
+    internal fun canMaintainMiningSlot(): Boolean = state.committed == null && preferred() == null
 
     fun canAct(owner: Any? = null): Boolean {
         if (!mc.isSameThread || mc.player == null || mc.level == null) return false

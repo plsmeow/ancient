@@ -6,10 +6,10 @@ import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.render.RenderUtils
+import meow.ancient.client.util.render.VulkanShapePipelines
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.font.Fonts
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.gui.components.PlayerFaceExtractor
 import net.minecraft.world.entity.player.PlayerSkin
 import net.minecraft.world.item.ItemStack
 import org.joml.Matrix4f
@@ -34,6 +34,7 @@ internal class HudRow(var key: String = "") {
         private set
     var highlighted = false
     var active = false
+    val motion = HudMotion()
     val opacity = AnimFloat(speed = 18f)
     val position = AnimFloat(speed = 18f)
     val isBlank: Boolean get() = text.trim().isEmpty() || text.all { it == '§' || it.isWhitespace() }
@@ -115,6 +116,7 @@ internal class HudCard(
     val equipmentHeight get() = if (equipment.isEmpty()) 0f else EQUIPMENT_SIZE + 1f
     var defaultX = 0f
     var defaultY = 0f
+    private val panel = HudMotion()
     private val fade = AnimFloat(speed = 14f)
     private val animatedWidth = AnimFloat(speed = 16f)
     private val animatedHeight = AnimFloat(speed = 16f)
@@ -154,6 +156,7 @@ internal class HudCard(
             index = rowCount
             while (index < rows.size && rows[index].opacity.value > 0.002f) index++
             if (index < rows.size) {
+                rows[index].motion.reset()
                 rows[index].key = key
                 rows[index].position.setImmediate(rowCount * 12f + 3f)
             }
@@ -185,18 +188,34 @@ internal class HudCard(
     fun animate(deltaSeconds: Float, editing: Boolean, maxWidth: Float, maxHeight: Float) {
         preview = editing && rowCount == 0 && emptyPreview.isNotEmpty()
         val shown = enabled && (rowCount > 0 || preview)
-        fade.update(if (shown) 1f else 0f, deltaSeconds)
+        if (form == HudForm.LIST) {
+            panel.update(shown, deltaSeconds, if (shown) 0.34f else 0.20f)
+            fade.setImmediate(panel.alpha)
+        } else fade.update(if (shown) 1f else 0f, deltaSeconds)
         previewOpacity.update(if (preview && enabled) 1f else 0f, deltaSeconds)
         var naturalWidth = 0f
         var listHeight = 0f
         var rowYOffset = 0f
+        var entering = 0
         var i = 0
         while (i < rows.size) {
             val row = rows[i]
             val active = i < rowCount && row.active
-            val opacity = row.opacity.update(if (active && enabled) 1f else 0f, deltaSeconds)
+            val visible = active && enabled
+            if (form == HudForm.LIST) {
+                val fresh = visible && row.opacity.value == 0f
+                if (fresh) row.position.setImmediate(rowYOffset)
+                val delay = if (fresh) minOf(entering++, 5) * 0.032f else 0f
+                row.motion.update(visible, deltaSeconds, if (visible) 0.30f else 0.16f, delay)
+                row.opacity.setImmediate(row.motion.alpha)
+            } else row.opacity.update(if (visible) 1f else 0f, deltaSeconds)
+            val opacity = row.opacity.value
             val stepH = if (form == HudForm.SCOREBOARD) (if (row.isBlank) 4f else 9.5f) else 12f
-            if (active) row.position.update(rowYOffset, deltaSeconds)
+            if (active) {
+                // Leave room for a disappearing row before its neighbours close the gap.
+                val closingGap = form == HudForm.LIST && row.position.value > rowYOffset
+                row.position.update(rowYOffset, deltaSeconds, if (closingGap) 10f else 18f)
+            }
             if (active || opacity > 0.002f) {
                 if (form == HudForm.WATERMARK) {
                     if (active) naturalWidth += row.width + (if (i > 0) 9f else 0f)
@@ -253,6 +272,7 @@ internal class HudCard(
 
     fun reset() {
         begin(false)
+        panel.reset()
         fade.setImmediate(0f)
         previewOpacity.setImmediate(0f)
         animatedWidth.setImmediate(0f)
@@ -265,12 +285,22 @@ internal class HudCard(
         equipment.clear()
         initial = ""
         var i = 0
-        while (i < rows.size) rows[i++].opacity.setImmediate(0f)
+        while (i < rows.size) {
+            rows[i].motion.reset()
+            rows[i++].opacity.setImmediate(0f)
+        }
     }
 
     fun draw(matrix: Matrix4f, x: Float, y: Float, scale: Float, alignment: HudAlignment) {
         if (!isVisible) return
         val gfx = RenderUtils.currentGraphics ?: return
+        val away = if (form == HudForm.LIST) panel.away else 0f
+        val factor = 1f - 0.09f * away
+        val left = x + width * scale * (1f - factor) * alignment.pivot
+        drawCard(gfx, matrix, left, y + 7f * away * scale, scale * factor, alignment)
+    }
+
+    private fun drawCard(gfx: GuiGraphicsExtractor, matrix: Matrix4f, x: Float, y: Float, scale: Float, alignment: HudAlignment) {
         drawScale = scale
         rowAlignment = alignment
         val drawWidth = width * scale
@@ -371,15 +401,22 @@ internal class HudCard(
         val palette = M3Theme.current
         Fonts.google_sans_medium.drawString(matrix, title, x + 8f * scale, y + 5.8f * scale,
             6.7f * scale, palette.primary.fade(alpha), pipeline = ClientRenderPipeline.HUD_TEXT)
-        RenderUtils.rect(matrix, x + 8f * scale, y + 17f * scale, (width - 16f) * scale,
+        val available = (width - 16f) * scale
+        val inset = available * panel.away.coerceAtLeast(0f)
+        RenderUtils.rect(matrix, x + 8f * scale + inset * rowAlignment.pivot, y + 17f * scale, available - inset,
             0.5f * scale, palette.outlineVariant.alpha(85).fade(alpha), ClientRenderPipeline.HUD_RECT)
         var i = 0
         while (i < rows.size) {
             val row = rows[i++]
             val opacity = row.opacity.value
             if (opacity <= 0.002f) continue
-            row.draw(matrix, x + (8f + (1f - opacity) * 4f) * scale,
-                y + (22f + row.position.value) * scale, (width - 16f) * scale, scale, alpha * opacity)
+            val away = row.motion.away
+            val slide = (1f - 2f * rowAlignment.pivot) * 7f * away
+            val rowScale = scale * (1f - 0.06f * away)
+            val rowWidth = (width - 16f) * rowScale
+            val left = x + (8f + slide) * scale + (available - rowWidth) * rowAlignment.pivot
+            row.draw(matrix, left, y + (22f + row.position.value + 4f * away) * scale,
+                rowWidth, rowScale, alpha * opacity)
         }
         if (previewOpacity.value > 0.002f) previewRow.draw(matrix, x + 8f * scale,
             y + 22f * scale, (width - 16f) * scale, scale, alpha * previewOpacity.value)
@@ -458,20 +495,23 @@ internal class HudCard(
     private fun drawTarget(matrix: Matrix4f, x: Float, y: Float, scale: Float, alpha: Float) {
         val palette = M3Theme.current
         val row = rows.firstOrNull() ?: return
+        val avatarX = x + 6f * scale
         val avatarY = y + 6f * scale
-        RenderUtils.roundedRect(matrix, x + 6f * scale, avatarY, 22f * scale, 22f * scale,
-            palette.primaryContainer.fade(alpha), 4f * scale, ClientRenderPipeline.HUD_RECT)
+        val avatarSize = 22
         val playerSkin = skin
         val gfx = RenderUtils.currentGraphics
         if (playerSkin != null && gfx != null) {
             val pose = gfx.pose()
             pose.pushMatrix()
-            pose.translate(x + 7f * scale, avatarY + scale)
+            pose.translate(avatarX, avatarY)
             pose.scale(scale, scale)
-            PlayerFaceExtractor.extractRenderState(gfx, playerSkin, 0, 0, 20,
+            gfx.blit(VulkanShapePipelines.PLAYER_FACE, playerSkin.body().texturePath(),
+                0, 0, 0f, 0f, avatarSize, avatarSize, avatarSize, avatarSize,
                 Color4b.WHITE.fade(alpha).argb)
             pose.popMatrix()
         } else {
+            RenderUtils.roundedRect(matrix, avatarX, avatarY, avatarSize * scale, avatarSize * scale,
+                palette.primaryContainer.fade(alpha), 4f * scale, ClientRenderPipeline.HUD_RECT)
             Fonts.google_sans_medium.drawCenteredString(matrix, initial, x + 17f * scale,
                 avatarY + 5f * scale, 10f * scale, palette.onPrimaryContainer.fade(alpha),
                 pipeline = ClientRenderPipeline.HUD_TEXT)

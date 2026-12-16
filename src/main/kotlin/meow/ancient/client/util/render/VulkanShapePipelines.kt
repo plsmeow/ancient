@@ -75,6 +75,15 @@ object VulkanShapePipelines {
     }
 
 
+    val PLAYER_FACE: RenderPipeline by lazy {
+        val pipeline = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/player_face"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/player_face"))
+            .build()
+        RenderPipelines.register(pipeline)
+        pipeline
+    }
+
     val CORNER_SDF: RenderPipeline by lazy {
         val pipeline = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
             .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/corner_sdf"))
@@ -118,6 +127,7 @@ object VulkanShapePipelines {
         RECT_SDF
         BLUR_RECT_SDF
         CORNER_SDF
+        PLAYER_FACE
         M3_SHAPE_SDF
         CROSSHAIR
         KAWASE_BLUR

@@ -75,7 +75,9 @@ import meow.ancient.module.modules.player.TpLootModule
 import meow.ancient.module.modules.render.ArrowsModule
 import meow.ancient.module.modules.render.BlockEspModule
 import meow.ancient.module.modules.render.ChamsModule
+import meow.ancient.module.modules.render.SkyShadersModule
 import meow.ancient.module.modules.render.CameraTweaksModule
+import meow.ancient.module.modules.render.SmoothCameraModule
 import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.modules.render.ClientSoundsModule
 import meow.ancient.module.modules.render.CrosshairModule
@@ -186,7 +188,9 @@ object ModuleManager : ILoadable {
             ClientSoundsModule,
             NoRenderModule,
             CameraTweaksModule,
+            SmoothCameraModule,
             ChamsModule,
+            SkyShadersModule,
             BlockEspModule,
             meow.ancient.module.modules.render.BreakEspModule,
             LightEspModule,

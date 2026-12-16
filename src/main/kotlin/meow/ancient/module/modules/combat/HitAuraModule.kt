@@ -10,11 +10,14 @@ import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
+import meow.ancient.event.events.PacketReceiveEvent
 import meow.ancient.event.events.PacketSentEvent
 import net.minecraft.client.player.LocalPlayer
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.hitaura.*
+import meow.ancient.module.modules.movement.ElytraMotionModule
 import meow.ancient.module.modules.movement.SpeedModule
+import net.minecraft.network.protocol.game.ClientboundAnimatePacket
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
@@ -170,28 +173,18 @@ object HitAuraModule : Module(
         name = "ElytraTarget",
         value = false
     )
-    val elytraDistance by number(
-        name = "Elytra Dist",
-        value = 100.0,
-        min = 10.0,
-        max = 300.0,
-        step = 5.0,
-        precision = 0,
-        unit = "m",
-        isVisible = { elytraTarget }
-    )
     val elytraPredict by boolean(
         name = "Elytra Predict",
         value = true,
         isVisible = { elytraTarget }
     )
-    val elytraPredictTicks by number(
-        name = "Predict Ticks",
+    private val elytraOvertakeDistance by number(
+        name = "Predict",
         value = 3.0,
-        min = 1.0,
-        max = 10.0,
-        step = 0.1,
-        precision = 1,
+        min = 0.0,
+        max = 4.25,
+        step = 0.05,
+        precision = 2,
         isVisible = { elytraTarget && elytraPredict }
     )
 
@@ -306,11 +299,11 @@ object HitAuraModule : Module(
     )
 
     private val elytraAim = ElytraAim()
-    var predictedAimPoint: Vec3? = null
+    internal var elytraPrediction: ElytraAim.Prediction? = null
         private set
 
-    val trackedFlightVelocity: Vec3?
-        get() = if (predictedAimPoint != null) elytraAim.velocity else null
+    internal fun canPredictElytra(player: LocalPlayer, target: LivingEntity): Boolean =
+        elytraTarget && elytraPredict && player.isFallFlying && target.isFallFlying && elytraAim.canPredict(player, target)
 
     val currentTarget: LivingEntity?
         get() = MaceTargetModule.controlledTarget() ?: targetSelector.currentTarget
@@ -333,6 +326,18 @@ object HitAuraModule : Module(
     }
 
     @Commando
+    fun onPacketReceive(event: PacketReceiveEvent) {
+        val packet = event.packet as? ClientboundAnimatePacket ?: return
+        if (event.cancel || packet.action != 0) return // Main-hand swing
+        val level = mc.level ?: return
+        mc.execute {
+            if (event.cancel || mc.level !== level || !isEnabled()) return@execute
+            val entity = level.getEntity(packet.id) as? LivingEntity ?: return@execute
+            elytraAim.recordSwing(entity)
+        }
+    }
+
+    @Commando
     fun onDisconnect(event: ClientDisconnectEvent) {
         attackExecutor.cancelPreparation()
         targetSelector.reset()
@@ -342,7 +347,7 @@ object HitAuraModule : Module(
         criticalProcessor.reset()
         sprintResetProcessor.reset()
         elytraAim.reset()
-        predictedAimPoint = null
+        elytraPrediction = null
         RotationManager.resetImmediate()
     }
 
@@ -365,14 +370,14 @@ object HitAuraModule : Module(
         criticalProcessor.reset()
         sprintResetProcessor.reset()
         elytraAim.reset()
-        predictedAimPoint = null
+        elytraPrediction = null
         RotationManager.resetImmediate()
     }
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
         attackExecutor.cancelPreparation(releaseWeapon = false)
-        predictedAimPoint = null
+        elytraPrediction = null
         safeRun {
             if (!canUseContext(player)) {
                 attackExecutor.cancelPreparation()
@@ -392,12 +397,13 @@ object HitAuraModule : Module(
             val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
 
             val rotMode = rotationMode
-            val maxReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange
+            val baseReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange
             val flightTarget = MaceTargetModule.controlledTarget()
-            val elytraTargetActive = elytraTarget && player.isFallFlying
+            val elytraTargetActive = flightTarget == null && elytraTarget && player.isFallFlying
+            val maxReach = baseReach
             val effectiveAimRange = maxOf(
-                if (elytraTargetActive) elytraDistance.coerceAtLeast(maxReach) else maxReach + aimRange,
-                if (flightTarget != null) maxReach + 8.0 else 0.0,
+                if (elytraTargetActive) Double.POSITIVE_INFINITY else baseReach + aimRange,
+                if (flightTarget != null) baseReach + 8.0 else 0.0,
                 TpAuraModule.searchRange
             )
             val priorityMode = priority
@@ -428,6 +434,9 @@ object HitAuraModule : Module(
             }
             val mayStrike = flightTarget == null || AutoMaceModule.flightSmashReady(player)
 
+            val eyes = player.eyePosition
+            if (ElytraMotionModule.shouldStop(player, target, eyes)) player.deltaMovement = Vec3.ZERO
+
             val pointMode = aimPoint
             val moveFixMode = moveFix
             val cMode = clickMode
@@ -451,10 +460,10 @@ object HitAuraModule : Module(
                 smartCrits = smartCrits,
                 ticksAhead = AttackTiming.SPRINT_PREPARATION_TICKS
             )
-            val overrideAimPoint = if (elytraTargetActive && target.isFallFlying) {
-                elytraAim.point(player, target, maxReach, if (elytraPredict) elytraPredictTicks else 0.0)
+            val prediction = if (elytraTargetActive && elytraPredict && target.isFallFlying) {
+                elytraAim.predict(player, target, elytraOvertakeDistance)
             } else null
-            predictedAimPoint = overrideAimPoint
+            elytraPrediction = prediction
 
             rotationProcessor.processRotation(
                 target = target,
@@ -464,7 +473,7 @@ object HitAuraModule : Module(
                 gcdEnabled = gcdFix,
                 moveFixMode = moveFixMode,
                 shouldSnapNow = rotationWindow,
-                overrideAimPoint = overrideAimPoint,
+                overrideAimPoint = prediction?.point,
                 visibilityRange = effectiveAimRange
             )
             if (!mayStrike) {

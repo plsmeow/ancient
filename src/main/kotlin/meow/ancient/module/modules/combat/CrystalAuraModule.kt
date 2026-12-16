@@ -219,13 +219,14 @@ object CrystalAuraModule : Module(
         && terrainPlan?.priorityBoosted == true && terrainPlan?.stage == CrystalTerrainPlan.Stage.MINE
         && terrainPlan?.recovery?.suspended == false && tick >= (terrainPlan?.recovery?.retryAt ?: 0)
         && prepared == null && pending.isEmpty() && !AnchorAuraModule.hasInFlightAction()
+        && !PacketMineModule.holdsDestroyChannel()
+
+    internal fun holdsTerrainDestroyChannel(): Boolean = miner.holdsDestroyChannel
+    internal fun isMiningTerrainAt(pos: BlockPos): Boolean = isEnabled() && miner.position == pos
 
     fun yieldToManualMining(pos: BlockPos) {
         miner.cancel()
-        clearPrepared()
-        actions.beginTick()
         terrainActions.beginTick()
-        // A manual selection of the same block replaces the automatic operation entirely.
         if (terrainPlan?.let { pos == it.pos || pos in it.miningBlocks } == true) terrainPlan = null
     }
 
@@ -264,10 +265,10 @@ object CrystalAuraModule : Module(
             (level.getEntity(id) as? Player)?.let { motionPrediction.update(it, tick) }
         }
         val updateOwner = if (hasBoostedTerrainAction()) ActionCoordinator.boostedCrystalTerrainOwner() else this
-        if (!ActionCoordinator.canAct(updateOwner) || !AnticheatManager.canUseContext(player) || player.isSpectator
-            || !player.containerMenu.carried.isEmpty
-            || InventoryMoveModule.isInventoryActionSlowed()) {
-            miner.cancel()
+        val usable = AnticheatManager.canUseContext(player) && !player.isSpectator
+            && player.containerMenu.carried.isEmpty && !InventoryMoveModule.isInventoryActionSlowed()
+        if (!usable || !ActionCoordinator.canAct(updateOwner)) {
+            if (!usable) miner.cancel()
             terrainPlan?.recovery?.pause(tick)
             clearPrepared()
             val conflict = ActionCoordinator.blockReason(updateOwner)
@@ -491,6 +492,11 @@ object CrystalAuraModule : Module(
             plan.recovery.miningFailed(tick)
         }
         val minePos = plan.miningPos
+        if (minePos != null && PacketMineModule.holdsDestroyChannel()) {
+            plan.recovery.pause(tick)
+            diagnosticState.status(Reason.PRIORITY, "PacketMine", minePos)
+            return false
+        }
         if (miner.active && miner.position != minePos) {
             miner.cancel()
             terrainActions.beginTick()
@@ -546,7 +552,6 @@ object CrystalAuraModule : Module(
             }
             refreshTerrainPriority(player, plan)
             if (!ActionCoordinator.canAct(terrainOwner)) {
-                miner.cancel()
                 plan.recovery.pause(tick)
                 diagnosticState.status(Reason.PRIORITY, ActionCoordinator.blockReason(terrainOwner).orEmpty(), miningPos)
                 return true

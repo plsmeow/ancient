@@ -4,7 +4,6 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.module.Module
 import meow.ancient.module.modules.movement.InventoryMoveModule
-import meow.ancient.module.modules.player.PacketMineModule
 import net.minecraft.world.item.ItemStack
 
 /** One queued inventory edit at a time; revalidate snapshots after the movement pause. */
@@ -64,8 +63,7 @@ object InventoryAutomation {
     }
 
     fun menuSlot(slot: Int): Int = if (slot in 0..8) slot + 36 else slot
-    fun hotbarAvailable(slot: Int): Boolean = slot in 0..8 && (SilentSwapUtil.serverSlot != slot
-        || SilentSwapUtil.debugSnapshot().holdTicks == 0 && !PacketMineModule.hasPendingAction())
+    fun hotbarAvailable(slot: Int): Boolean = slot in 0..8 && !SilentSwapUtil.isSlotReserved(slot)
     fun matches(slot: Int, expected: ItemStack): Boolean =
         mc.player?.inventory?.getItem(slot)?.let { ItemStack.matches(it, expected) } == true
 

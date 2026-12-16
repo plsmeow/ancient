@@ -18,6 +18,7 @@ import meow.ancient.event.events.PacketSentEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
+import meow.ancient.module.modules.combat.CrystalAuraModule
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import meow.ancient.module.setting.KeybindSetting
 import meow.ancient.module.modules.render.FreeCameraModule
@@ -62,12 +63,6 @@ object PacketMineModule :
             false,
         )
     private val doubleBreak by doubleBreakSetting
-    private val fast by
-        boolean(
-            "Fast",
-            false,
-            isVisible = { mode == "Rebreak" },
-        )
     private val autoTool by
         boolean("Auto Tool", true)
     private val breakProgress by
@@ -173,11 +168,11 @@ object PacketMineModule :
     fun hasTarget(): Boolean = isEnabled() && targets.isNotEmpty()
     fun targetsPosition(pos: BlockPos): Boolean = isEnabled() && targets.any { it.pos == pos && it.isCurrent() }
 
-    fun hasPendingAction(): Boolean = isEnabled() && targets.any {
-        it.progress.phase == PacketMineProgress.Phase.START || it.progress.phase == PacketMineProgress.Phase.MINING ||
-            it.progress.phase == PacketMineProgress.Phase.CONFIRM
-            || it.progress.phase == PacketMineProgress.Phase.REBREAK && !it.state.isAir
-    }
+    internal fun hasPreparedAction(): Boolean = isEnabled() && prepared?.target?.isCurrent() == true
+
+    internal fun holdsDestroyChannel(): Boolean =
+        channels.active?.isCurrent() == true || channels.delayed?.isCurrent() == true ||
+            pendingAborts.any { it.isCurrent() }
 
     data class DebugTarget(val x: Int, val y: Int, val z: Int, val phase: String,
         val progress: Float, val primed: Boolean, val confirmationTicks: Long, val toolSlot: Int)
@@ -191,19 +186,25 @@ object PacketMineModule :
         return selectBlockInternal(pos, direction, null)
     }
 
-    data class AutomaticTarget(val pos: BlockPos, val primary: Boolean, val retained: Boolean)
-    fun automaticTargets(owner: Any): List<AutomaticTarget> = targets.filter { it.owner === owner && it.isCurrent() }.map {
-        AutomaticTarget(it.pos, it === targets.lastOrNull(), it.progress.rebreakPrimed)
-    }
-    fun automaticCapacity(): Int = if (doubleBreak) 2 else 1
+    internal fun automaticTarget(owner: Any): BlockPos? =
+        targets.firstOrNull { it.owner === owner && it.isCurrent() }?.pos
+
     fun hasManualTarget(): Boolean = targets.any { it.owner == null && it.isCurrent() }
     fun releaseAutomaticTargets(owner: Any) { targets.filter { it.owner === owner }.forEach { clearTarget(it, true) } }
 
-    fun selectAutomaticBlock(owner: Any, pos: BlockPos, direction: Direction): Boolean {
-        if (targets.any { it.owner !== owner } || targets.size >= automaticCapacity()) return false
-        // A new START would overwrite vanilla's one confirmed instant-rebreak position.
-        if (targets.any { it.progress.rebreakPrimed }) return false
-        return selectBlockInternal(pos, direction, owner)
+    internal fun automaticHit(pos: BlockPos, maxRange: Double): BlockHitResult? {
+        val player = mc.player ?: return null
+        val level = mc.level ?: return null
+        if (!withinRange(player, pos) || CrystalAuraModule.isMiningTerrainAt(pos)) return null
+        val state = BlockPredictionUtil.serverState(level, pos)
+        if (!validBlock(player, level, pos, state) || state.canBeReplaced()
+            || state.getCollisionShape(level, pos).isEmpty) return null
+        return AuraActionQueue.visibleHit(player, pos, minOf(maxRange, range))
+    }
+
+    internal fun selectAutomaticBlock(owner: Any, hit: BlockHitResult): Boolean {
+        if (targets.isNotEmpty()) return false
+        return selectBlockInternal(hit.blockPos, hit.direction, owner)
     }
 
     private fun selectBlockInternal(pos: BlockPos, direction: Direction, owner: Any?): Boolean {
@@ -217,6 +218,7 @@ object PacketMineModule :
             if (owner == null) it.owner = null
             return true
         }
+        if (owner == null) targets.filter { it.owner != null }.forEach { clearTarget(it, true) }
         val capacity = if (doubleBreak) 2 else 1
         while (targets.size >= capacity) clearTarget(targets.first(), true)
         if (doubleBreak)
@@ -230,14 +232,14 @@ object PacketMineModule :
                 }
             }
         targets = targets + Target(player, level, pos.immutable(), direction, state, owner)
-        meow.ancient.module.modules.combat.CrystalAuraModule.yieldToManualMining(pos)
+        if (owner == null) CrystalAuraModule.yieldToManualMining(pos)
         return true
     }
 
     /** Enabling while attack is held must still acquire the first block. */
     fun continueMining(pos: BlockPos, direction: Direction): Boolean {
         if (!interceptsMining()) return false
-        return targets.isNotEmpty() || selectBlock(pos, direction)
+        return hasManualTarget() || selectBlock(pos, direction)
     }
 
     @Commando
@@ -270,11 +272,6 @@ object PacketMineModule :
         channels.delayed?.let { if (!it.isCurrent()) channels.confirmed(it) }
         channels.active?.let { if (!it.isCurrent()) channels.confirmed(it) }
         val sharedSlot = if (autoTool && (doubleBreak || channels.delayed != null)) sharedTool() else null
-        val mining = targets.filter { it.progress.phase == PacketMineProgress.Phase.MINING }
-        val leased = mining.firstOrNull()?.let { current ->
-            if (paused(current.player) || !ActionCoordinator.canAct(this)) false
-            else SilentSwapUtil.prepareSlot(sharedSlot ?: current.toolSlot, 2, this)
-        } ?: false
         for (current in targets) {
             if (
                 !current.isCurrent() ||
@@ -313,23 +310,24 @@ object PacketMineModule :
                 restart(current)
             }
             if (current.progress.phase == PacketMineProgress.Phase.MINING) {
-                // Both server channels use the same held tool. Do not alternate slot leases per block.
-                if (!leased || SilentSwapUtil.serverSlot != current.toolSlot) continue
-                if (!ItemStack.isSameItemSameComponents(current.tool, tool)) {
+                val delayed = channels.delayed === current
+                if (!delayed && !ItemStack.isSameItemSameComponents(current.tool, tool)) {
                     current.tool = tool.copy()
                     current.serverEfficiency = minOf(current.player.getAttributeValue(Attributes.MINING_EFFICIENCY),
                         miningAttribute(current.player, tool, Attributes.MINING_EFFICIENCY))
                 }
                 // Begin immediately with conservative attributes; server updates refine the speed.
-                current.lastDelta =
-                    PacketMineToolSpeed.progress(
-                        current.player,
-                        tool,
-                        state,
-                        state.getDestroySpeed(current.level, current.pos),
-                        current.serverEfficiency,
-                        current.serverBreakSpeed,
-                    )
+                val held = if (delayed) current.player.inventory.getItem(SilentSwapUtil.serverSlot) else tool
+                current.lastDelta = PacketMineToolSpeed.progress(
+                    current.player,
+                    held,
+                    state,
+                    state.getDestroySpeed(current.level, current.pos),
+                    if (delayed) miningAttribute(current.player, held, Attributes.MINING_EFFICIENCY)
+                    else current.serverEfficiency,
+                    if (delayed) miningAttribute(current.player, held, Attributes.BLOCK_BREAK_SPEED)
+                    else current.serverBreakSpeed,
+                )
                 current.finishPending =
                     current.progress.advance(current.lastDelta, tick, breakProgress.toFloat())
             }
@@ -345,32 +343,39 @@ object PacketMineModule :
         targets.lastOrNull()?.let { showMiningTarget(primaryVisual, it) }
         targets.dropLast(1).firstOrNull()?.let { showMiningTarget(secondaryVisual, it) }
 
-        // One tool and one aimed action per movement interval. Both block timers continue
-        // independently.
-        val candidates =
-            targets.filter {
-                needsAction(it) && (it.state.isAir || visibleHit(it) != null)
+        if (targets.isEmpty() || CrystalAuraModule.holdsTerrainDestroyChannel() || !ActionCoordinator.canAct(this)) return
+        var next: Target? = null
+        var nextHit: BlockHitResult? = null
+        var bestPriority = -1
+        for (target in targets) {
+            if (!needsAction(target)) continue
+            val priority = when {
+                needsHandoff(target) -> 3
+                target.progress.phase == PacketMineProgress.Phase.START -> 2
+                target !== lastAction -> 1
+                else -> 0
             }
-        val current =
-            candidates.firstOrNull { needsHandoff(it) }
-                ?: candidates.firstOrNull { it.progress.phase == PacketMineProgress.Phase.START }
-                ?: candidates.firstOrNull { it !== lastAction }
-                ?: candidates.firstOrNull()
-                ?: return
-        val state = current.state
-        if (rotate && !FreeCameraModule.isEnabled() && cameraInsideHit(current.pos) == null) {
-            if (!state.isAir) {
-                val hit = visibleHit(current) ?: return
-                current.direction = hit.direction
-                actions.prepareBlock(hit, range, true, MoveFixMode.SILENT)
-            }
+            if (priority <= bestPriority) continue
+            val hit = visibleHit(target) ?: continue
+            next = target
+            nextHit = hit
+            bestPriority = priority
         }
-        // The server recalculates elapsed break damage with the held tool when STOP arrives.
-        // Prepare before movement to respect SilentSwap's packet order; the camera slot is
-        // untouched.
-        val slot = if (autoTool) current.toolSlot else current.player.inventory.selectedSlot
-        if (!SilentSwapUtil.prepareSlot(slot, 2, this)) return
+        val current = next ?: return
+        val hit = nextHit ?: return
+        val slot = current.toolSlot
+        if (!SilentSwapUtil.prepareSlot(slot, owner = this)) return
+        if (rotate && !FreeCameraModule.isEnabled() && !hit.isInside &&
+            !actions.prepareBlock(hit, range, true, MoveFixMode.SILENT)) return
         prepared = Prepared(current, current.progress.phase, slot, tick)
+    }
+
+    @Commando(priority = -128)
+    fun maintainDelayedTool(event: PlayerUpdateEvent) {
+        val delayed = channels.delayed ?: return
+        if (!autoTool || !delayed.isCurrent() || paused(delayed.player) || !ActionCoordinator.canMaintainMiningSlot()) return
+        val slot = sharedTool() ?: return
+        SilentSwapUtil.prepareSlot(slot, 2, this)
     }
 
     private fun showMiningTarget(visual: AuraTargetRenderer, current: Target) {
@@ -383,7 +388,6 @@ object PacketMineModule :
     private fun needsAction(current: Target): Boolean {
         if (!current.isCurrent() || paused(current.player)) return false
         val state = current.state
-        if (mode == "Rebreak" && fast && current.progress.rebreakPrimed) return true
         if (state.isAir) return false
         if (needsHandoff(current)) return true
         if (channels.delayed === current) return false
@@ -402,8 +406,18 @@ object PacketMineModule :
     @Commando(priority = -128)
     fun onPreMovement(event: PlayerPreMovementEvent) {
         val action = prepared ?: return
-        prepared = null
-        if (!ActionCoordinator.canAct(this)) return
+        if (!ActionCoordinator.canAct(this)) {
+            prepared = null
+            return
+        }
+        try {
+            execute(action)
+        } finally {
+            prepared = null
+        }
+    }
+
+    private fun execute(action: Prepared) {
         val current = action.target
         if (
             action.tick != tick ||
@@ -416,19 +430,6 @@ object PacketMineModule :
         )
             return
         val state = current.state
-        if (mode == "Rebreak" && fast && current.progress.rebreakPrimed) {
-            if (!state.isAir && !validBlock(current.player, current.level, current.pos, state))
-                return
-            // A primed position does not need a hitbox to keep sending Civ-style STOP packets.
-            if (current.progress.phase == PacketMineProgress.Phase.REBREAK) {
-                finish(current)
-            } else if (current.progress.phase == PacketMineProgress.Phase.CONFIRM) {
-                sendAction(current, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)
-                swing(current.player)
-            }
-            lastAction = current
-            return
-        }
         if (state.isAir || !validBlock(current.player, current.level, current.pos, state)) return
         if (current.progress.phase == PacketMineProgress.Phase.CONFIRM) return
         val hit = if (rotate && !FreeCameraModule.isEnabled() && cameraInsideHit(current.pos) == null) outgoingHit(current)
@@ -491,7 +492,7 @@ object PacketMineModule :
         // Reference: CCBlueX/LiquidBounce nextgen, 073f912576589bc563cdb56fce03dc336a788c0c,
         // src/main/kotlin/net/ccbluex/liquidbounce/features/module/modules/world/packetmine/mode/CivMineMode.kt
         if (!sendAction(current, ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK)) return
-        current.progress.stop(tick, mode == "Rebreak" && force && !current.secondary)
+        current.progress.stop(tick, mode == "Rebreak" && force && !current.secondary && current.owner == null)
         if (current.progress.phase == PacketMineProgress.Phase.REBREAK) channels.confirmed(current)
         current.finishPending = false
         swing(current.player)
@@ -572,7 +573,7 @@ object PacketMineModule :
         current.state = state
         if (state.isAir) {
             channels.confirmed(current)
-            val retain = mode == "Rebreak" && !current.secondary
+            val retain = mode == "Rebreak" && !current.secondary && current.owner == null
             // An instant or delayed server break can be confirmed before our final STOP.
             if (!current.progress.confirmAir(retain, allowMining = true))
                 clearTarget(current, false)
@@ -584,7 +585,7 @@ object PacketMineModule :
     }
 
     private fun retry(current: Target) {
-        if (mode == "Rebreak" && force && current.progress.completedCycle) {
+        if (mode == "Rebreak" && force && current.progress.completedCycle && current.owner == null) {
             if (current.secondary) clearTarget(current, false) else current.progress.retry()
             return
         }
@@ -596,7 +597,7 @@ object PacketMineModule :
     }
 
     private fun restart(current: Target) {
-        if (mode == "Rebreak" && force && current.progress.completedCycle) {
+        if (mode == "Rebreak" && force && current.progress.completedCycle && current.owner == null) {
             if (current.secondary) clearTarget(current, false) else current.progress.retry()
             return
         }

@@ -1,12 +1,15 @@
 package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import meow.ancient.client.util.combat.AuraTerrainMiner;
 import meow.ancient.module.modules.movement.ScaffoldModule;
 import meow.ancient.module.modules.movement.PhaseModule;
 import meow.ancient.client.util.rotation.MoveFixMode;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +22,14 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(Player.class)
 public class MixinPlayer {
+    @Redirect(
+        method = "getDestroySpeed",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;getAttributeValue(Lnet/minecraft/core/Holder;)D")
+    )
+    private double ancient$terrainMiningAttribute(Player player, Holder<Attribute> attribute) {
+        return AuraTerrainMiner.vanillaMiningAttribute(player, attribute);
+    }
+
     @Inject(method = "maybeBackOffFromEdge(Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/MoverType;)Lnet/minecraft/world/phys/Vec3;", at = @At("HEAD"), cancellable = true)
     private void ancient$phaseBlinkEdge(Vec3 movement, MoverType type, CallbackInfoReturnable<Vec3> cir) {
         if ((Object) this == Minecraft.getInstance().player && PhaseModule.INSTANCE.isBlinkCollisionActive()) {

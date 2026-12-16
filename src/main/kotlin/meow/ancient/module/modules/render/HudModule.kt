@@ -52,7 +52,7 @@ object HudModule : Module("HUD", RENDER) {
         HudElement.WATERMARK -> listOf(watermarkElementsSetting)
         HudElement.TARGET -> listOf(targetRayTraceSetting)
         HudElement.NOTIFICATIONS -> listOf(notificationStyleSetting, notificationDirectionSetting,
-            notificationLimitSetting, dragController.alignmentSetting(element)) + NotifierModule.notificationSettings
+            notificationLimitSetting) + NotifierModule.notificationSettings
         else -> emptyList()
     }
 

@@ -29,6 +29,7 @@
         "MixinChamsEntityRenderState",
         "MixinChamsEntityRenderDispatcher",
         "MixinGameRenderer",
+        "MixinSkyRenderer",
         "MixinKeyboardHandler",
         "MixinHud",
         "MixinConnection",

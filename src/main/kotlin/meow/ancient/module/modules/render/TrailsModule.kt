@@ -2,6 +2,7 @@ package meow.ancient.module.modules.render
 
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerTickEndEvent
@@ -13,14 +14,16 @@ import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import java.util.IdentityHashMap
+import kotlin.math.ceil
+import kotlin.math.sqrt
 
 object TrailsModule : Module(
     name = "Trails",
     category = RENDER
 ) {
     private val self by boolean("Self", true)
+    private val onlyInF5 by boolean("Only in F5", true, isVisible = { self })
     private val others by boolean("Other Players", true)
-    private val tint by color("Color", 151, 129, 255, 220)
     private val lifetime by number("Lifetime", 1.5, 0.3, 5.0, 0.1, 1, "s")
     private val width by number("Width", 3.0, 0.5, 8.0, 0.5, 1)
 
@@ -72,7 +75,8 @@ object TrailsModule : Module(
             val trail = trails.getOrPut(player) { Trail() }
             trail.lastSeen = frame
             trail.sample(player, duration)
-            if (render) trail.draw(delta, duration, tint, width.toFloat())
+            if (!render || (player === local && onlyInF5 && mc.options.cameraType.isFirstPerson)) continue
+            trail.draw(delta, duration, M3Theme.current.primary, width.toFloat())
         }
         trails.values.removeIf { it.lastSeen != frame }
     }
@@ -108,6 +112,7 @@ object TrailsModule : Module(
         }
 
         fun draw(delta: Float, duration: Float, color: Color4b, width: Float) {
+            var start: Vec3? = null
             for (index in segments.indices) {
                 val segment = segments[index]
                 val age = tick - segment.tick + delta - 1f
@@ -115,12 +120,55 @@ object TrailsModule : Module(
                 val remaining = 1f - age.coerceAtLeast(0f) / duration
                 val alpha = (color.a * remaining * remaining * (3f - 2f * remaining)).toInt()
                 if (alpha == 0) continue
-                val end = if (segment.tick == tick) {
-                    if (delta <= 0f) continue
-                    segment.from.lerp(segment.to, delta.toDouble())
-                } else segment.to
-                Gizmos.line(segment.from, end, color.alpha(alpha).argb, width)
+                val argb = color.alpha(alpha).argb
+                val from = start ?: segment.from
+                val next = segments.getOrNull(index + 1)
+                if (next == null || next.from !== segment.to) {
+                    val end = visibleEnd(segment, delta)
+                    if (from != end) Gizmos.line(from, end, argb, width)
+                    start = null
+                    continue
+                }
+
+                val nextEnd = visibleEnd(next, delta)
+                val incoming = segment.to.subtract(segment.from)
+                val outgoing = nextEnd.subtract(segment.to)
+                val lengthProduct = sqrt(incoming.lengthSqr() * outgoing.lengthSqr())
+                val cosine = if (lengthProduct > 0.0) incoming.dot(outgoing) / lengthProduct else 1.0
+                if (cosine > 0.9999 || cosine < -0.9999) {
+                    Gizmos.line(from, segment.to, argb, width)
+                    start = null
+                    continue
+                }
+
+                val cornerStart = start ?: segment.from.lerp(segment.to, 0.5)
+                if (start == null) Gizmos.line(from, cornerStart, argb, width)
+                val end = segment.to.lerp(nextEnd, 0.5)
+                val steps = ceil(sqrt((1.0 - cosine) * 2.0) * width).toInt().coerceIn(3, 16)
+                drawCurve(cornerStart, segment.to, end, steps, argb, width)
+                start = end
             }
         }
+
+        private fun drawCurve(start: Vec3, control: Vec3, end: Vec3, steps: Int, argb: Int, width: Float) {
+            var previous = start
+            for (step in 1 until steps) {
+                val t = step.toDouble() / steps
+                val a = (1.0 - t) * (1.0 - t)
+                val b = 2.0 * t * (1.0 - t)
+                val c = t * t
+                val point = Vec3(
+                    a * start.x + b * control.x + c * end.x,
+                    a * start.y + b * control.y + c * end.y,
+                    a * start.z + b * control.z + c * end.z
+                )
+                Gizmos.line(previous, point, argb, width)
+                previous = point
+            }
+            Gizmos.line(previous, end, argb, width)
+        }
+
+        private fun visibleEnd(segment: Segment, delta: Float): Vec3 =
+            if (segment.tick == tick) segment.from.lerp(segment.to, delta.toDouble()) else segment.to
     }
 }

@@ -4,7 +4,6 @@ import meow.ancient.client.extensions.PLAYER
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.inventory.InventoryAutomation
 import meow.ancient.client.util.inventory.InventoryUtil
-import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
@@ -26,16 +25,14 @@ object ReplenishModule : Module("Replenish", PLAYER) {
         val player = mc.player ?: return
         if (world !== mc.level) { reset(); world = mc.level }
         if (InventoryAutomation.busy() || !InventoryAutomation.available()) return
-        val serverSlot = SilentSwapUtil.serverSlot
-        val held = SilentSwapUtil.debugSnapshot().holdTicks > 0
         for (slot in 0..8) {
-            if (held && slot == serverSlot) continue
+            if (!InventoryAutomation.hotbarAvailable(slot)) continue
             val stack = player.inventory.getItem(slot)
             if (!stack.isEmpty) templates[slot] = stack.copyWithCount(1)
         }
         if (System.nanoTime() < next) return
         for (slot in 0..8) {
-            if (slot == serverSlot && (held || PacketMineModule.hasPendingAction())) continue
+            if (!InventoryAutomation.hotbarAvailable(slot)) continue
             val current = player.inventory.getItem(slot)
             val template = templates[slot]
             if (template.isEmpty || !template.isStackable || current.count >= minOf(threshold.toInt(), template.maxStackSize)) continue

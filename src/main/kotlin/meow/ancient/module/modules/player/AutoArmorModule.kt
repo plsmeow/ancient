@@ -3,7 +3,6 @@ package meow.ancient.module.modules.player
 import meow.ancient.client.extensions.PLAYER
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.inventory.InventoryAutomation
-import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
@@ -47,13 +46,12 @@ object AutoArmorModule : Module("AutoArmor", PLAYER) {
             if (equipment == EquipmentSlot.CHEST && keepElytra && (equipped.`is`(Items.ELYTRA) || player.isFallFlying)) continue
             val targetSlot = player.inventoryMenu.getSlot(menuSlot)
             if (!targetSlot.mayPickup(player)) continue
-            val held = SilentSwapUtil.debugSnapshot().holdTicks > 0 || PacketMineModule.hasPendingAction()
             val source = (0..35).filter {
-                (!held || it != SilentSwapUtil.serverSlot) && targetSlot.mayPlace(player.inventory.getItem(it))
+                (it >= 9 || InventoryAutomation.hotbarAvailable(it)) && targetSlot.mayPlace(player.inventory.getItem(it))
                     && player.inventory.getItem(it).count == 1
                     && score(player.inventory.getItem(it), equipment) > score(equipped, equipment) + 0.01
             }.maxByOrNull { score(player.inventory.getItem(it), equipment) } ?: continue
-            val bridge = (8 downTo 0).firstOrNull { !held || it != SilentSwapUtil.serverSlot } ?: return
+            val bridge = if (source in 0..8) source else (8 downTo 0).firstOrNull(InventoryAutomation::hotbarAvailable) ?: return
             val expectedSource = player.inventory.getItem(source).copy()
             val expectedArmor = equipped.copy()
             val expectedBridge = player.inventory.getItem(bridge).copy()

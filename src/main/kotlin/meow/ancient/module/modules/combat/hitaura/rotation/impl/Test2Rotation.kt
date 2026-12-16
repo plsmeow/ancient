@@ -99,10 +99,12 @@ open class Test2Rotation(name: String = "Test2") : RotationStrategy(name) {
             beginCycle(target, true, current)
         }
 
-        val preferredPoint = resolveHitPoint(target, dtSec)
-        val hitPoint = if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
-            RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current
+        val hitPoint = HitAuraModule.elytraPrediction?.point ?: run {
+            val preferredPoint = resolveHitPoint(target, dtSec)
+            if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
+                RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current
             else preferredPoint
+        }
         val actual = RotationUtil.getRotationToVec(hitPoint, player.eyePosition)
         val actualYaw = actual.yaw
         val actualPitch = actual.pitch
