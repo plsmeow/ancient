@@ -26,6 +26,15 @@ object AirStuckModule : Module(
     val autoSwapChest by boolean("Auto Swap Chest", true)
     val backElytra by boolean("Back Elytra", true, isVisible = { autoSwapChest })
     val fallCheck by boolean("Fall Check", true)
+    val overrideDistance by boolean("Override Distance", false)
+    val distance by number("Distance", 3.0, 3.0, 10.0, 0.05, 2, unit = "m", isVisible = { overrideDistance })
+    val overrideRayTrace by boolean("Override RayTrace", false)
+
+    internal val attackRangeOverride: Double?
+        get() = if (isEnabled() && overrideDistance) distance else null
+
+    internal val disablesRayTrace: Boolean
+        get() = isEnabled() && overrideRayTrace
 
     private val chestSwap = ChestEquipmentSwap()
     private var frozenPlayer: LocalPlayer? = null

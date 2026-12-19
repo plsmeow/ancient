@@ -99,7 +99,10 @@ open class Test2Rotation(name: String = "Test2") : RotationStrategy(name) {
             beginCycle(target, true, current)
         }
 
-        val hitPoint = HitAuraModule.elytraPrediction?.point ?: run {
+        val lazy = HitAuraModule.aimPoint == HitAuraModule.AimPointMode.LAZY
+        val hitPoint = if (lazy) player.eyePosition.add(
+            ideal.toDirectionVec().scale(player.eyePosition.distanceTo(target.boundingBox.center))
+        ) else HitAuraModule.elytraPrediction?.point ?: run {
             val preferredPoint = resolveHitPoint(target, dtSec)
             if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
                 RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current

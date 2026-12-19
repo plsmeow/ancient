@@ -5,33 +5,18 @@ import meow.ancient.client.util.rotation.Rotation
 internal class HumanizedTurn(
     private val plan: HumanizedProfile.Plan,
     private val origin: Rotation,
-    private val initialAim: Rotation,
-    private val startedAt: Long = System.nanoTime()
+    private val initialAim: Rotation
 ) {
     private var aim = initialAim
     private var tick = 0
 
     val finished get() = tick >= plan.tickCount
 
-    fun exitMotion(): HumanizedProfile.Offset = plan.exitMotion()
-
     fun advance(ideal: Rotation): Rotation {
-        updateAim(ideal)
+        aim = ideal.normalizeTo(aim)
         if (tick < plan.tickCount) tick++
         return applyOffset(plan.tickOffset(tick), tick.toFloat() / plan.tickCount)
     }
-
-    fun updateAim(ideal: Rotation) {
-        aim = ideal.normalizeTo(aim)
-    }
-
-    fun frame(now: Long): Rotation {
-        val elapsed = now - startedAt
-        if (elapsed >= plan.durationNs) return aim
-        return applyOffset(plan.sampleAt(elapsed), (elapsed.toDouble() / plan.durationNs).toFloat().coerceIn(0f, 1f))
-    }
-
-    fun ended(now: Long): Boolean = now - startedAt >= plan.durationNs
 
     private fun applyOffset(offset: HumanizedProfile.Offset, progress: Float): Rotation {
         return Rotation(

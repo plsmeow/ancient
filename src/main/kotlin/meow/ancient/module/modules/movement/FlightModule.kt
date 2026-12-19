@@ -4,17 +4,12 @@ import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
-import meow.ancient.client.extensions.movementForward
-import meow.ancient.client.extensions.movementSideways
 import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
-import kotlin.math.atan2
-import kotlin.math.cos
-import kotlin.math.sin
 
 object FlightModule : Module(
     name = "Flight",
@@ -88,17 +83,7 @@ object FlightModule : Module(
             else -> 0.0
         }
 
-        val forward = player.input.movementForward
-        val strafe = player.input.movementSideways
-
-        if (forward != 0f || strafe != 0f) {
-            val angle = atan2(-strafe.toDouble(), forward.toDouble())
-            val finalYaw = Math.toRadians(player.yRot.toDouble()) + angle
-            val s = speed.value
-            player.deltaMovement = Vec3(-sin(finalYaw) * s, velY, cos(finalYaw) * s)
-        } else {
-            player.deltaMovement = Vec3(0.0, velY, 0.0)
-        }
+        player.deltaMovement = MoveUtil.movementVector(player, speed.value, velY)
     }
 
     private fun handleVulcan() {
@@ -159,17 +144,7 @@ object FlightModule : Module(
         val player = mc.player ?: return
         player.setPos(player.x, vulcanXzLockedY, player.z)
 
-        val forward = player.input.movementForward
-        val strafe = player.input.movementSideways
-
-        if (forward != 0f || strafe != 0f) {
-            val angle = atan2(-strafe.toDouble(), forward.toDouble())
-            val finalYaw = Math.toRadians(player.yRot.toDouble()) + angle
-            val s = vulcanXzSpeed.value
-            player.deltaMovement = Vec3(-sin(finalYaw) * s, 0.0, cos(finalYaw) * s)
-        } else {
-            player.deltaMovement = Vec3(0.0, 0.0, 0.0)
-        }
+        player.deltaMovement = MoveUtil.movementVector(player, vulcanXzSpeed.value)
     }
 
 }

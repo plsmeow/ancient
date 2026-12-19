@@ -39,7 +39,8 @@ class NoRotRotation : RotationStrategy("NoRot") {
         val time = System.nanoTime() * 1e-9
         val sinTime = abs(sin(time * 19.0)).toFloat()
 
-        val lookingAtTarget = RayTraceUtil.isLookingAtEntity(target, current, 999.0, true)
+        val lazy = HitAuraModule.aimPoint == HitAuraModule.AimPointMode.LAZY
+        val lookingAtTarget = !lazy && RayTraceUtil.isLookingAtEntity(target, current, 999.0, true)
         if (!lookingAtTarget) {
             speedAcceleration += sinTime / 666.0f
         } else {
@@ -48,7 +49,7 @@ class NoRotRotation : RotationStrategy("NoRot") {
             }
         }
 
-        val angle = if (HitAuraModule.elytraTarget && target.isFallFlying) ideal else {
+        val angle = if (lazy || HitAuraModule.elytraTarget && target.isFallFlying) ideal else {
             val preferredPoint = target.box.center
             val targetVec = if (HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
                 RayTraceUtil.findVisiblePoint(target, HitAuraModule.attackRange + HitAuraModule.aimRange, preferredPoint) ?: return current

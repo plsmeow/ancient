@@ -311,6 +311,7 @@ Keep Elytra	Оставить элитры
 Keybind	Бинды	Keybinds
 Knockback	Отбрасывание
 Launch Mode	Способ запуска
+Lazy	Ленивое наведение
 Leave	Отход
 Leave Command	Команда выхода
 Leave Dist	Дистанция отхода	Retreat distance
@@ -393,6 +394,8 @@ Origin Width	Толщина исходного контура
 Other Players	Другие игроки
 Outline	Контур
 Overlays	Наложения
+Override Distance	Заменить дальность атаки
+Override RayTrace	Отключить проверку наведения
 Packet	Пакет
 Packets	Пакеты
 Paper Packets	Пакеты Paper

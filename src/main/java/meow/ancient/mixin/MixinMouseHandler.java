@@ -7,7 +7,6 @@ import meow.ancient.client.gui.material.ClickGuiScreen;
 import meow.ancient.client.gui.hud.HudSettingsPopup;
 import meow.ancient.event.EventManager;
 import meow.ancient.event.events.KeyPressEvent;
-import meow.ancient.module.modules.combat.HitAuraModule;
 import meow.ancient.module.modules.other.HumanizedRecordModule;
 import meow.ancient.module.modules.render.HudModule;
 import meow.ancient.module.modules.render.FreeLookModule;
@@ -69,14 +68,6 @@ public class MixinMouseHandler {
         if (minecraft.options.invertMouseY().get()) deltaY = -deltaY;
         FreeLookModule.INSTANCE.changeLookDirection(deltaX, deltaY);
         ci.cancel();
-    }
-
-    @Inject(method = "handleAccumulatedMovement()V", at = @At("TAIL"))
-    private void ancient$humanizedCamera(CallbackInfo ci) {
-        HitAuraModule aura = HitAuraModule.INSTANCE;
-        if (!aura.isEnabled() || !aura.getClientLook() || aura.getRotationMode() != HitAuraModule.RotationMode.HUMANIZED) return;
-        if (!mouseGrabbed || !ancient$canRecordMouse() || FreeLookModule.INSTANCE.isActive()) return;
-        aura.getRotationProcessor().updateCameraFrame();
     }
 
     @Inject(method = "onMove(JDDDD)V", at = @At("HEAD"))

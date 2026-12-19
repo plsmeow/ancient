@@ -56,68 +56,33 @@ object MoveFixProcessor {
         input: ClientInput,
         mode: MoveFixMode,
         serverYaw: Float,
-        cameraYaw: Float
+        referenceYaw: Float
     ) {
         val rawDirection = DirectionalInput(input)
         hasForwardInput = rawDirection.forwards
 
-        when (mode) {
-            MoveFixMode.OFF, MoveFixMode.STRICT -> return
-            MoveFixMode.SILENT -> {
-                if (!rawDirection.isMoving) {
-                    hasForwardInput = false
-                    return
-                }
-
-                val transformed = transformDirection(rawDirection, cameraYaw, serverYaw)
-                hasForwardInput = transformed.forwards
-
-                val currentKeys = input.keyPresses
-                val wantsSprint = (currentKeys.sprint() || MoveUtil.isKeyPressed(mc.options.keySprint)) && transformed.forwards
-
-                input.keyPresses = Input(
-                    transformed.forwards,
-                    transformed.backwards,
-                    transformed.left,
-                    transformed.right,
-                    currentKeys.jump(),
-                    currentKeys.shift(),
-                    wantsSprint
-                )
-
-                val f = calculateImpulse(transformed.forwards, transformed.backwards)
-                val g = calculateImpulse(transformed.left, transformed.right)
-                input.moveVector = Vec2(g, f).normalized()
-            }
-            MoveFixMode.FREE -> {
-                val z = calculateImpulse(rawDirection.forwards, rawDirection.backwards)
-                val x = calculateImpulse(rawDirection.left, rawDirection.right)
-                if (z == 0.0f && x == 0.0f) return
-
-                val deltaRad = (cameraYaw - serverYaw) * Mth.DEG_TO_RAD
-                val cos = Mth.cos(deltaRad.toDouble())
-                val sin = Mth.sin(deltaRad.toDouble())
-
-                val newX = x * cos - z * sin
-                val newZ = z * cos + x * sin
-
-                input.moveVector = Vec2(newX, newZ).normalized()
-
-                val currentKeys = input.keyPresses
-                val wantsSprint = currentKeys.sprint() || MoveUtil.isKeyPressed(mc.options.keySprint) || (mc.player?.isSprinting == true && hasForwardInput)
-                if (wantsSprint != currentKeys.sprint()) {
-                    input.keyPresses = Input(
-                        currentKeys.forward(),
-                        currentKeys.backward(),
-                        currentKeys.left(),
-                        currentKeys.right(),
-                        currentKeys.jump(),
-                        currentKeys.shift(),
-                        wantsSprint
-                    )
-                }
-            }
+        if (mode == MoveFixMode.OFF || mode == MoveFixMode.STRICT) return
+        if (!rawDirection.isMoving) {
+            hasForwardInput = false
+            return
         }
+
+        val transformed = transformDirection(rawDirection, referenceYaw, serverYaw)
+        val forward = calculateImpulse(transformed.forwards, transformed.backwards)
+        val side = calculateImpulse(transformed.left, transformed.right)
+        input.moveVector = Vec2(side, forward).normalized()
+
+        hasForwardInput = transformed.forwards
+        val keys = input.keyPresses
+        input.keyPresses = Input(
+            transformed.forwards,
+            transformed.backwards,
+            transformed.left,
+            transformed.right,
+            keys.jump(),
+            keys.shift(),
+            transformed.forwards && (keys.sprint() || MoveUtil.isKeyPressed(mc.options.keySprint))
+        )
     }
 
     fun getDirectionYaw(baseYaw: Float, forward: Float, sideways: Float): Float {

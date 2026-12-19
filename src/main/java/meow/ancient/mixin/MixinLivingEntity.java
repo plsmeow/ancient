@@ -47,7 +47,7 @@ public class MixinLivingEntity {
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;getYRot()F")
     )
     private float redirectJumpYaw(LivingEntity instance) {
-        if (instance == Minecraft.getInstance().player && RotationManager.INSTANCE.isActive() && RotationManager.INSTANCE.getActiveMoveFix() != MoveFixMode.OFF) {
+        if (instance == Minecraft.getInstance().player) {
             return RotationManager.INSTANCE.getMovementYaw(instance.getYRot());
         }
         return instance.getYRot();

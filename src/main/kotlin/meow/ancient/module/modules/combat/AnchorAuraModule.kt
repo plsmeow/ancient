@@ -48,7 +48,7 @@ object AnchorAuraModule : Module(
     val antiSuicide by boolean("Anti Suicide", true)
     val delay by number("Delay", 0.0, 0.0, 10.0, 1.0, 0)
 
-    val moveFixSetting = mode("MoveFix", "Silent", listOf("Silent", "Strict", "Free", "Off"))
+    val moveFixSetting = mode("MoveFix", "Silent", MoveFixMode.names)
     val moveFix by moveFixSetting
 
     val rotations by boolean("Rotations", true)

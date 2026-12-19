@@ -31,6 +31,10 @@ class AuraRotationProcessor {
     private var aimSession: AimSession? = null
     private var tickCounter: Int = 0
     private var previousMode: RotationMode? = null
+    private var previousClientLook = false
+    private var lazyTarget: LivingEntity? = null
+    private var lazyAnchor: Vec3? = null
+    private var lazyOffset: Vec3? = null
     private val targetMotion = AuraMotionPrediction()
     private val humanized = HumanizedRotation()
 
@@ -55,13 +59,22 @@ class AuraRotationProcessor {
         release()
         tickCounter = 0
         previousMode = null
+        previousClientLook = false
+        clearLazyPoint()
         targetMotion.clear()
         strategies.values.forEach(RotationStrategy::reset)
     }
 
     fun prepareHumanized(): Boolean = humanized.prepare()
 
+    private fun clearLazyPoint() {
+        lazyTarget = null
+        lazyAnchor = null
+        lazyOffset = null
+    }
+
     fun beginReturn(reverse: Boolean) {
+        clearLazyPoint()
         humanized.clearGesture()
         getStrategy(RotationMode.GRIM_1204).reset()
         if (reverse) aimSession?.returning = true else release()
@@ -113,17 +126,6 @@ class AuraRotationProcessor {
         player.xRot = look.pitch
     }
 
-    fun updateCameraFrame() {
-        val player = mc.player ?: return
-        if (RotationManager.isActive()) return
-        val frame = humanized.cameraFrame(player.tickCount) ?: return
-        val current = Rotation(player.yRot, player.xRot)
-        val look = if (HitAuraModule.gcdFix) GCDUtil.applyGCD(frame, current) else frame.normalizeTo(current)
-        val yaw = look.yaw - current.yaw
-        val pitch = look.pitch - current.pitch
-        if (yaw != 0f || pitch != 0f) player.turn((yaw / 0.15f).toDouble(), (pitch / 0.15f).toDouble())
-    }
-
     fun processRotation(
         target: LivingEntity,
         rotationMode: RotationMode,
@@ -142,9 +144,15 @@ class AuraRotationProcessor {
             release()
         }
         val currentRot = if (clientLook) Rotation(player.yRot, player.xRot) else RotationManager.getServerRotation()
+        if (previousClientLook != clientLook) {
+            humanized.clearGesture()
+            clearLazyPoint()
+            previousClientLook = clientLook
+        }
         if (clientLook && RotationManager.isActive() && RotationManager.rotationOwner != HitAuraModule.name) return currentRot
         tickCounter++
         if (previousMode != rotationMode) {
+            clearLazyPoint()
             if (previousMode == RotationMode.HUMANIZED) humanized.clearGesture()
             if (previousMode == RotationMode.NEURO || rotationMode == RotationMode.NEURO) {
                 getStrategy(RotationMode.NEURO).reset()
@@ -157,9 +165,13 @@ class AuraRotationProcessor {
 
         val strategy = getStrategy(rotationMode)
         if (strategy is Grim1204Rotation) strategy.reset()
+        val lazy = aimPointMode == AimPointMode.LAZY
+        if (!lazy || lazyTarget !== target) clearLazyPoint()
+        val range = if (!lazy || visibilityRange.isFinite()) visibilityRange
+            else player.eyePosition.distanceTo(target.boundingBox.center) + 2.0
+        val checkWalls = (lazy || overrideAimPoint == null) && HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null
         fun resolvePoint(preferred: Vec3): Vec3? =
-            if (overrideAimPoint == null && HitAuraModule.wallCheck && TpAuraModule.getRenderPosition(target) == null)
-                RayTraceUtil.findVisiblePoint(target, visibilityRange, preferred) else preferred
+            if (checkWalls) RayTraceUtil.findVisiblePoint(target, range, preferred) else preferred
         fun apply(rotation: Rotation): Rotation {
             if (clientLook) {
                 if (RotationManager.rotationOwner == HitAuraModule.name) RotationManager.resetImmediate()
@@ -176,8 +188,41 @@ class AuraRotationProcessor {
             return RotationManager.getServerRotation()
         }
 
+        fun holdLazy(centerDirection: Vec3): Rotation {
+            if (lazyAnchor == null || lazyOffset != null) lazyAnchor = centerDirection
+            lazyOffset = null
+            if (strategy === humanized) humanized.clearGesture()
+            if (strategy is Grim1204Rotation) {
+                strategy.calculate(currentRot, currentRot, 0f, 0f, 0f, target, rotationSpeed, tickCounter)
+                return currentRot
+            }
+            if (strategy is NeuroRotation) strategy.calculateNeuro(currentRot, target, target.boundingBox.center)
+            return if (rotationMode == RotationMode.NO_ROT && !player.isFallFlying) currentRot else apply(currentRot)
+        }
+
+        val lazyAim = if (lazy) {
+            lazyTarget = target
+            val eyes = player.eyePosition
+            val box = target.boundingBox
+            val centerDirection = box.center.subtract(eyes).normalize()
+            val anchor = lazyAnchor
+            val onTarget = RayTraceUtil.isLookingAtEntity(target, currentRot, range, throughWalls = !checkWalls)
+            if (onTarget && lazyOffset == null && (anchor == null || AuraAimGeometry.insideLazyDeadZone(box, eyes, anchor))) {
+                return holdLazy(centerDirection)
+            }
+            val offset = lazyOffset ?: AuraAimGeometry.randomOffset().also { lazyOffset = it }
+            val point = resolvePoint(AuraAimGeometry.pointAt(box, offset)) ?: run {
+                beginReturn(HitAuraModule.reverseRotate)
+                return currentRot
+            }
+            val ideal = RotationUtil.getRotationToVec(point, eyes)
+            val tolerance = if (gcdEnabled) maxOf(1f, GCDUtil.getGCD()) else 1f
+            if (onTarget && currentRot.angleTo(ideal) <= tolerance) return holdLazy(centerDirection)
+            point
+        } else null
+
         if (strategy is NeuroRotation) {
-            val point = resolvePoint(overrideAimPoint ?: target.boundingBox.center)
+            val point = lazyAim ?: resolvePoint(overrideAimPoint ?: target.boundingBox.center)
             if (point == null) {
                 beginReturn(HitAuraModule.reverseRotate)
                 return currentRot
@@ -190,7 +235,7 @@ class AuraRotationProcessor {
         }
         var aimEyes = player.eyePosition
         var aimBox = target.box
-        if (rotationMode == RotationMode.VANILLA && overrideAimPoint == null) {
+        if (rotationMode == RotationMode.VANILLA && overrideAimPoint == null && !lazy) {
             targetMotion.update(target, player.tickCount)
             aimBox = targetMotion.predict(target, 1.0).box
             if (!player.onGround() && !player.isFallFlying && !player.isInLiquid) {
@@ -204,8 +249,7 @@ class AuraRotationProcessor {
             }
         }
         // This rotation is published after physics and used to attack at the next tick's HEAD.
-        val preferredPoint = overrideAimPoint ?: AuraAimGeometry.point(aimEyes, aimBox, aimPointMode)
-        val aimPoint = resolvePoint(preferredPoint) ?: run {
+        val aimPoint = lazyAim ?: resolvePoint(overrideAimPoint ?: AuraAimGeometry.point(aimEyes, aimBox, aimPointMode)) ?: run {
             beginReturn(HitAuraModule.reverseRotate)
             return currentRot
         }
@@ -214,11 +258,6 @@ class AuraRotationProcessor {
         val dYaw = Mth.wrapDegrees(idealRotation.yaw - currentRot.yaw)
         val dPitch = idealRotation.pitch - currentRot.pitch
         val totalAngle = hypot(dYaw, dPitch)
-
-        if (clientLook && strategy === humanized) {
-            humanized.aimCamera(currentRot, idealRotation, target)
-            return currentRot
-        }
 
         if (strategy !is Grim1204Rotation && strategy !== humanized && totalAngle <= 0.01f) {
             return apply(currentRot)

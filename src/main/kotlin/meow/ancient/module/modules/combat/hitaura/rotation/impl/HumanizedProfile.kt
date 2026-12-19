@@ -5,7 +5,6 @@ import java.nio.file.Path
 import kotlin.math.hypot
 
 internal class HumanizedProfile private constructor(
-    private val strokes: List<Stroke>,
     private val tickStrokes: List<Stroke>
 ) {
     data class Offset(val yaw: Float, val pitch: Float)
@@ -19,7 +18,6 @@ internal class HumanizedProfile private constructor(
         val pitch: Float,
         val length: Float,
         val pathRatio: Float,
-        val entry: Offset,
         val tickEntry: Offset,
         val tickAligned: Boolean
     )
@@ -33,18 +31,12 @@ internal class HumanizedProfile private constructor(
     ) {
         private val origin = frames.getOrNull(start - 1)
         private val startedAt = origin?.timeNs ?: frames[start].timeNs
-        val durationNs = frames[end - 1].timeNs - startedAt
+        private val durationNs = frames[end - 1].timeNs - startedAt
         val tickCount = ((durationNs + TICK_NS - 1) / TICK_NS).toInt().coerceAtLeast(1)
 
         fun tickOffset(tick: Int): Offset = sampleAt(minOf(durationNs, tick * TICK_NS))
 
-        fun exitMotion(): Offset {
-            val end = sampleAt(durationNs)
-            val before = sampleAt(durationNs - SEARCH_INTERVAL_NS)
-            return Offset(end.yaw - before.yaw, end.pitch - before.pitch)
-        }
-
-        fun sampleAt(elapsedNs: Long): Offset {
+        private fun sampleAt(elapsedNs: Long): Offset {
             if (elapsedNs < 0L) return Offset(0f, 0f)
             var lo = start
             var hi = end
@@ -59,13 +51,8 @@ internal class HumanizedProfile private constructor(
         }
     }
 
-    fun plan(yaw: Float, pitch: Float, previous: Offset? = null): Plan =
-        select(strokes, yaw, pitch, previous, false)
-
-    fun tickPlan(yaw: Float, pitch: Float, previous: Offset? = null): Plan =
-        select(tickStrokes, yaw, pitch, previous, true)
-
-    private fun select(strokes: List<Stroke>, yaw: Float, pitch: Float, previous: Offset?, ticks: Boolean): Plan {
+    fun tickPlan(yaw: Float, pitch: Float, previous: Offset? = null): Plan {
+        val strokes = tickStrokes
         val length = hypot(yaw, pitch)
         var lower = 0
         var upper = strokes.size
@@ -94,7 +81,7 @@ internal class HumanizedProfile private constructor(
                 val real = (yaw * stroke.yaw + pitch * stroke.pitch) / norm
                 val imaginary = (pitch * stroke.yaw - yaw * stroke.pitch) / norm
                 if (previous != null) {
-                    val entry = if (ticks) stroke.tickEntry else stroke.entry
+                    val entry = stroke.tickEntry
                     val entryYaw = entry.yaw * real - entry.pitch * imaginary
                     val entryPitch = entry.yaw * imaginary + entry.pitch * real
                     val vy = entryYaw - previous.yaw
@@ -142,7 +129,7 @@ internal class HumanizedProfile private constructor(
                 tickTurns.isNotEmpty() -> tickTurns
                 else -> base.filter { it.tickAligned }
             }.sortedBy { it.length }
-            return HumanizedProfile(base, ticks.ifEmpty { base })
+            return HumanizedProfile(ticks.ifEmpty { base })
         }
 
         private class TurnEvent(val timeNs: Long, val yaw: Double, val pitch: Double)
@@ -257,7 +244,7 @@ internal class HumanizedProfile private constructor(
                     if (length < 0.05f) continue
                     val ratio = maxOf(1f, (path / length).toFloat())
                     val entry = Offset(yawStep[startTick].toFloat(), pitchStep[startTick].toFloat())
-                    strokes.add(Stroke(frames, start, end, netYaw, netPitch, length, ratio, entry, entry, true))
+                    strokes.add(Stroke(frames, start, end, netYaw, netPitch, length, ratio, entry, true))
                 }
             }
         }
@@ -313,7 +300,7 @@ internal class HumanizedProfile private constructor(
                         val initial = if (entryEnd < end) entry else Offset(dy, dp)
                         val path = if (tickAligned) tickDistance else distance
                         val ratio = maxOf(1f, (path / length).toFloat())
-                        strokes.add(Stroke(frames, start, end, dy, dp, length, ratio, initial, tickEntry ?: initial, tickAligned))
+                        strokes.add(Stroke(frames, start, end, dy, dp, length, ratio, tickEntry ?: initial, tickAligned))
                     }
                 }
             }

@@ -61,7 +61,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT) {
     private val telly by boolean("Telly", false)
     private val rotate by boolean("Rotate", true)
     private val attack by boolean("Attack", true)
-    private val moveFix by mode("MoveFix", "Silent", listOf("Silent", "Strict", "Free", "Off"), isVisible = { rotate })
+    private val moveFix by mode("MoveFix", "Silent", MoveFixMode.names, isVisible = { rotate })
     private val rotationSpeed by number("Rot Speed", 180.0, 10.0, 180.0, 1.0, 0, unit = "°", isVisible = { rotate })
     private val gcdFix by boolean("GCD Fix", false, isVisible = { rotate })
     private val strictDirection by mode("Strict Direction", "NCP", listOf("Off", "NCP", "Grim"), isVisible = { !airPlace })

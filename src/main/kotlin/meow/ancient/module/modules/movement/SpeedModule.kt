@@ -4,8 +4,6 @@ import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
-import meow.ancient.client.extensions.movementForward
-import meow.ancient.client.extensions.movementSideways
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.movement.EntityExtrapolation
 import meow.ancient.client.util.movement.HvhTargetPredict
@@ -240,8 +238,7 @@ object SpeedModule : Module(
             return
         }
 
-        val change = transformVanillaStrafe(speed, player)
-        player.deltaMovement = Vec3(change[0], player.deltaMovement.y, change[1])
+        MoveUtil.setSpeed(speed)
         renderTarget = null
         renderPredicted = null
         renderLeaveTarget = null
@@ -306,23 +303,6 @@ object SpeedModule : Module(
         renderTarget = target
         renderPredicted = targetPos
         renderLeaveTarget = null
-    }
-
-    private fun transformVanillaStrafe(speed: Double, player: LocalPlayer): DoubleArray {
-        val forward = Math.signum(player.input.movementForward)
-        val side = Math.signum(player.input.movementSideways)
-        var yaw = player.yRot
-
-        if (forward == 0.0f && side == 0.0f) return doubleArrayOf(0.0, 0.0)
-
-        var strafe = 90.0f * side
-        if (forward != 0.0f) strafe *= forward * 0.5f
-
-        yaw -= strafe
-        if (forward < 0.0f) yaw -= 180.0f
-        val yawRadians = Math.toRadians(yaw.toDouble())
-
-        return doubleArrayOf(-sin(yawRadians) * speed, cos(yawRadians) * speed)
     }
 
     private fun handleVulcan() {

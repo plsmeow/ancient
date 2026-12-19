@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.rotation.GCDUtil
 import meow.ancient.client.util.rotation.RayTraceUtil
 import meow.ancient.client.util.rotation.Rotation
+import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.RotationStrategy
 import net.minecraft.world.entity.LivingEntity
 import java.util.concurrent.ThreadLocalRandom
@@ -47,7 +48,8 @@ class TestRotation : RotationStrategy("Test") {
         }
 
         val gcd = GCDUtil.getGCD().coerceAtLeast(0.015f)
-        val onTarget = RayTraceUtil.isLookingAtEntity(target, current, 6.0, true)
+        val lazy = HitAuraModule.aimPoint == HitAuraModule.AimPointMode.LAZY
+        val onTarget = !lazy && RayTraceUtil.isLookingAtEntity(target, current, 6.0, true)
 
         val rng = ThreadLocalRandom.current()
         val rho = 0.70f
@@ -64,7 +66,7 @@ class TestRotation : RotationStrategy("Test") {
             planYaw = velYaw + tremorYaw
             planPitch = velPitch + tremorPitch
         } else {
-            val desiredSpeed = (totalAngle * 0.75f).coerceIn(12.0f, 65.0f)
+            val desiredSpeed = if (lazy) (totalAngle * 0.75f).coerceAtMost(65f) else (totalAngle * 0.75f).coerceIn(12f, 65f)
             val dirYaw = deltaYaw / maxOf(totalAngle, 0.001f)
             val dirPitch = deltaPitch / maxOf(totalAngle, 0.001f)
 

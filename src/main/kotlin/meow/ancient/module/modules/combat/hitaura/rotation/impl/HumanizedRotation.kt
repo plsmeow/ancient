@@ -20,8 +20,6 @@ class HumanizedRotation : RotationStrategy("Humanized") {
     private var profile: HumanizedProfile? = null
     private var warnedAbout: HumanizedProfileCache.Snapshot? = null
     private var gesture: Gesture? = null
-    private var cameraGesture: Gesture? = null
-    private var completedCamera: Gesture? = null
 
     fun prepare(): Boolean {
         val snapshot = HumanizedProfileCache.snapshot ?: return false
@@ -52,41 +50,6 @@ class HumanizedRotation : RotationStrategy("Humanized") {
     private fun clearGestureState() {
         previousTick = null
         gesture = null
-        cameraGesture = null
-        completedCamera = null
-    }
-
-    internal fun aimCamera(current: Rotation, ideal: Rotation, target: LivingEntity) {
-        val tick = mc.player?.tickCount ?: return
-        gesture = null
-        val active = cameraGesture
-        if (active != null && active.target === target && tick - active.lastTick in 0..1) {
-            active.lastTick = tick
-            active.turn.updateAim(ideal)
-            return
-        }
-        val previous = completedCamera?.takeIf { it.target === target && tick - it.lastTick in 0..1 }
-        completedCamera = null
-        val goal = ideal.normalizeTo(current)
-        cameraGesture = if (current.angleTo(goal) <= 0.01f) null else profile?.let {
-            val plan = it.plan(goal.yaw - current.yaw, goal.pitch - current.pitch, previous?.turn?.exitMotion())
-            Gesture(target, HumanizedTurn(plan, current, goal), tick)
-        }
-    }
-
-    internal fun cameraFrame(tick: Int): Rotation? {
-        val active = cameraGesture ?: return null
-        if (tick - active.lastTick !in 0..1 || !active.target.isAlive || active.target.isRemoved) {
-            clearGesture()
-            return null
-        }
-        val now = System.nanoTime()
-        val result = active.turn.frame(now)
-        if (active.turn.ended(now)) {
-            completedCamera = active
-            cameraGesture = null
-        }
-        return result
     }
 
     internal fun createTurn(current: Rotation, ideal: Rotation): HumanizedTurn? {
@@ -107,8 +70,6 @@ class HumanizedRotation : RotationStrategy("Humanized") {
     ): Rotation {
         val model = profile ?: return current
         val tick = mc.player?.tickCount ?: return current
-        cameraGesture = null
-        completedCamera = null
         val active = gesture?.takeIf { it.target === target && tick - it.lastTick in 0..1 }
         if (active?.lastTick == tick) return current
         val near = (1f - totalAngle / 6f).coerceIn(0f, 1f)

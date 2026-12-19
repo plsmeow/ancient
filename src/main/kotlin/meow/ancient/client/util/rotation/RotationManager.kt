@@ -4,9 +4,14 @@ import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.listener.Listener
+import meow.ancient.module.modules.combat.AnchorAuraModule
+import meow.ancient.module.modules.combat.CrystalAuraModule
+import meow.ancient.module.modules.combat.HitAuraModule
+import meow.ancient.module.modules.movement.ScaffoldModule
 import net.minecraft.client.player.ClientInput
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.util.Mth
+import kotlin.math.atan2
 import kotlin.math.hypot
 
 object RotationManager : Listener() {
@@ -20,6 +25,8 @@ object RotationManager : Listener() {
         private set
 
     var activeMoveFix: MoveFixMode = MoveFixMode.SILENT
+        private set
+    var targetInputYaw: Float? = null
         private set
     var applyGcd: Boolean = true
         private set
@@ -92,6 +99,7 @@ object RotationManager : Listener() {
         rotationPriority = 0
         keepTicks = 0
         updatedThisTick = false
+        targetInputYaw = null
         MoveFixProcessor.reset()
     }
 
@@ -155,15 +163,37 @@ object RotationManager : Listener() {
     }
 
     fun onInputUpdate(input: ClientInput) {
-        if (!isActive()) return
-        val rot = currentRotation ?: return
-        val p = mc.player ?: return
-        MoveFixProcessor.applyMoveFix(input, activeMoveFix, rot.yaw, p.yRot)
+        targetInputYaw = null
+        val player = mc.player ?: return
+        val rotation = currentRotation
+        if (rotation != null && activeMoveFix != MoveFixMode.TARGET) {
+            MoveFixProcessor.applyMoveFix(input, activeMoveFix, rotation.yaw, player.yRot)
+            return
+        }
+
+        val target = when (rotationOwner) {
+            null, HitAuraModule.name -> HitAuraModule.moveFixTarget
+            AnchorAuraModule.name -> AnchorAuraModule.currentTarget
+            ScaffoldModule.name -> HitAuraModule.currentTarget ?: CrystalAuraModule.currentTarget ?: AnchorAuraModule.currentTarget
+            CrystalAuraModule.name, ActionCoordinator.crystalTerrainOwner().name,
+            ActionCoordinator.boostedCrystalTerrainOwner().name -> CrystalAuraModule.currentTarget
+            else -> null
+        } ?: return
+        if (!target.isAlive || target.isRemoved || target.level() !== player.level()) return
+
+        val center = target.boundingBox.center
+        val dx = center.x - player.x
+        val dz = center.z - player.z
+        if (dx * dx + dz * dz < 1e-8) return
+        val targetYaw = Math.toDegrees(atan2(-dx, dz)).toFloat()
+        val baseYaw = rotation?.yaw ?: player.yRot
+        targetInputYaw = baseYaw
+        MoveFixProcessor.applyMoveFix(input, MoveFixMode.TARGET, baseYaw, targetYaw)
     }
 
     fun getMovementYaw(defaultYaw: Float): Float {
-        if (!isActive()) return defaultYaw
-        if (activeMoveFix == MoveFixMode.OFF) return defaultYaw
+        targetInputYaw?.let { return it }
+        if (activeMoveFix == MoveFixMode.OFF || activeMoveFix == MoveFixMode.TARGET) return defaultYaw
         return currentRotation?.yaw ?: defaultYaw
     }
 

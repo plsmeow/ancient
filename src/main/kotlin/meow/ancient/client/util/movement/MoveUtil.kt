@@ -5,9 +5,11 @@ import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
+import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.module.modules.movement.AutoSprintModule
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import net.minecraft.client.KeyMapping
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
 import net.minecraft.world.level.block.Blocks
@@ -15,6 +17,7 @@ import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.sin
 
 object MoveUtil {
@@ -146,33 +149,21 @@ object MoveUtil {
         return false
     }
 
-    fun forward(speed: Double, customYaw: Float? = null): DoubleArray {
-        val player = mc.player ?: return doubleArrayOf(0.0, 0.0)
-        var forward = player.input.movementForward
-        var strafe = player.input.movementSideways
-        var yaw = customYaw ?: player.yRot
-
-        if (forward != 0.0f) {
-            if (strafe > 0.0f) {
-                yaw += if (forward > 0.0f) -45f else 45f
-            } else if (strafe < 0.0f) {
-                yaw += if (forward > 0.0f) 45f else -45f
-            }
-            strafe = 0.0f
-            forward = if (forward > 0.0f) 1.0f else -1.0f
-        }
-
-        val rad = Math.toRadians(yaw + 90.0)
-        val cosStrafe = sin(rad)
-        val sinStrafe = cos(rad)
-        val x = forward * speed * sinStrafe + strafe * speed * cosStrafe
-        val z = forward * speed * cosStrafe - strafe * speed * sinStrafe
-        return doubleArrayOf(x, z)
+    fun movementVector(player: LocalPlayer, speed: Double = 1.0, vertical: Double = 0.0): Vec3 {
+        val input = player.input.moveVector
+        val side = input.x.toDouble()
+        val forward = input.y.toDouble()
+        val length = hypot(side, forward)
+        if (length == 0.0) return Vec3(0.0, vertical, 0.0)
+        val radians = Math.toRadians((RotationManager.targetInputYaw ?: player.yRot).toDouble())
+        val sine = sin(radians)
+        val cosine = cos(radians)
+        val scale = speed / length
+        return Vec3((side * cosine - forward * sine) * scale, vertical, (side * sine + forward * cosine) * scale)
     }
 
     fun setSpeed(speed: Double) {
         val player = mc.player ?: return
-        val motion = forward(speed)
-        player.deltaMovement = Vec3(motion[0], player.deltaMovement.y, motion[1])
+        player.deltaMovement = movementVector(player, speed, player.deltaMovement.y)
     }
 }

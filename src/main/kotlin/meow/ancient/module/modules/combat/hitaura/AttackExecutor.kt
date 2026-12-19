@@ -20,6 +20,7 @@ import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.Grim1204Rotation
 import meow.ancient.module.modules.combat.HitAuraModule.ClickMode
 import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
+import meow.ancient.module.modules.movement.AirStuckModule
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
@@ -104,12 +105,10 @@ class AttackExecutor(
         val mode = HitAuraModule.rotationMode
         val strategy = rotationProcessor.getStrategy(mode)
         if (strategy is NeuroRotation && !strategy.isAttackReady()) return wait(WaitReason.ROTATION)
-        val grimRotation = if (strategy is Grim1204Rotation)
+        val grimRotation = if (strategy is Grim1204Rotation && !AirStuckModule.disablesRayTrace)
             grimAttackRotation(target) ?: return wait(WaitReason.ROTATION) else null
-        // Packet-only Grim can prepare a hit without pointing the ordinary movement packets at it.
-        val playerFlying = mc.player?.isFallFlying == true
-        if (!playerFlying && (rayTrace || strategy is Grim1204Rotation || strategy is NeuroRotation)
-            && !lookingAt(target, range, throughWalls && !HitAuraModule.wallCheck, grimRotation)) return wait(WaitReason.ROTATION)
+        if (rayTrace && !lookingAt(target, range, throughWalls && !HitAuraModule.wallCheck, grimRotation))
+            return wait(WaitReason.ROTATION)
         return true
     }
 
@@ -253,9 +252,9 @@ class AttackExecutor(
                     return wait(WaitReason.CRIT)
             }
             if (!serverRange(target, attackRange)) return wait(WaitReason.RANGE)
-            if (grim != null) {
+            if (grim != null && !AirStuckModule.disablesRayTrace) {
                 val rotation = grimAttackRotation(target) ?: return wait(WaitReason.ROTATION)
-                if (!player.isFallFlying && !lookingAt(target, attackRange, walls, rotation)) return wait(WaitReason.ROTATION)
+                if (rayTrace && !lookingAt(target, attackRange, walls, rotation)) return wait(WaitReason.ROTATION)
                 val previous = sentRotation?.copy() ?: Rotation(player.yRot, player.xRot)
                 if (rotation != previous) {
                     restoreRotation = previous
@@ -265,8 +264,7 @@ class AttackExecutor(
                 }
             }
             // The actual accepted angle, rather than the prepared aim, authorizes the attack.
-            if (!player.isFallFlying && (rayTrace || grim != null || neuro != null)
-                && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
+            if (rayTrace && !lookingAt(target, attackRange, walls)) return wait(WaitReason.ROTATION)
             executed = SilentSwapUtil.withServerSelection {
                 if (SilentSwapUtil.serverSlot != slot) return@withServerSelection false
                 if (flightSmash && (!AutoMaceModule.flightSmashReady(player) || !player.mainHandItem.`is`(Items.MACE)))

@@ -232,8 +232,7 @@ object MaceTargetModule : Module(
     private fun canStageStrike(player: LocalPlayer, enemy: LivingEntity, lead: Vec3): Boolean {
         val velocity = player.deltaMovement
         if (!isGliding(player) || velocity.y >= 0.0) return false
-        val reach = if (HitAuraModule.rotationMode == HitAuraModule.RotationMode.GRIM_1204)
-            HitAuraModule.attackRange.coerceAtMost(3.0) else HitAuraModule.attackRange
+        val reach = HitAuraModule.attackRange
         val eye = player.position().add(0.0, player.getEyeHeight(Pose.STANDING).toDouble(), 0.0)
         for (ticks in 1..2) {
             val nextEye = eye.add(velocity.scale(ticks.toDouble()))

@@ -1,5 +1,6 @@
 package meow.ancient.module.modules.movement
 
+import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.client.util.rotation.Rotation
 import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientLevel
@@ -29,11 +30,9 @@ import net.minecraft.world.phys.HitResult
 import net.minecraft.world.phys.Vec3
 import kotlin.math.abs
 import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.sqrt
 import kotlin.math.max
-import kotlin.math.sin
 
 object ScaffoldPlacement {
     data class Target(val pos: BlockPos, val direction: Direction?)
@@ -95,7 +94,7 @@ object ScaffoldPlacement {
         }
         val moving = isMoving(player)
         val groundCollision = entity.verticalCollisionBelow
-        val movement = movementVector(player)
+        val movement = MoveUtil.movementVector(player)
         var selected: BlockPos? = null
         var step = 0
         while (step.toFloat() < offset.toFloat() + 1.0f) {
@@ -231,7 +230,7 @@ object ScaffoldPlacement {
         val pitch = Mth.wrapDegrees(Math.toDegrees(atan2(-y, sqrt(x * x + z * z)))).toFloat()
         val moving = isMoving(player)
         if (moving) {
-            val movement = movementVector(player)
+            val movement = MoveUtil.movementVector(player)
             val backwardsYaw = (Math.toDegrees(atan2(movement.z, movement.x)) - 270.0).toFloat()
             if (abs(Mth.wrapDegrees(backwardsYaw - yaw)) < 60.0f) yaw = backwardsYaw
         }
@@ -300,22 +299,5 @@ object ScaffoldPlacement {
     private fun isMoving(player: LocalPlayer): Boolean {
         val input = player.input.moveVector
         return input.x != 0.0f || input.y != 0.0f
-    }
-
-    private fun movementVector(player: LocalPlayer): Vec3 {
-        val input = player.input.moveVector
-        var forward = input.y
-        var sideways = input.x
-        var yaw = player.yRot
-        if (forward != 0.0f) {
-            if (sideways > 0.0f) yaw += if (forward > 0.0f) -45.0f else 45.0f
-            else if (sideways < 0.0f) yaw += if (forward > 0.0f) 45.0f else -45.0f
-            sideways = 0.0f
-            forward = if (forward > 0.0f) 1.0f else -1.0f
-        }
-        val radians = Math.toRadians(yaw.toDouble())
-        val sine = sin(radians)
-        val cosine = cos(radians)
-        return Vec3(forward * -sine + sideways * cosine, 0.0, forward * cosine + sideways * sine)
     }
 }

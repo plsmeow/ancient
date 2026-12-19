@@ -14,6 +14,7 @@ import meow.ancient.event.events.PacketSentEvent
 import net.minecraft.client.player.LocalPlayer
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.hitaura.*
+import meow.ancient.module.modules.movement.AirStuckModule
 import meow.ancient.module.modules.movement.ElytraMotionModule
 import meow.ancient.module.modules.movement.SpeedModule
 import net.minecraft.network.protocol.game.ClientboundAnimatePacket
@@ -71,6 +72,7 @@ object HitAuraModule : Module(
 
     enum class AimPointMode(val displayName: String) {
         MULTIPOINT("Multipoint"),
+        LAZY("Lazy"),
         NEAREST("Nearest"),
         HEAD("Head"),
         CHEST("Chest");
@@ -136,7 +138,7 @@ object HitAuraModule : Module(
     )
 
     // Distances & RayTrace
-    val attackRange by number(
+    private val configuredAttackRange by number(
         name = "Attack Range",
         value = 3.0,
         min = 1.0,
@@ -145,6 +147,10 @@ object HitAuraModule : Module(
         precision = 2,
         unit = "m"
     )
+    val attackRange: Double
+        get() = AirStuckModule.attackRangeOverride
+            ?: if (rotationMode == RotationMode.GRIM_1204) configuredAttackRange.coerceAtMost(3.0) else configuredAttackRange
+
     val aimRange by number(
         name = "Aim Range",
         value = 1.0,
@@ -321,6 +327,9 @@ object HitAuraModule : Module(
     val currentTarget: LivingEntity?
         get() = MaceTargetModule.controlledTarget() ?: targetSelector.currentTarget
 
+    internal var moveFixTarget: LivingEntity? = null
+        private set
+
     fun shouldPreventSprint(): Boolean {
         if (!isEnabled()) return false
         return sprintResetProcessor.isResettingSprint()
@@ -352,6 +361,7 @@ object HitAuraModule : Module(
 
     @Commando
     fun onDisconnect(event: ClientDisconnectEvent) {
+        moveFixTarget = null
         attackExecutor.cancelPreparation()
         targetSelector.reset()
         rotationProcessor.reset()
@@ -374,6 +384,7 @@ object HitAuraModule : Module(
     }
 
     override fun onDisable() {
+        moveFixTarget = null
         attackExecutor.cancelPreparation()
         targetSelector.reset()
         rotationProcessor.beginReturn(reverseRotate)
@@ -389,6 +400,7 @@ object HitAuraModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
+        moveFixTarget = null
         attackExecutor.cancelPreparation(releaseWeapon = false)
         elytraPrediction = null
         safeRun {
@@ -416,13 +428,12 @@ object HitAuraModule : Module(
                 rotationProcessor.beginReturn(reverseRotate)
                 return@safeRun
             }
-            val baseReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange
+            val maxReach = attackRange
             val flightTarget = MaceTargetModule.controlledTarget()
             val elytraTargetActive = flightTarget == null && elytraTarget && player.isFallFlying
-            val maxReach = baseReach
             val effectiveAimRange = maxOf(
-                if (elytraTargetActive) Double.POSITIVE_INFINITY else baseReach + aimRange,
-                if (flightTarget != null) baseReach + 8.0 else 0.0,
+                if (elytraTargetActive) Double.POSITIVE_INFINITY else maxReach + aimRange,
+                if (flightTarget != null) maxReach + 8.0 else 0.0,
                 TpAuraModule.searchRange
             )
             val priorityMode = priority
@@ -458,6 +469,9 @@ object HitAuraModule : Module(
 
             val pointMode = aimPoint
             val moveFixMode = moveFix
+            if (moveFixMode == MoveFixMode.TARGET && !clientLook && rotMode != RotationMode.GRIM_1204) {
+                moveFixTarget = target
+            }
             val cMode = clickMode
 
             // Hold the selected weapon while it charges; swapping it back every tick restarts server charge.
@@ -501,8 +515,11 @@ object HitAuraModule : Module(
                 return@safeRun
             }
 
-            val enforceRayTrace = rayTrace && !player.isFallFlying && rotMode != RotationMode.NO_ROT
-                && rotMode != RotationMode.GRIM_1204
+            val enforceRayTrace = !AirStuckModule.disablesRayTrace && !player.isFallFlying && when (rotMode) {
+                RotationMode.NO_ROT -> false
+                RotationMode.GRIM_1204, RotationMode.NEURO -> true
+                else -> rayTrace
+            }
             // Check the accepted pose; packet-only Grim checks its prepared ray before spoofing it.
             val geometryReady = attackExecutor.geometryReady(target, maxReach, enforceRayTrace, throughWalls)
 

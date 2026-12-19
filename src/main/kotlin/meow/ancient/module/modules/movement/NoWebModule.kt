@@ -2,20 +2,14 @@ package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.client.util.movement.MoveUtil.movementDown
-import meow.ancient.client.extensions.movementForward
-import meow.ancient.client.extensions.movementSideways
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import net.minecraft.core.BlockPos
-import net.minecraft.util.Mth
 import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
-import kotlin.math.cos
 import kotlin.math.floor
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 object NoWebModule : Module(
     name = "NoWeb",
@@ -60,29 +54,12 @@ object NoWebModule : Module(
         if (player.isSpectator || player.abilities.flying) return
         if (!isInsideCobweb()) return
 
-        val forward = player.input.movementForward
-        val strafe = player.input.movementSideways
         val up = mc.options.keyJump.movementDown
         val down = mc.options.keyShift.movementDown
-        if (forward == 0.0f && strafe == 0.0f && !up && !down) return
+        if (!MoveUtil.isMoving() && !up && !down) return
 
-        val dir = inputDirection(forward, strafe, player.yRot)
-        val targetSpeed = 0.2873 * strength
         val y = if (up) upSpeed else if (down) -downSpeed else 0.0
-        player.deltaMovement = Vec3(dir.x * targetSpeed, y, dir.z * targetSpeed)
+        player.deltaMovement = MoveUtil.movementVector(player, 0.2873 * strength, y)
         player.resetFallDistance()
-    }
-
-    private fun inputDirection(forward: Float, strafe: Float, yaw: Float): Vec3 {
-        val f = Mth.clamp(forward, -1.0f, 1.0f)
-        val s = Mth.clamp(strafe, -1.0f, 1.0f)
-        val rad = Math.toRadians(yaw.toDouble())
-        val sinVal = sin(rad)
-        val cosVal = cos(rad)
-        val x = s * cosVal - f * sinVal
-        val z = s * sinVal + f * cosVal
-        val len = sqrt(x * x + z * z)
-        if (len < 1.0e-6) return Vec3.ZERO
-        return Vec3(x / len, 0.0, z / len)
     }
 }
