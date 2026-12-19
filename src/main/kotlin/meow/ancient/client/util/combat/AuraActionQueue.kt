@@ -18,6 +18,7 @@ import net.minecraft.core.Direction
 import net.minecraft.tags.BlockTags
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket
 import net.minecraft.world.entity.boss.enderdragon.EndCrystal
 import net.minecraft.world.level.ClipContext
@@ -96,6 +97,11 @@ class AuraActionQueue(private var owner: Any, private val flushAfterMovement: Bo
         }
         if (event.packet is ServerboundClientTickEndPacket) {
             finishPlaceLook()
+            return
+        }
+        if (event.packet is ServerboundUseItemPacket) {
+            syncContext()
+            sentRotation = Rotation(Mth.wrapDegrees(event.packet.yRot()), Mth.wrapDegrees(event.packet.xRot()))
             return
         }
         val packet = event.packet as? ServerboundMovePlayerPacket ?: return

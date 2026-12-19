@@ -72,7 +72,7 @@ object SurroundModule : Module("Surround", COMBAT) {
     private var playerContext: LocalPlayer? = null
     @Volatile private var levelContext: ClientLevel? = null
 
-    fun hasPendingAction() = isEnabled() && (queued || pending.isNotEmpty())
+    fun hasPendingAction() = isEnabled() && queued
 
     private fun reset() {
         queued = false
@@ -185,11 +185,13 @@ object SurroundModule : Module("Surround", COMBAT) {
         if (mode == "Smart") updateProtection(player, level)
         val site = (if (mode == "Smart") findSmartSite(player, level) else findSite(player, level))
             ?: run { SilentSwapUtil.releasePreparedSlot(this); return }
-        if (silentSlots || hand == InteractionHand.OFF_HAND) {
-            if (!SilentSwapUtil.prepareSlot(slot, 2, this)) return
-        } else {
-            InventoryUtil.swapToSlot(slot)
-            if (player.inventory.selectedSlot != slot || SilentSwapUtil.serverSlot != slot) return
+        if (hand == InteractionHand.MAIN_HAND) {
+            if (silentSlots) {
+                if (!SilentSwapUtil.prepareSlot(slot, 2, this)) return
+            } else {
+                InventoryUtil.swapToSlot(slot)
+                if (player.inventory.selectedSlot != slot || SilentSwapUtil.serverSlot != slot) return
+            }
         }
         visual.show(AABB(site.pos), AuraTargetRenderer.Kind.BASE)
         queued = true
@@ -199,7 +201,8 @@ object SurroundModule : Module("Surround", COMBAT) {
             if (preparedTick != tick || mc.player !== player || mc.level !== level || !ActionCoordinator.canAct(this)
                 || !AnticheatManager.canUseContext(player)
                 || !player.containerMenu.carried.isEmpty || InventoryMoveModule.isInventoryActionSlowed()
-                || onlyGround && !player.onGround() || SilentSwapUtil.serverSlot != slot
+                || onlyGround && !player.onGround()
+                || hand == InteractionHand.MAIN_HAND && SilentSwapUtil.serverSlot != slot
                 || !validSite(player, level, site, hit, hand, slot)) return@block
             if (InventoryUtil.useItemOn(hand, hit)) {
                 meow.ancient.client.util.combat.PlacementReservations.claim(site.pos, this, timeout)

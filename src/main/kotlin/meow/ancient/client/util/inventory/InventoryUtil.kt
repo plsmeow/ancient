@@ -2,6 +2,7 @@ package meow.ancient.client.util.inventory
 
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
+import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.PacketSentEvent
@@ -11,7 +12,6 @@ import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket
 import net.minecraft.network.protocol.game.ServerboundContainerClickPacket
-import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.network.protocol.Packet
@@ -237,8 +237,7 @@ object InventoryUtil {
         } finally { useReceipt = previous }
     }
 
-    /** Uses the prepared server rotation and reports whether the packet passed all handlers. */
-    fun useItemPacket(hand: InteractionHand): Boolean {
+    fun useItemPacket(hand: InteractionHand, rotation: Rotation = RotationManager.getServerRotation()): Boolean {
         if (!ActionCoordinator.canAct()) return false
         val player = mc.player ?: return false
         val gameMode = mc.gameMode ?: return false
@@ -248,7 +247,6 @@ object InventoryUtil {
         val receipt = UseReceipt()
         useReceipt = receipt
         try {
-            val rotation = RotationManager.getServerRotation()
             gameMode.startPrediction(level) { sequence ->
                 ServerboundUseItemPacket(hand, sequence, rotation.yaw, rotation.pitch).also { receipt.packet = it }
             }
@@ -311,13 +309,8 @@ object InventoryUtil {
     }
 
     fun swapToSlot(slot: Int) {
-        if (slot !in Hotbar_rad || mc.player?.inventory?.selectedSlot == slot) return
-        InventoryMoveModule.runInventoryAction(InventoryActionSource.HOTBAR, Runnable {
-            val player = mc.player ?: return@Runnable
-            if (!canModifyInventory(player) || player.inventory.selectedSlot == slot) return@Runnable
-            player.connection.send(ServerboundSetCarriedItemPacket(slot))
-            player.inventory.selectedSlot = slot
-        })
+        val player = mc.player ?: return
+        if (canModifyInventory(player)) SilentSwapUtil.selectSlot(slot, visible = true)
     }
 
     fun swapChest(slot: Int): Boolean {

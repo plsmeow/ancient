@@ -80,8 +80,8 @@ class BlockPlacementController(private val owner: Module) {
         aiming = site.takeIf { retainTarget }
         val pos = site.pos
         val hit = site.hit
+        if (!ActionCoordinator.canAct(owner) || hand == InteractionHand.MAIN_HAND && !SilentSwapUtil.prepareSlot(slot, 2, owner)) return
         queued = true
-        if (!ActionCoordinator.canAct(owner) || !SilentSwapUtil.prepareSlot(slot, 2, owner)) return
         visual.show(AABB(pos), AuraTargetRenderer.Kind.PLACE)
         val preparedTick = tick
         if (!actions.block(hit, range, rotations, MoveFixMode.SILENT, exactFace = true) { actual ->
@@ -89,7 +89,8 @@ class BlockPlacementController(private val owner: Module) {
                 if (preparedTick != tick || mc.player !== player || mc.level !== level || !owner.isEnabled()
                     || !ActionCoordinator.canAct(owner) || !AnticheatManager.canUseContext(player)
                     || !player.containerMenu.carried.isEmpty
-                    || InventoryAutomation.busy() || InventoryMoveModule.isInventoryActionSlowed() || SilentSwapUtil.serverSlot != slot
+                    || InventoryAutomation.busy() || InventoryMoveModule.isInventoryActionSlowed()
+                    || hand == InteractionHand.MAIN_HAND && SilentSwapUtil.serverSlot != slot
                     || !available(pos) || !validPlacement(pos, actual, hand, slot, item)) return@block
                 if (InventoryUtil.useItemOn(hand, actual)) {
                     aiming = null

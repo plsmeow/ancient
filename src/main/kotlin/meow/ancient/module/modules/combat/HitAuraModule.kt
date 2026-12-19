@@ -5,7 +5,6 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.rotation.MoveFixMode
-import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.event.events.ClientDisconnectEvent
@@ -60,7 +59,8 @@ object HitAuraModule : Module(
         FUNTIME("Funtime"),
         GRIM_1204("Grim 1.20.4"),
         GRIM_FUN("GrimFun"),
-        NEURO("Neuro");
+        NEURO("Neuro"),
+        HUMANIZED("Humanized");
 
         companion object {
             val names: List<String> = entries.map { it.displayName }
@@ -194,6 +194,16 @@ object HitAuraModule : Module(
         defaultValue = RotationMode.VANILLA,
         nameMapper = { it.displayName }
     )
+    val reverseRotate by boolean(
+        name = "Reverse rotate",
+        value = false,
+        isVisible = { rotationMode != RotationMode.GRIM_1204 }
+    )
+    val clientLook by boolean(
+        name = "ClientLook",
+        value = false,
+        isVisible = { rotationMode != RotationMode.GRIM_1204 }
+    )
     val neuroSpeed by number(
         name = "Neuro Speed",
         value = 1.0,
@@ -230,7 +240,10 @@ object HitAuraModule : Module(
         step = 1.0,
         precision = 0,
         unit = "°",
-        isVisible = { rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 && rotationMode != RotationMode.NEURO }
+        isVisible = {
+            rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 &&
+                rotationMode != RotationMode.NEURO && rotationMode != RotationMode.HUMANIZED
+        }
     )
     val gcdFix by boolean(
         name = "GCD Fix",
@@ -240,7 +253,7 @@ object HitAuraModule : Module(
         name = "Move Fix",
         defaultValue = MoveFixMode.SILENT,
         nameMapper = { it.displayName },
-        isVisible = { rotationMode != RotationMode.GRIM_1204 }
+        isVisible = { rotationMode != RotationMode.GRIM_1204 && !clientLook }
     )
 
     // Click Mode 1.8 / 1.9 & CPS & Randomization
@@ -348,7 +361,6 @@ object HitAuraModule : Module(
         sprintResetProcessor.reset()
         elytraAim.reset()
         elytraPrediction = null
-        RotationManager.resetImmediate()
     }
 
     override fun onEnable() {
@@ -364,15 +376,16 @@ object HitAuraModule : Module(
     override fun onDisable() {
         attackExecutor.cancelPreparation()
         targetSelector.reset()
-        rotationProcessor.reset()
+        rotationProcessor.beginReturn(reverseRotate)
         clickerProcessor.reset()
         attackExecutor.reset()
         criticalProcessor.reset()
         sprintResetProcessor.reset()
         elytraAim.reset()
         elytraPrediction = null
-        RotationManager.resetImmediate()
     }
+
+    fun onRotationTick() = rotationProcessor.tickReturn(reverseRotate)
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
@@ -384,7 +397,6 @@ object HitAuraModule : Module(
                 targetSelector.reset()
                 sprintResetProcessor.reset()
                 rotationProcessor.reset()
-                RotationManager.resetImmediate()
                 return@safeRun
             }
 
@@ -397,6 +409,13 @@ object HitAuraModule : Module(
             val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
 
             val rotMode = rotationMode
+            if (rotMode == RotationMode.HUMANIZED && !rotationProcessor.prepareHumanized()) {
+                attackExecutor.cancelPreparation()
+                targetSelector.reset()
+                sprintResetProcessor.reset()
+                rotationProcessor.beginReturn(reverseRotate)
+                return@safeRun
+            }
             val baseReach = if (rotMode == RotationMode.GRIM_1204) attackRange.coerceAtMost(3.0) else attackRange
             val flightTarget = MaceTargetModule.controlledTarget()
             val elytraTargetActive = flightTarget == null && elytraTarget && player.isFallFlying
@@ -423,13 +442,13 @@ object HitAuraModule : Module(
                     && TpAuraModule.getRenderPosition(target) == null)) {
                 attackExecutor.cancelPreparation()
                 sprintResetProcessor.reset()
-                if (rotMode == RotationMode.NEURO) rotationProcessor.returnNeuroRotation(moveFix, gcdFix)
-                if (rotMode == RotationMode.GRIM_1204) rotationProcessor.getStrategy(rotMode).reset()
+                rotationProcessor.beginReturn(reverseRotate)
                 return@safeRun
             }
             if (flightTarget != null && !MaceTargetModule.isDivingAt(flightTarget)) {
                 attackExecutor.cancelPreparation()
                 sprintResetProcessor.cancelPreparation()
+                rotationProcessor.beginReturn(reverseRotate)
                 return@safeRun
             }
             val mayStrike = flightTarget == null || AutoMaceModule.flightSmashReady(player)
@@ -473,6 +492,7 @@ object HitAuraModule : Module(
                 gcdEnabled = gcdFix,
                 moveFixMode = moveFixMode,
                 shouldSnapNow = rotationWindow,
+                clientLook = clientLook && rotMode != RotationMode.GRIM_1204,
                 overrideAimPoint = prediction?.point,
                 visibilityRange = effectiveAimRange
             )
@@ -503,6 +523,7 @@ object HitAuraModule : Module(
                 if (!attackExecutor.shouldPrepareAttack(target, maxReach, cMode, cps, cpsRandomization,
                         cpsSpread, onlyCrits, smartCrits, 0, sprintMode)) return@safeRun
                 if (!attackExecutor.prepareAttack(target, maxReach)) return@safeRun
+                val breakingShield = attackExecutor.isBreakingShield(target)
                 attackExecutor.tryAttack(
                     target = target,
                     attackRange = maxReach,
@@ -515,7 +536,7 @@ object HitAuraModule : Module(
                     sprintResetMode = sprintMode,
                     rayTrace = enforceRayTrace,
                     throughWalls = throughWalls
-                ).also { if (it && flightTarget != null) MaceTargetModule.onSmash(target) }
+                ).also { if (it && flightTarget != null && !breakingShield) MaceTargetModule.onSmash(target) }
             } finally {
                 attackExecutor.cancelPreparation(releaseWeapon = false)
                 when (attackExecutor.waitReason) {

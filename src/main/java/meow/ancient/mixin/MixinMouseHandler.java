@@ -1,10 +1,14 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.platform.InputConstants;
 import meow.ancient.client.gui.material.ClickGuiScreen;
 import meow.ancient.client.gui.hud.HudSettingsPopup;
 import meow.ancient.event.EventManager;
 import meow.ancient.event.events.KeyPressEvent;
+import meow.ancient.module.modules.combat.HitAuraModule;
+import meow.ancient.module.modules.other.HumanizedRecordModule;
 import meow.ancient.module.modules.render.HudModule;
 import meow.ancient.module.modules.render.FreeLookModule;
 import meow.ancient.module.setting.KeybindSetting;
@@ -14,6 +18,7 @@ import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.player.LocalPlayer;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -34,6 +39,12 @@ public class MixinMouseHandler {
 
     @Shadow
     private double accumulatedDY;
+
+    @Shadow
+    private boolean ignoreFirstMove;
+
+    @Shadow
+    private boolean mouseGrabbed;
 
     @Inject(method = "onButton(JLnet/minecraft/client/input/MouseButtonInfo;I)V", at = @At("HEAD"), cancellable = true)
     private void ancient$onButton(long window, MouseButtonInfo buttonInfo, int action, CallbackInfo ci) {
@@ -58,6 +69,40 @@ public class MixinMouseHandler {
         if (minecraft.options.invertMouseY().get()) deltaY = -deltaY;
         FreeLookModule.INSTANCE.changeLookDirection(deltaX, deltaY);
         ci.cancel();
+    }
+
+    @Inject(method = "handleAccumulatedMovement()V", at = @At("TAIL"))
+    private void ancient$humanizedCamera(CallbackInfo ci) {
+        HitAuraModule aura = HitAuraModule.INSTANCE;
+        if (!aura.isEnabled() || !aura.getClientLook() || aura.getRotationMode() != HitAuraModule.RotationMode.HUMANIZED) return;
+        if (!mouseGrabbed || !ancient$canRecordMouse() || FreeLookModule.INSTANCE.isActive()) return;
+        aura.getRotationProcessor().updateCameraFrame();
+    }
+
+    @Inject(method = "onMove(JDDDD)V", at = @At("HEAD"))
+    private void ancient$recordMouseMove(long window, double x, double y, double deltaX, double deltaY, CallbackInfo ci) {
+        if (!HumanizedRecordModule.INSTANCE.isEnabled() || ignoreFirstMove || !mouseGrabbed) return;
+        if (window == 0 || window != minecraft.getWindow().handle() || !ancient$canRecordMouse()) return;
+        HumanizedRecordModule.INSTANCE.recordMove(deltaX, deltaY);
+    }
+
+    @WrapOperation(method = "turnPlayer(D)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
+    private void ancient$recordMouseTurn(LocalPlayer player, double deltaX, double deltaY, Operation<Void> original) {
+        if (!HumanizedRecordModule.INSTANCE.isEnabled() || !ancient$canRecordMouse()) {
+            original.call(player, deltaX, deltaY);
+            return;
+        }
+        float yawBefore = player.getYRot();
+        float pitchBefore = player.getXRot();
+        original.call(player, deltaX, deltaY);
+        HumanizedRecordModule.INSTANCE.recordTurn(deltaX, deltaY, yawBefore, pitchBefore, player.getYRot(), player.getXRot());
+    }
+
+    @Unique
+    private boolean ancient$canRecordMouse() {
+        return minecraft.player != null && minecraft.level != null && minecraft.isWindowActive()
+                && minecraft.gui.screen() == null && minecraft.gui.overlay() == null;
     }
 
     @Inject(method = "onMove(JDDDD)V", at = @At("TAIL"))

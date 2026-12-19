@@ -91,22 +91,21 @@ object AutoPotionModule : Module("AutoPotion", COMBAT) {
             }
             return
         }
-        queued = true
-        if (!ActionCoordinator.canAct(this)) { queued = false; return }
+        if (!ActionCoordinator.canAct(this)) return
         val hand = if (offhand >= priority(player.inventory.getItem(slot))) InteractionHand.OFF_HAND else InteractionHand.MAIN_HAND
-        val heldSlot = if (hand == InteractionHand.OFF_HAND) player.inventory.selectedSlot else slot
-        if (!SilentSwapUtil.prepareSlot(heldSlot, 2, this)) return
-        val expected = player.getItemInHand(hand).takeIf { hand == InteractionHand.OFF_HAND }
-            ?: player.inventory.getItem(heldSlot)
-        val template = expected.copy()
-        actions.item(90f, MoveFixMode.SILENT) {
+        if (hand == InteractionHand.MAIN_HAND && !SilentSwapUtil.prepareSlot(slot, 2, this)) return
+        val template = (if (hand == InteractionHand.OFF_HAND) player.offhandItem else player.inventory.getItem(slot)).copy()
+        queued = actions.item(90f, MoveFixMode.SILENT) {
+            queued = false
             if (mc.player !== player || !InventoryAutomation.available() || onlyGround && !player.onGround()
-                || SilentSwapUtil.serverSlot != heldSlot || InventoryMoveModule.isInventoryActionSlowed()) return@item
-            val stack = if (hand == InteractionHand.OFF_HAND) player.offhandItem else player.inventory.getItem(heldSlot)
+                || hand == InteractionHand.MAIN_HAND && SilentSwapUtil.serverSlot != slot
+                || InventoryMoveModule.isInventoryActionSlowed()) return@item
+            val stack = if (hand == InteractionHand.OFF_HAND) player.offhandItem else player.inventory.getItem(slot)
             if (!ItemStack.matches(stack, template) || priority(stack) < 0) return@item
-            if (InventoryUtil.useItemPacket(hand)) {
+            val sent = if (hand == InteractionHand.OFF_HAND) InventoryUtil.useItemPacket(hand)
+                else SilentSwapUtil.withServerSelection { InventoryUtil.useItemPacket(hand) }
+            if (sent) {
                 next = System.nanoTime() + (delay * 1e6).toLong()
-                queued = false
                 SilentSwapUtil.releasePreparedSlot(this)
             }
         }

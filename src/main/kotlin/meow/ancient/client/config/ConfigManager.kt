@@ -10,6 +10,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.bind.SettingBindingManager
 import meow.ancient.module.ModuleManager
 import meow.ancient.module.modules.movement.FlightModule
+import meow.ancient.module.modules.other.HumanizedRecordModule
 import meow.ancient.module.modules.render.HudModule
 import meow.ancient.module.modules.render.HideModule
 import meow.ancient.module.setting.Setting
@@ -71,7 +72,7 @@ object ConfigManager {
             val modulesObj = JsonObject()
             for (module in ModuleManager.modules) {
                 val modObj = JsonObject()
-                modObj.addProperty("enabled", if (module === HideModule) false else module.isEnabled())
+                modObj.addProperty("enabled", module !== HideModule && module !== HumanizedRecordModule && module.isEnabled())
                 modObj.addProperty("key", module.key)
                 modObj.addProperty("expanded", module.isExpanded)
 
@@ -139,7 +140,9 @@ object ConfigManager {
                     module.setEnabled(false)
                 }
 
-                if (modObj.has("enabled")) {
+                if (module === HumanizedRecordModule) {
+                    module.setEnabled(false)
+                } else if (modObj.has("enabled")) {
                     module.setEnabled(modObj.get("enabled").asBoolean && !removedFlightMode)
                 }
                 if (modObj.has("key")) {

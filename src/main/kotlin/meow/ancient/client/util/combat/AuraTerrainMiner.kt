@@ -245,6 +245,11 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
         val hit = actions.visibleHit(current.pos, range, wallCheck, rotations = rotations)
             ?: run { cancel(); status = Status.FACE; return }
         if (current.progress.timedOut(player.tickCount.toLong(), timeout.toLong())) { confirmationFailures++; cancel(); return }
+        if (packet && current.progress.phase == PacketMineProgress.Phase.CONFIRM) {
+            SilentSwapUtil.releasePreparedSlot(owner)
+            status = Status.CONFIRM
+            return
+        }
         if (!SilentSwapUtil.prepareSlot(slot, 2, owner)) { status = Status.SLOT; return }
         if (packet) {
             if (!current.started) {
@@ -252,7 +257,6 @@ class AuraTerrainMiner(private var owner: Any, private val actions: AuraActionQu
                     PacketMineToolSpeed.attributeValue(player.getAttribute(Attributes.MINING_EFFICIENCY)!!,
                         Attributes.MINING_EFFICIENCY, player.mainHandItem, tool))
             }
-            if (current.progress.phase == PacketMineProgress.Phase.CONFIRM) { status = Status.CONFIRM; return }
             if (current.started) {
                 current.delta = PacketMineToolSpeed.progress(player, tool, state, state.getDestroySpeed(current.level, current.pos),
                     current.efficiency, current.breakSpeed)

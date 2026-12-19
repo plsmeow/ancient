@@ -213,8 +213,7 @@ object CrystalAuraModule : Module(
 
     fun shouldKeepTerrainMining() = isEnabled() && basePlace && autoMineTerrain && miner.keepVanillaMining()
     fun hasPendingAction() = isEnabled() && (prepared != null || pending.isNotEmpty() || miner.active)
-    fun hasCombatAction() = isEnabled() && prepared != null
-    fun hasTerrainAction() = isEnabled() && miner.active
+    fun hasCombatAction() = isEnabled() && prepared != null && readyTick == tick
     fun hasBoostedTerrainAction() = isEnabled() && basePlace && autoMineTerrain
         && terrainPlan?.priorityBoosted == true && terrainPlan?.stage == CrystalTerrainPlan.Stage.MINE
         && terrainPlan?.recovery?.suspended == false && tick >= (terrainPlan?.recovery?.retryAt ?: 0)
@@ -294,7 +293,6 @@ object CrystalAuraModule : Module(
             }
             terrainPlan?.recovery?.pause(tick)
             if (miner.active) miner.cancel()
-            // A qualifying crystal retains priority even while its break delay/rotation is pending.
             if (prepared?.entityId != crystal.id || prepared?.targetId != target.id) {
                 clearPrepared()
                 prepared = Prepared(PendingKind.BREAK, crystal.blockPosition(), target.id, tick,
@@ -820,6 +818,14 @@ object CrystalAuraModule : Module(
 
     private fun prepare(player: LocalPlayer) {
         var action = prepared ?: return
+        readyTick = -1
+        val coolingDown = if (action.kind == PendingKind.BREAK) breakTimer < breakDelay.toInt()
+            else !action.terrainBase && placeTimer < placeDelay.toInt()
+        if (coolingDown || !ActionCoordinator.canAct(this)) {
+            SilentSwapUtil.releasePreparedSlot(this)
+            diagnosticState.status(if (coolingDown) Reason.DELAY else Reason.PRIORITY, pos = action.pos)
+            return
+        }
         if (action.kind == PendingKind.BREAK) {
             val slot = breakSlot(player) ?: run { clearPrepared(); return }
             if (slot != action.slot) { action = action.copy(slot = slot); prepared = action }
@@ -829,14 +835,14 @@ object CrystalAuraModule : Module(
             PendingKind.BASE -> Reason.BASE
             PendingKind.CRYSTAL -> Reason.PLACE
         }, pos = action.pos)
-        readyTick = -1
-        // Lease the item before vanilla physics/sprint and other pre-movement actions lock swaps.
-        if (silentSlots || action.hand == InteractionHand.OFF_HAND || action.kind == PendingKind.BREAK) {
-            if (!SilentSwapUtil.prepareSlot(action.slot, 1, this)) { diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos); return }
-        } else {
-            InventoryUtil.swapToSlot(action.slot)
-            if (player.inventory.selectedSlot != action.slot || SilentSwapUtil.serverSlot != action.slot) {
-                diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos); return
+        if (action.hand == InteractionHand.MAIN_HAND) {
+            if (silentSlots || action.kind == PendingKind.BREAK) {
+                if (!SilentSwapUtil.prepareSlot(action.slot, 1, this)) { diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos); return }
+            } else {
+                InventoryUtil.swapToSlot(action.slot)
+                if (player.inventory.selectedSlot != action.slot || SilentSwapUtil.serverSlot != action.slot) {
+                    diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos); return
+                }
             }
         }
         val aimed = if (action.kind == PendingKind.BREAK) {
@@ -929,7 +935,10 @@ object CrystalAuraModule : Module(
             diagnosticState.status(Reason.CONTEXT, "Действие приостановлено", action.pos)
             return
         }
-        if (SilentSwapUtil.serverSlot != action.slot) { diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos); return }
+        if (action.hand == InteractionHand.MAIN_HAND && SilentSwapUtil.serverSlot != action.slot) {
+            diagnosticState.status(Reason.TOOL_SWAP, pos = action.pos)
+            return
+        }
         // A new look may be sent later in this tick. Avoid an exposure scan until its ray is ready.
         if (action.kind == PendingKind.BREAK) {
             if (breakTimer < breakDelay.toInt()) { diagnosticState.status(Reason.DELAY, pos = action.pos); return }

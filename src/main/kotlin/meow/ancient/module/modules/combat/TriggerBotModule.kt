@@ -4,10 +4,10 @@ import meow.ancient.client.extensions.COMBAT
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.action.ActionCoordinator
 import meow.ancient.client.util.anticheat.AnticheatManager
+import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.ClientDisconnectEvent
-import meow.ancient.event.events.PlayerMovementSentEvent
+import meow.ancient.event.events.PacketSentEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
-import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule.ClickMode
@@ -19,6 +19,8 @@ import meow.ancient.module.modules.combat.hitaura.SprintResetProcessor
 import meow.ancient.module.modules.combat.hitaura.TargetSelector
 import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.network.protocol.game.ServerboundAttackPacket
+import net.minecraft.network.protocol.game.ServerboundPunchPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -54,6 +56,8 @@ object TriggerBotModule : Module(
     private var pendingPlayer: LocalPlayer? = null
     private var pendingLevel: ClientLevel? = null
     private var pendingTick = -1
+    private var sendingTargetId: Int? = null
+    private var attackAccepted = false
 
     var target: LivingEntity? = null
         private set
@@ -121,16 +125,26 @@ object TriggerBotModule : Module(
         return selected
     }
 
-    private fun shouldUseAxe(target: LivingEntity): Boolean =
-        breakShield && ShieldBreakProcessor.isTargetBlocking(target) && ShieldBreakProcessor.findAxeInHotbar() != -1
+    private fun axeSlot(target: LivingEntity): Int {
+        val player = mc.player ?: return -1
+        if (!(breakShield || AutoMaceModule.wantsShieldBreak(target))
+            || !ShieldBreakProcessor.isTargetBlocking(target, player.position())) return -1
+        return ShieldBreakProcessor.findAxeInHotbar()
+    }
 
     private fun isReadyForAttack(target: LivingEntity, ticksAhead: Int = 0): Boolean {
-        val useAxe = shouldUseAxe(target)
-        if (!useAxe && BreachSwapModule.isActive() && !BreachSwapModule.isVirtualCooldownReady(ticksAhead)) return false
-        if ((useAxe || !AutoMaceModule.isForceReady(target))
+        when (AutoMaceModule.shieldStep(target)) {
+            AutoMaceModule.ShieldStep.WAITING -> return false
+            AutoMaceModule.ShieldStep.SMASH -> return true
+            AutoMaceModule.ShieldStep.NONE -> Unit
+        }
+        if (axeSlot(target) >= 0) return clickerProcessor.isReadyToBreakShield(ticksAhead)
+        val smash = AutoMaceModule.isSmashReady()
+        if (!smash && BreachSwapModule.isActive() && !BreachSwapModule.isVirtualCooldownReady(ticksAhead)) return false
+        if (!AutoMaceModule.isForceReady(target, ticksAhead)
             && !clickerProcessor.isReadyToClick(clickMode, cps, cpsRandomization, cpsSpread, ticksAhead > 0)) return false
-        return if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits)
-            else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.fromName(AnticheatManager.sprintReset))
+        return if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash)
+            else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.fromName(AnticheatManager.sprintReset), smash)
     }
 
     @Commando
@@ -153,8 +167,9 @@ object TriggerBotModule : Module(
         target = selected
         sprintResetProcessor.prepareAttack(
             sprintMode,
-            sprintMode != SprintResetMode.OFF && sprintMode != SprintResetMode.PACKET && isReadyForAttack(selected, 1) &&
-                criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, false)
+            sprintMode != SprintResetMode.OFF && sprintMode != SprintResetMode.PACKET && axeSlot(selected) < 0
+                && isReadyForAttack(selected, 1)
+                && criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, AutoMaceModule.isSmashReady())
         )
         pendingPlayer = player
         pendingLevel = level
@@ -187,6 +202,12 @@ object TriggerBotModule : Module(
     }
 
 
+    @Commando
+    fun onPacketSent(event: PacketSentEvent) {
+        val packet = event.packet as? ServerboundAttackPacket ?: return
+        if (mc.isSameThread && packet.entityId() == sendingTargetId) attackAccepted = true
+    }
+
     private fun attack(player: LocalPlayer, level: ClientLevel, target: LivingEntity) {
         if (!ActionCoordinator.canAct(this)) return
         val gameMode = mc.gameMode ?: return
@@ -195,40 +216,50 @@ object TriggerBotModule : Module(
         val randomize = cpsRandomization
         val spread = cpsSpread
         val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
-        val useAxe = shouldUseAxe(target)
-        val forceMaceReady = !useAxe && AutoMaceModule.isForceReady(target)
+        val axe = axeSlot(target)
+        val useAxe = axe >= 0
+        val followUp = AutoMaceModule.shieldStep(target) == AutoMaceModule.ShieldStep.SMASH
+        val forceMaceReady = !useAxe && (followUp || AutoMaceModule.isForceReady(target))
         var previousAxeSlot = -1
         var previousBreachSlot = -1
         var executed = false
         try {
-            val preparation = AutoMaceModule.beforeAttack()
+            val preparation = if (useAxe) AutoMaceModule.AttackPreparation.NONE else AutoMaceModule.beforeAttack()
             if (preparation == AutoMaceModule.AttackPreparation.WAITING
                 || forceMaceReady && preparation != AutoMaceModule.AttackPreparation.READY) return
             if (useAxe) {
-                previousAxeSlot = ShieldBreakProcessor.swapToAxe(target)
-                val axeSlot = ShieldBreakProcessor.findAxeInHotbar()
-                if (axeSlot == -1 || player.inventory.selectedSlot != axeSlot) return
-            } else if (BreachSwapModule.isActive()) {
+                previousAxeSlot = ShieldBreakProcessor.swapToAxe(axe)
+                if (SilentSwapUtil.serverSlot != axe) return
+            } else if (preparation != AutoMaceModule.AttackPreparation.READY && BreachSwapModule.isActive()) {
                 previousBreachSlot = BreachSwapModule.swapToBreachMace()
             }
             if (!canUseContext(player, level) || mc.gameMode !== gameMode
                 || level.getEntity(target.id) !== target || selectTarget(player, level) !== target) return
-            if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintMode)) return
-            if (MaceKillModule.isEnabled()) MaceKillModule.doCrit()
-
-            if (!canUseContext(player, level) || mc.gameMode !== gameMode
-                || level.getEntity(target.id) !== target) return
-            if (!sprintResetProcessor.preAttack(sprintMode)) return
-            if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF)) return
-            val animation = player.getItemInHand(InteractionHand.MAIN_HAND).attackAnimation
-            if (mode == ClickMode.MODE_1_8) {
-                player.swing(InteractionHand.MAIN_HAND, animation, false)
-                gameMode.attack(player, target)
-                executed = true
-            } else {
-                gameMode.attack(player, target)
-                executed = true
-                player.swing(InteractionHand.MAIN_HAND, animation, false)
+            if (!useAxe) {
+                val smash = preparation == AutoMaceModule.AttackPreparation.READY
+                if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintMode, smash)) return
+                if (MaceKillModule.isEnabled()) MaceKillModule.doCrit()
+                if (!sprintResetProcessor.preAttack(sprintMode)
+                    || !criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF, smash)) return
+            }
+            if (!canUseContext(player, level) || mc.gameMode !== gameMode || level.getEntity(target.id) !== target) return
+            executed = SilentSwapUtil.withServerSelection {
+                if (useAxe && SilentSwapUtil.serverSlot != axe
+                    || followUp && AutoMaceModule.shieldStep(target) != AutoMaceModule.ShieldStep.SMASH) return@withServerSelection false
+                val animation = player.mainHandItem.attackAnimation
+                if (mode == ClickMode.MODE_1_8) player.swing(InteractionHand.MAIN_HAND, animation, false)
+                sendingTargetId = target.id
+                attackAccepted = false
+                try {
+                    gameMode.attack(player, target)
+                } finally {
+                    sendingTargetId = null
+                }
+                if (!attackAccepted) return@withServerSelection false
+                player.connection.send(ServerboundPunchPacket.INSTANCE)
+                if (useAxe) AutoMaceModule.shieldAxeSent(target) else AutoMaceModule.finishShieldCombo()
+                if (mode != ClickMode.MODE_1_8) player.swing(InteractionHand.MAIN_HAND, animation, false)
+                true
             }
         } finally {
             try {
@@ -252,7 +283,7 @@ object TriggerBotModule : Module(
                         try {
                             AutoMaceModule.afterAttack(executed)
                         } finally {
-                            sprintResetProcessor.postAttack(executed)
+                            sprintResetProcessor.postAttack(executed && !useAxe)
                         }
                     }
                 }

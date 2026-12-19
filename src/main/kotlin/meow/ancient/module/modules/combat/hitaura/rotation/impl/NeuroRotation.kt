@@ -6,9 +6,7 @@ import meow.ancient.client.util.neuro.NeuroRecorder
 import meow.ancient.client.util.neuro.NeuroRotationTracker
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.client.util.rotation.GCDUtil
-import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
-import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.RotationStrategy
@@ -47,19 +45,17 @@ class NeuroRotation : RotationStrategy("Neuro") {
             (!HitAuraModule.neuroSnap || snapTicks >= HitAuraModule.neuroSnapTicks.toInt())
     }
 
-    fun processNeuro(target: LivingEntity, moveFixMode: MoveFixMode, gcdEnabled: Boolean, overrideAimPoint: Vec3?) {
-        if (!shouldUpdateRotation(true)) return
+    fun calculateNeuro(current: Rotation, target: LivingEntity, aimPoint: Vec3): Rotation? {
+        if (!shouldUpdateRotation(true)) return null
         if (NeuroModel.getActive() == null) {
             if (!modelWarned) {
                 modelWarned = true
                 ChatUtil.error("Модель ${NeuroModel.getActiveName()} не загрузилась. Выбери другую: .neuro list / .neuro load <имя>")
             }
-            return
+            return null
         }
-        val current = RotationManager.getServerRotation()
-        val ideal = RotationUtil.getRotationToVec(overrideAimPoint ?: target.boundingBox.center).normalizeTo(current)
-        val result = calculate(current, ideal, 0f, 0f, 0f, target, HitAuraModule.neuroSpeed.toFloat(), 0)
-        RotationManager.setRotation(result, moveFixMode, gcdEnabled, keepTicks)
+        val ideal = RotationUtil.getRotationToVec(aimPoint).normalizeTo(current)
+        return calculate(current, ideal, 0f, 0f, 0f, target, HitAuraModule.neuroSpeed.toFloat(), 0)
     }
 
     override fun calculate(

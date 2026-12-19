@@ -41,6 +41,8 @@ object ClientStorage {
     val configsDir: File
         get() = File(root, "configs").also { if (!it.exists()) it.mkdirs() }
 
+    val mouseRecordingsDir get() = root.toPath().resolve("mouse-recordings")
+
     private fun migrateLegacyData(newRoot: File) {
         val oldDir = runCatching { File(mc.gameDirectory, "ancient") }.getOrNull() ?: return
         if (!oldDir.exists() || !oldDir.isDirectory) return

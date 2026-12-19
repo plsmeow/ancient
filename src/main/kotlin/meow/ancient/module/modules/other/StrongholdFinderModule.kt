@@ -6,29 +6,22 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.hud.HudNotificationCenter
 import meow.ancient.client.util.gps.Waypoint
 import meow.ancient.client.util.gps.Waypoints
-import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.event.events.*
 import meow.ancient.module.Module
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents
+import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.multiplayer.ClientLevel
-import net.minecraft.core.BlockPos
-import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.gizmos.Gizmos
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket
 import net.minecraft.network.protocol.game.ClientboundSectionBlocksUpdatePacket
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket
 import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.entity.projectile.EyeOfEnder
 import net.minecraft.world.item.Items
 import net.minecraft.world.level.Level
-import net.minecraft.world.level.block.Blocks
-import net.minecraft.world.level.block.state.BlockState
-import net.minecraft.world.level.chunk.LevelChunk
-import net.minecraft.world.level.chunk.status.ChunkStatus
-import net.minecraft.world.phys.AABB
+import net.minecraft.world.level.dimension.DimensionType
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
-import java.util.Locale
 import kotlin.math.atan2
 
 object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
@@ -50,26 +43,35 @@ object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
     private val setWaypoint by boolean("Set Waypoint", false).addListener { if (it) markStronghold() }
     private val reset by boolean("Reset On World Change", true)
 
-    private data class Throw(val origin: Vec3, val tick: Int)
-    private data class Flight(val eye: EyeOfEnder, val origin: Vec3, val tick: Int)
+    private data class Throw(val origin: Vec3, val tick: Int, val expires: Int)
+    private class Flight(val eye: EyeOfEnder, val origin: Vec3, val tick: Int) {
+        var sampled = false
+    }
 
     private val pending = ArrayDeque<Throw>()
     private val flights = mutableListOf<Flight>()
     private val samples = mutableListOf<EyeBearing>()
-    private val portals = mutableMapOf<BlockPos, Int>()
+    private val portals = StrongholdPortals()
+    private var portal: StrongholdPortal? = null
     private var world: ClientLevel? = null
     private val worker = CoroutineScope(Dispatchers.Default.limitedParallelism(1))
     private var job: Job? = null
     private var estimator: StrongholdEstimator? = null
     private var candidates = emptyList<StrongholdCandidate>()
     private var lastAnnounced: StrongholdCandidate? = null
-    private var overlay = emptyList<String>()
 
     init {
-        ClientChunkEvents.CHUNK_LOAD.register { level, chunk -> if (level === world) scan(chunk) }
-        ClientChunkEvents.CHUNK_UNLOAD.register { level, chunk -> if (level === world) forget(chunk) }
+        ClientChunkEvents.CHUNK_LOAD.register { level, chunk -> if (level === world) portals.scan(chunk) }
+        ClientChunkEvents.CHUNK_UNLOAD.register { level, chunk -> if (level === world) portals.forget(chunk) }
         ClientEntityEvents.ENTITY_LOAD.register { entity, level ->
-            if (level === world && entity is EyeOfEnder && pending.isNotEmpty()) track(entity)
+            if (level === world && entity is EyeOfEnder) track(entity)
+        }
+        LevelRenderEvents.BEFORE_GIZMOS.register {
+            if (world == null || world !== mc.level || mc.gui.hud.isHidden) return@register
+            for (flight in flights) StrongholdRenderer.eye(flight.eye)
+            val target = visiblePortal()
+            if (target != null) StrongholdRenderer.portal(target)
+            else StrongholdRenderer.prediction(samples, candidates, rays, bestChunk, topChunks)
         }
     }
 
@@ -92,6 +94,7 @@ object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
         pending.clear()
         flights.clear()
         portals.clear()
+        portal = null
     }
 
     private fun clearPrediction() {
@@ -99,71 +102,72 @@ object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
         job = null
         samples.clear()
         candidates = emptyList()
-        overlay = emptyList()
         lastAnnounced = null
     }
 
     private fun updateWorld() {
-        val level = mc.level?.takeIf { it.dimension() == Level.OVERWORLD }
+        val level = mc.level?.takeIf {
+            it.dimension() != Level.NETHER && it.dimension() != Level.END && it.dimensionType().skybox() != DimensionType.Skybox.END
+        }
         if (level === world) return
         clearWorld()
         if (reset) clearPrediction()
         val player = mc.player ?: return
         world = level ?: return
-        val center = player.chunkPosition()
-        val radius = mc.options.renderDistance().get() + 3
-        for (x in center.x - radius..center.x + radius) {
-            for (z in center.z - radius..center.z + radius) {
-                val chunk = level.getChunk(x, z, ChunkStatus.FULL, false) as? LevelChunk ?: continue
-                scan(chunk)
-            }
+        portals.refresh(level, player.chunkPosition(), mc.options.renderDistance().get() + 3, initial = true)
+        for (entity in level.entitiesForRendering()) {
+            if (entity is EyeOfEnder) track(entity)
         }
     }
 
-    private fun forget(chunk: LevelChunk) {
-        if (portals.isNotEmpty()) portals.keys.removeIf { chunk.pos.contains(it) }
-    }
-
-    private fun scan(chunk: LevelChunk) {
-        forget(chunk)
-        chunk.findBlocks({ it.block == Blocks.END_PORTAL || it.block == Blocks.END_PORTAL_FRAME }, ::updateBlock)
-    }
-
-    private fun updateBlock(pos: BlockPos, state: BlockState) {
-        when (state.block) {
-            Blocks.END_PORTAL -> portals[pos.immutable()] = 0x00dcff
-            Blocks.END_PORTAL_FRAME -> portals[pos.immutable()] = 0xffd700
-            else -> portals.remove(pos)
+    private fun updatePortal(origin: Vec3) {
+        val previous = portal
+        portal = portals.nearest(origin)
+        val found = portal ?: return
+        if (!found.complete || previous?.complete == true && previous.center == found.center) return
+        if (setWaypoint) markStronghold()
+        if (announce) {
+            val pos = found.position
+            HudNotificationCenter.push(name, "Портал Края: ${pos.x} ${pos.y} ${pos.z}", true)
         }
     }
 
     @Commando
     fun onReceive(event: PacketReceiveEvent) {
+        if (event.cancel) return
         val level = world ?: return
         when (val packet = event.packet) {
             is ClientboundBlockUpdatePacket -> mc.execute {
-                if (level === world) updateBlock(packet.pos, packet.blockState)
+                if (level === world) portals.update(packet.pos, packet.blockState)
             }
             is ClientboundSectionBlocksUpdatePacket -> mc.execute {
-                if (level === world) packet.runUpdates(::updateBlock)
+                if (level === world) packet.runUpdates(portals::update)
             }
         }
     }
 
     @Commando
     fun onSent(event: PacketSentEvent) {
-        val packet = event.packet as? ServerboundUseItemPacket ?: return
+        val hand = when (val packet = event.packet) {
+            is ServerboundUseItemPacket -> packet.hand
+            is ServerboundUseItemOnPacket -> packet.hand()
+            else -> return
+        }
         val player = mc.player ?: return
-        if (world == null || world !== mc.level || player.getItemInHand(packet.hand).item != Items.ENDER_EYE) return
-        pending.addLast(Throw(player.position(), player.tickCount))
+        if (world == null || world !== mc.level || player.getItemInHand(hand).item != Items.ENDER_EYE) return
+        val tick = player.tickCount
+        if (pending.lastOrNull()?.tick == tick) return
+        val ping = player.connection.getPlayerInfo(player.uuid)?.latency ?: 0
+        pending.addLast(Throw(player.position(), tick, tick + maxAge.toInt() + (ping / 50 + 1).coerceIn(1, 80)))
     }
 
     private fun track(eye: EyeOfEnder) {
-        val tick = mc.player?.tickCount ?: return
+        val player = mc.player ?: return
+        val tick = player.tickCount
         var match: Throw? = null
         var best = spawnDistance * spawnDistance
         for (attempt in pending) {
-            if (tick - attempt.tick !in 0..maxAge.toInt()) continue
+            if (tick !in attempt.tick..attempt.expires) continue
             val dx = attempt.origin.x - eye.x
             val dz = attempt.origin.z - eye.z
             val distance = dx * dx + dz * dz
@@ -172,38 +176,58 @@ object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
                 match = attempt
             }
         }
-        if (match == null) return
-        pending.remove(match)
+        if (match != null) {
+            pending.remove(match)
+        } else {
+            val distance = player.distanceToSqr(eye)
+            if (distance > (spawnDistance + 12) * (spawnDistance + 12)) return
+            if (!player.isHolding(Items.ENDER_EYE) && distance > 4.0) return
+            if (world?.players()?.any { it !== player && it.distanceToSqr(eye) < distance } == true) return
+        }
         flights.add(Flight(eye, eye.position(), tick))
     }
 
     @Commando
     fun onTick(event: PlayerUpdateEvent) {
         updateWorld()
-        if (world == null) return
-        val tick = mc.player?.tickCount ?: return
-        while (pending.isNotEmpty() && tick - pending.first().tick > maxAge) pending.removeFirst()
+        val level = world ?: return
+        val player = mc.player ?: return
+        val tick = player.tickCount
+        portals.refresh(level, player.chunkPosition(), mc.options.renderDistance().get() + 3, initial = false)
+        updatePortal(player.position())
+        while (pending.isNotEmpty() && tick !in pending.first().tick..pending.first().expires) pending.removeFirst()
         if (flights.isEmpty()) return
         val previous = samples.size
-        flights.removeAll { (eye, origin, spawn) ->
-            if (eye.isRemoved) return@removeAll true
-            if (tick - spawn < delay || eye.deltaMovement.horizontalDistance() < minSpeed) return@removeAll false
-            val dx = eye.x - origin.x
-            val dz = eye.z - origin.z
-            if (dx == 0.0 && dz == 0.0) return@removeAll false
+        for (flight in flights) {
+            if (flight.sampled) continue
+            val eye = flight.eye
+            val age = tick - flight.tick
+            val finalSample = age >= maxAge || eye.isRemoved
+            if (age < delay && !finalSample) continue
+            val origin = flight.origin
+            val synced = eye.positionCodec.base
+            val position = if (finalSample && synced.x == origin.x && synced.z == origin.z) eye.position() else synced
+            val dx = position.x - origin.x
+            val dz = position.z - origin.z
+            val travel = dx * dx + dz * dz
+            if (travel < 16.0 && !finalSample) continue
+            flight.sampled = true
+            if (travel == 0.0 || eye.deltaMovement.horizontalDistance() < minSpeed && travel < minSpeed * minSpeed * age * age) continue
             samples.add(EyeBearing(origin, atan2(dz, dx)))
             HudNotificationCenter.push(name, "Замер №${samples.size}", true)
-            true
         }
+        flights.removeAll { it.eye.isRemoved }
         if (previous != samples.size) predict(true)
     }
 
     private fun markStronghold() {
         val level = world ?: return
         if (level !== mc.level) return
-        val best = candidates.firstOrNull() ?: return
-        val y = samples.last().origin.y
-        Waypoints.put(Waypoint("Stronghold", best.x * 16.0 + 8, y, best.z * 16.0 + 8, level.dimension().identifier().toString()))
+        val target = portal?.takeIf { it.complete }?.center ?: run {
+            val best = candidates.firstOrNull() ?: return
+            Vec3(best.blockX.toDouble(), samples.last().origin.y, best.blockZ.toDouble())
+        }
+        Waypoints.put(Waypoint("Stronghold", target.x, target.y, target.z, level.dimension().identifier().toString()))
     }
 
     private fun predict(notify: Boolean) {
@@ -223,61 +247,24 @@ object StrongholdFinderModule : Module("StrongholdFinder", OTHER) {
                 if (job !== request) return@execute
                 estimator = model
                 candidates = result
-                val best = result.firstOrNull()
-                if (best == null) {
-                    overlay = emptyList()
-                    return@execute
-                }
+                job = null
+                if (portal?.complete == true) return@execute
+                val best = result.firstOrNull() ?: return@execute
                 if (setWaypoint) markStronghold()
-                val chance = "%.1f%%".format(Locale.ROOT, best.probability * 100)
-                val chunk = "Чанк: ${best.x}, ${best.z} ($chance)"
-                overlay = listOf(name, "Замеров: ${bearings.size} | Sigma: %.3f°".format(Locale.ROOT, deviation),
-                    chunk, "/tp ${best.x * 16 + 8} ~ ${best.z * 16 + 8}")
                 if (notify && announce && (lastAnnounced?.x != best.x || lastAnnounced?.z != best.z)) {
-                    HudNotificationCenter.push(name, chunk, true)
+                    HudNotificationCenter.push(name, "Прогноз крепости: ${best.blockX}, ${best.blockZ}", true)
                     lastAnnounced = best
                 }
             }
         }
     }
 
+    private fun visiblePortal() = portal?.takeIf { it.complete || it.blocks.size >= 3 || candidates.isEmpty() }
+
     @Commando
     fun onOverlay(event: OverlayRenderEvent) {
-        if (world == null || portals.isNotEmpty() || overlay.isEmpty() || mc.gui.hud.isHidden) return
-        val graphics = RenderUtils.currentGraphics ?: return
-        val font = mc.font
-        overlay.forEachIndexed { index, text ->
-            graphics.text(font, text, (graphics.guiWidth() - font.width(text)) / 2,
-                graphics.guiHeight() / 2 + 10 + index * (font.lineHeight + 1), -1)
-        }
-    }
-
-    @Commando
-    fun onRender(event: WorldRenderEvent) {
-        if (world == null || world !== mc.level) return
-        val player = mc.player ?: return
-        val start = player.getPosition(event.tickDelta)
-        if (portals.isNotEmpty()) {
-            for ((pos, color) in portals) plane(pos.x, pos.y + 0.01, pos.z, 1, color, 170)
-            val target = Vec3.atCenterOf(portals.keys.minBy { it.distToCenterSqr(start) })
-            val from = start.add(0.0, 0.05, 0.0)
-            val direction = Vec3(target.x - from.x, 0.0, target.z - from.z).normalize()
-            Gizmos.line(from, target, 0xdcff5050.toInt(), 2f).setAlwaysOnTop()
-            Gizmos.line(from, from.add(direction.scale(2.0)), 0xdcff5050.toInt(), 2f).setAlwaysOnTop()
-            return
-        }
-        if (rays) for (sample in samples) Gizmos.line(sample.origin, sample.end, 0xaaffffff.toInt(), 2f).setAlwaysOnTop()
-        candidates.forEachIndexed { index, candidate ->
-            if (if (index == 0) bestChunk else topChunks) {
-                plane(candidate.x * 16, start.y, candidate.z * 16, 16, if (index == 0) 0x00aaff else 0xffaa00,
-                    (45 + candidate.probability * 170).toInt().coerceAtMost(200))
-            }
-        }
-    }
-
-    private fun plane(x: Int, y: Double, z: Int, size: Int, color: Int, alpha: Int) {
-        val box = AABB(x.toDouble(), y, z.toDouble(), (x + size).toDouble(), y + 0.01, (z + size).toDouble())
-        val style = GizmoStyle.strokeAndFill(color or 0xff000000.toInt(), 1f, color or (alpha shl 24))
-        Gizmos.cuboid(box, style).setAlwaysOnTop()
+        if (world == null || world !== mc.level || mc.gui.hud.isHidden) return
+        for (flight in flights) StrongholdRenderer.eyeTag(flight.eye, event.partialTicks)
+        StrongholdRenderer.overlay(event.partialTicks, visiblePortal(), candidates.firstOrNull(), samples.size, job != null)
     }
 }

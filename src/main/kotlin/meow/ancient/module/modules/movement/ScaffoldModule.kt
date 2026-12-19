@@ -90,7 +90,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT) {
     private var sending: Packet<*>? = null
     private var accepted = false
 
-    fun hasPendingAction(): Boolean = isEnabled() && !executed && targets.isNotEmpty()
+    fun hasPendingAction(): Boolean = isEnabled() && ready && !executed
 
     private fun releaseRotation() {
         rotation = null

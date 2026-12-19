@@ -8,13 +8,24 @@ import java.util.SplittableRandom
 import kotlin.math.*
 
 internal data class EyeBearing(val origin: Vec3, val angle: Double) {
-    val end: Vec3 = origin.add(2048 * cos(angle), 0.0, 2048 * sin(angle))
+    val dx = cos(angle)
+    val dz = sin(angle)
+
+    fun error(x: Int, z: Int): Double {
+        val xOffset = x * 16 - origin.x
+        val zOffset = z * 16 - origin.z
+        return atan2(dx * zOffset - dz * xOffset, dx * xOffset + dz * zOffset)
+    }
 }
 
-internal data class StrongholdCandidate(val x: Int, val z: Int, val probability: Double)
+internal data class StrongholdCandidate(val x: Int, val z: Int, val probability: Double) {
+    val blockX get() = x * 16
+    val blockZ get() = z * 16
+}
 
 internal class StrongholdEstimator(private val count: Int) {
     private val rings = intArrayOf(3, 6, 10, 15, 21, 28, 36, 10)
+    private val maxChunk = 128 + 192 * (rings.size - 1) + 40 + 11
     private val layouts = IntArray(count * 128)
     private var generated = 0
 
@@ -51,9 +62,53 @@ internal class StrongholdEstimator(private val count: Int) {
         return best
     }
 
+    private suspend fun triangulate(samples: List<EyeBearing>, deviation: Double, limit: Int): List<StrongholdCandidate> {
+        val context = currentCoroutineContext()
+        val ray = samples.last()
+        val alongX = abs(ray.dx) >= abs(ray.dz)
+        val start = (if (alongX) ray.origin.x else ray.origin.z) / 16
+        val side = (if (alongX) ray.origin.z else ray.origin.x) / 16
+        val forward = if (alongX) ray.dx else ray.dz
+        val slope = if (alongX) ray.dz / ray.dx else ray.dx / ray.dz
+        val spread = tan(4 * deviation)
+        val slopeLow = (slope - spread) / (1 + slope * spread)
+        val slopeHigh = (slope + spread) / (1 - slope * spread)
+        val matches = ArrayList<StrongholdCandidate>()
+        var total = 0.0
+        for (axis in -maxChunk..maxChunk) {
+            if (axis % 128 == 0) context.ensureActive()
+            val offset = axis - start
+            if (offset * forward <= 0.0) continue
+            val a = side + offset * slopeLow
+            val b = side + offset * slopeHigh
+            val low = ceil(min(a, b)).toInt().coerceAtLeast(-maxChunk)
+            val high = floor(max(a, b)).toInt().coerceAtMost(maxChunk)
+            candidate@ for (cross in low..high) {
+                val x = if (alongX) axis else cross
+                val z = if (alongX) cross else axis
+                var score = 0.0
+                for (sample in samples) {
+                    val error = sample.error(x, z) / deviation
+                    if (abs(error) > 4) continue@candidate
+                    score += error * error
+                }
+                val weight = exp(-0.5 * score)
+                matches.add(StrongholdCandidate(x, z, weight))
+                total += weight
+            }
+        }
+        if (total == 0.0) return emptyList()
+        matches.sortByDescending { it.probability }
+        return matches.take(limit).map { it.copy(probability = it.probability / total) }
+    }
+
     suspend fun estimate(samples: List<EyeBearing>, sigma: Double, same: Boolean, limit: Int): List<StrongholdCandidate> {
         val context = currentCoroutineContext()
-        val scale = -0.5 / Math.toRadians(sigma).pow(2)
+        val deviation = Math.toRadians(sigma)
+        if (same && samples.any { abs(sin(it.angle - samples.last().angle)) > 4 * deviation }) {
+            return triangulate(samples, deviation, limit)
+        }
+        val scale = -0.5 / deviation.pow(2)
         val scores = DoubleArray(count)
         val targets = IntArray(count)
         val votes = IntArray(128)
@@ -77,8 +132,7 @@ internal class StrongholdEstimator(private val count: Int) {
                     if (chosen == -1 || votes[i] > votes[chosen] || votes[i] == votes[chosen] && i < chosen) chosen = i
                 }
                 val chunk = layouts[offset + i]
-                val angle = atan2(chunk.toShort() * 16 + 8 - origin.z, (chunk shr 16) * 16 + 8 - origin.x)
-                val delta = Math.IEEEremainder(angle - sample.angle, 2 * PI)
+                val delta = sample.error(chunk shr 16, chunk.toShort().toInt())
                 score += delta * delta * scale
             }
             peak = max(peak, score)

@@ -10,11 +10,13 @@ import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
+import meow.ancient.module.modules.combat.hitaura.ShieldBreakProcessor
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.registries.Registries
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.player.Player
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.EnchantmentHelper
 import net.minecraft.world.item.enchantment.Enchantments
@@ -34,6 +36,8 @@ object AutoMaceModule : Module(
     enum class AttackPreparation {
         NONE, READY, WAITING
     }
+
+    internal enum class ShieldStep { NONE, WAITING, SMASH }
 
     val force by boolean("No Delay", true)
     val syncHurtTime by boolean("Sync HurtTime", false, isVisible = { force })
@@ -55,6 +59,36 @@ object AutoMaceModule : Module(
     private var inventoryTransaction: InventoryActionSource? = null
     private var preparingInventory = false
     private var flightSwapTick = -1
+    private data class ShieldSmash(val player: LocalPlayer, val target: LivingEntity, val axeTick: Int, val expiresAt: Int)
+    private var shieldSmash: ShieldSmash? = null
+
+    internal fun wantsShieldBreak(target: LivingEntity): Boolean =
+        target is Player && mc.player?.isUsingItem == false && isSmashReady()
+
+    internal fun shieldAxeSent(target: LivingEntity) {
+        val player = mc.player ?: return
+        if (!wantsShieldBreak(target) || !ShieldBreakProcessor.isTargetBlocking(target, player.position())) return
+        val latency = player.connection.getPlayerInfo(player.uuid)?.latency?.coerceAtLeast(0) ?: 0
+        val tick = player.tickCount
+        shieldSmash = ShieldSmash(player, target, tick, tick + (latency / 50 + 4).coerceAtMost(24))
+    }
+
+    internal fun shieldStep(target: LivingEntity): ShieldStep {
+        val smash = shieldSmash ?: return ShieldStep.NONE
+        if (smash.target !== target) return ShieldStep.NONE
+        if (!isCurrent(smash) || !isSmashReady()) {
+            shieldSmash = null
+            return ShieldStep.NONE
+        }
+        return if (smash.player.tickCount <= smash.axeTick || ShieldBreakProcessor.isShieldRaised(target)
+            || force && syncHurtTime && target.hurtTime > 1) ShieldStep.WAITING else ShieldStep.SMASH
+    }
+
+    internal fun finishShieldCombo() { shieldSmash = null }
+
+    private fun isCurrent(smash: ShieldSmash): Boolean =
+        smash.player === mc.player && mc.level?.getEntity(smash.target.id) === smash.target
+            && smash.player.isAlive && !smash.player.onGround() && smash.target.isAlive && smash.player.tickCount <= smash.expiresAt
 
     fun isForceReady(target: LivingEntity, ticksAhead: Int = 0): Boolean = force
         && (!syncHurtTime || target.hurtTime <= 1 + ticksAhead.coerceIn(0, 1))
@@ -169,6 +203,7 @@ object AutoMaceModule : Module(
 
     @Commando(priority = 11)
     fun onUpdate(event: PlayerUpdateEvent) {
+        if (shieldSmash?.let { !isCurrent(it) } == true) finishShieldCombo()
         val player = mc.player
         if (returnPlayer != null && returnPlayer !== player) {
             chestSwap.reset()
@@ -183,6 +218,7 @@ object AutoMaceModule : Module(
 
     @Commando
     fun onDisconnect(event: ClientDisconnectEvent) {
+        finishShieldCombo()
         val player = attackPlayer
         if (!AnticheatManager.isSilentSwapNew && player != null && player === mc.player && previousSlot in 0..8) {
             player.inventory.selectedSlot = previousSlot
@@ -199,6 +235,7 @@ object AutoMaceModule : Module(
     }
 
     override fun onDisable() {
+        finishShieldCombo()
         cancelPreparation()
         try {
             afterAttack(false)

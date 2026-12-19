@@ -205,15 +205,30 @@ object ChamsRenderer {
         val slice = blurUniformSlice!!
         val pipeline = RenderSystem.getCompiledPipeline(ChamsPipelines.GLOW_BLUR)
         val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
-        val radius = ChamsModule.glowRadius.toFloat() / 3.2307692f
+        val sigma = ChamsModule.glowRadius.toFloat() * 0.5f
         val encoder = device.createCommandEncoder()
         var input = source
-        for (axis in 0..1) {
-            data.putFloat(0, if (axis == 0) radius / width else 0f)
-            data.putFloat(4, if (axis == 1) radius / height else 0f)
-            data.putLong(8, 0L)
+        for (stage in 0..2) {
+            when (stage) {
+                0 -> {
+                    data.putFloat(0, 1f / width)
+                    data.putFloat(4, 1f / height)
+                    data.putFloat(8, 0f)
+                }
+                1 -> {
+                    data.putFloat(0, 1f / blurWidth)
+                    data.putFloat(4, 0f)
+                    data.putFloat(8, sigma * blurWidth / width)
+                }
+                else -> {
+                    data.putFloat(0, 0f)
+                    data.putFloat(4, 1f / blurHeight)
+                    data.putFloat(8, sigma * blurHeight / height)
+                }
+            }
+            data.putFloat(12, 0f)
             encoder.writeToBuffer(slice, data)
-            val destination = if (axis == 0) firstView else secondView
+            val destination = if (stage == 1) secondView else firstView
             encoder.createRenderPass(blurLabel, destination, Optional.empty()).use { pass ->
                 pass.setPipeline(pipeline)
                 RenderSystem.bindDefaultUniforms(pass)
@@ -223,7 +238,7 @@ object ChamsRenderer {
             }
             input = destination
         }
-        return secondView
+        return firstView
     }
 
     private fun writeColor(data: ByteBuffer, offset: Int, color: Color4b) {

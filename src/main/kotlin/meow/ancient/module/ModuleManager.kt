@@ -52,6 +52,7 @@ import meow.ancient.module.modules.other.AntiCheatModule
 import meow.ancient.module.modules.other.TestModule
 import meow.ancient.module.modules.other.FtHelperModule
 import meow.ancient.module.modules.other.HwHelperModule
+import meow.ancient.module.modules.other.HumanizedRecordModule
 import meow.ancient.module.modules.other.NeuroRecordModule
 import meow.ancient.module.modules.other.StrongholdFinderModule
 import meow.ancient.module.modules.other.AutoReconnectModule
@@ -72,6 +73,7 @@ import meow.ancient.module.modules.player.ClickPearlModule
 import meow.ancient.module.modules.player.FakePlayerModule
 import meow.ancient.module.modules.player.NoPushModule
 import meow.ancient.module.modules.player.TpLootModule
+import meow.ancient.module.modules.player.WindPearlModule
 import meow.ancient.module.modules.render.ArrowsModule
 import meow.ancient.module.modules.render.BlockEspModule
 import meow.ancient.module.modules.render.ChamsModule
@@ -161,6 +163,7 @@ object ModuleManager : ILoadable {
             meow.ancient.module.modules.player.ReplenishModule,
             meow.ancient.module.modules.player.AutoArmorModule,
             ClickPearlModule,
+            WindPearlModule,
             AutoTpacceptModule,
             NoPushModule,
             FakePlayerModule,
@@ -170,6 +173,7 @@ object ModuleManager : ILoadable {
             FtHelperModule,
             HwHelperModule,
             NeuroRecordModule,
+            HumanizedRecordModule,
             StrongholdFinderModule,
             AutoReconnectModule,
             BetterChatModule,

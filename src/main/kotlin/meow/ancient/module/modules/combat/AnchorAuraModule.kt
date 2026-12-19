@@ -132,7 +132,7 @@ object AnchorAuraModule : Module(
     }
 
     private fun getMoveFixMode() = MoveFixMode.fromName(moveFix)
-    fun hasPendingAction() = isEnabled() && (queuedPlan != null || sequence != null)
+    fun hasPendingAction() = isEnabled() && queuedPlan != null
     fun hasInFlightAction() = isEnabled() && sequence != null
 
     /** Read-only comparison against the action the anchor aura can actually perform. */
@@ -272,16 +272,14 @@ object AnchorAuraModule : Module(
             SequenceStage.CHARGE_SENT -> Items.GLOWSTONE
             SequenceStage.DETONATE_SENT -> null
         }
+        if (item != null && player.offhandItem.`is`(item)) return true
         val slot = if (item == null) {
             val state = mc.level?.getBlockState(plan.pos) ?: return false
             if (!state.`is`(Blocks.RESPAWN_ANCHOR)) return false
             detonationSlot(player, state.getValue(RespawnAnchorBlock.CHARGE)) ?: return false
-        }
-            else if (player.offhandItem.`is`(item)) player.inventory.selectedSlot
-            else InventoryUtil.findHotbarSlot(item)
+        } else InventoryUtil.findHotbarSlot(item)
         if (slot !in 0..8) return false
-        if (silentSlots || item != null && player.offhandItem.`is`(item))
-            return SilentSwapUtil.prepareSlot(slot, 1, this)
+        if (silentSlots) return SilentSwapUtil.prepareSlot(slot, 1, this)
         InventoryUtil.swapToSlot(slot)
         return player.inventory.selectedSlot == slot && SilentSwapUtil.serverSlot == slot
     }

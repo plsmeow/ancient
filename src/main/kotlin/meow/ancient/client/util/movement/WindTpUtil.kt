@@ -2,6 +2,7 @@ package meow.ancient.client.util.movement
 
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.inventory.InventoryUtil
+import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.client.util.other.ChatUtil
 import meow.ancient.client.util.rotation.GCDUtil
 import meow.ancient.client.util.rotation.MoveFixMode
@@ -12,10 +13,8 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
-import net.minecraft.network.protocol.game.ServerboundUseItemPacket
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.item.Items
-import net.minecraft.world.item.component.SwingAnimation
 import net.minecraft.world.level.ClipContext
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.HitResult
@@ -193,17 +192,18 @@ object WindTpUtil {
             return false
         }
 
-        RotationManager.setRotation(spot.rotation, moveFix = MoveFixMode.SILENT, gcd = false, keepTicks = 2, returnSpeed = 180f)
-        val prevSlot = player.inventory.selectedSlot
-        val needSwap = hand == InteractionHand.MAIN_HAND && prevSlot != slot
-        if (needSwap) InventoryUtil.swapToSlot(slot)
-
-        mc.gameMode?.startPrediction(level) { sequence ->
-            ServerboundUseItemPacket(hand, sequence, spot.rotation.yaw, spot.rotation.pitch)
+        fun throwCharge(): Boolean {
+            RotationManager.setRotation(spot.rotation, moveFix = MoveFixMode.SILENT, gcd = false, keepTicks = 2, returnSpeed = 180f)
+            return InventoryUtil.useItemPacket(hand, spot.rotation)
         }
-        player.swing(hand, SwingAnimation.DEFAULT, false)
-
-        if (needSwap) InventoryUtil.swapToSlot(prevSlot)
+        val thrown = if (hand == InteractionHand.OFF_HAND) throwCharge() else {
+            var sent = false
+            SilentSwapUtil.withSlot(slot) {
+                sent = SilentSwapUtil.withServerSelection { throwCharge() }
+            }
+            sent
+        }
+        if (!thrown) return false
 
         player.setPos(destination)
         player.deltaMovement = Vec3.ZERO

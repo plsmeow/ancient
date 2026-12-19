@@ -54,6 +54,7 @@ public class MixinLocalPlayer {
         SilentSwapUtil.INSTANCE.onTickStart();
         RotationManager.INSTANCE.onPreUpdate();
         EventManager.INSTANCE.post(PlayerUpdateEvent.INSTANCE);
+        HitAuraModule.INSTANCE.onRotationTick();
         RotationManager.INSTANCE.onPostUpdate();
         InventoryMoveModule.INSTANCE.applySlownessInput(((LocalPlayer) (Object) this).input);
         if (VelocityModule.INSTANCE.shouldFreezeTick()) ci.cancel();

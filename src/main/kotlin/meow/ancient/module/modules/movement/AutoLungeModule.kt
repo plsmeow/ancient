@@ -3,6 +3,8 @@ package meow.ancient.module.modules.movement
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.action.ActionCoordinator
+import meow.ancient.client.util.action.ActionOwner
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.KeyPressEvent
@@ -35,6 +37,7 @@ object AutoLungeModule : Module(
         isVisible = { mode == LungeMode.AUTO }
     )
 
+    private val bindOwner = ActionOwner.forModule("AutoLungeBind")
     private var lastLunge = 0L
     private var pendingBindPlayer: LocalPlayer? = null
 
@@ -56,19 +59,19 @@ object AutoLungeModule : Module(
         if (!canAct(player)) return
         val slot = findSpearSlot(player)
         if (slot < 0) return
-        if (lunge(player, slot)) {
+        if (ActionCoordinator.withOwner(bindOwner) { lunge(player, slot) }) {
             event.suppressVanilla = true
         } else if (event.suppressVanilla) {
             pendingBindPlayer = player
         }
     }
 
-    @Commando
+    @Commando(priority = 115)
     fun onUpdate(event: PlayerUpdateEvent) {
         val pending = pendingBindPlayer
         pendingBindPlayer = null
         if (pending != null && pending === mc.player && mode == LungeMode.BIND && canAct(pending)) {
-            lunge(pending)
+            ActionCoordinator.withOwner(bindOwner) { lunge(pending) }
         }
         if (mode != LungeMode.AUTO) return
         val player = mc.player ?: return

@@ -78,8 +78,8 @@ object SilentSwapUtil {
         get() {
             val player = mc.player ?: return -1
             val current = state
-            return if (current != null && current.isCurrent() && current.isManaged()
-                && current.serverSlot in HOTBAR) current.serverSlot else player.inventory.selectedSlot
+            return if (current != null && current.isCurrent() && current.serverSlot in HOTBAR)
+                current.serverSlot else player.inventory.selectedSlot
         }
 
     internal fun isSlotReserved(slot: Int): Boolean = state?.let {
@@ -114,27 +114,28 @@ object SilentSwapUtil {
         InventoryMoveModule.runInventoryAction(InventoryActionSource.HOTBAR, Runnable {
             if (!ActionCoordinator.canAct(owner)) return@Runnable
             val player = mc.player ?: return@Runnable
-            if (!canSwap(player)) return@Runnable
-            if (!AnticheatManager.isSilentSwapNew && state?.isManaged() != true) {
-                val previous = player.inventory.selectedSlot
-                if (previous == slot) {
-                    ActionCoordinator.withOwner(owner, action)
-                    return@Runnable
+            val current = currentState(player) ?: return@Runnable
+            val selected = current.serverSlot.takeIf { it in HOTBAR } ?: player.inventory.selectedSlot
+            if (!ActionCoordinator.canClaimSlot(owner, slot, selected)) return@Runnable
+            if (!current.isManaged()) {
+                val restore = player.inventory.selectedSlot
+                val switched = slot != selected
+                if (switched) {
+                    player.connection.send(ServerboundSetCarriedItemPacket(slot))
+                    if (current.serverSlot != slot) return@Runnable
                 }
-                player.connection.send(ServerboundSetCarriedItemPacket(slot))
-                ActionCoordinator.claimSlot(owner)
+                ActionCoordinator.claimSlot(owner, slot)
                 try {
                     ActionCoordinator.withOwner(owner, action)
                 } finally {
-                    restoreSimple(player, previous, false)
+                    if (switched) restoreSimple(player, restore, false)
                 }
                 return@Runnable
             }
-            val current = currentState(player) ?: return@Runnable
             observeSelection(current)
             if (current.scopeDepth > 0 && current.scopeSlot != slot) return@Runnable
             val swapped = swapTo(current, slot) ?: return@Runnable
-            ActionCoordinator.claimSlot(owner)
+            ActionCoordinator.claimSlot(owner, slot)
             current.scopeDepth++
             current.scopeSlot = slot
             try {
@@ -152,30 +153,36 @@ object SilentSwapUtil {
         })
     }
 
-    fun selectSlot(slot: Int): Boolean {
-        if (slot !in HOTBAR) return false
-        if (AnticheatManager.isSilentSwapNew && !mc.isSameThread) return false
+    fun selectSlot(slot: Int, visible: Boolean = false): Boolean {
+        if (slot !in HOTBAR || !mc.isSameThread) return false
         var selected = false
         val owner = ActionCoordinator.resolveOwner()
         InventoryMoveModule.runInventoryAction(InventoryActionSource.HOTBAR, Runnable {
             if (!ActionCoordinator.canAct(owner)) return@Runnable
             val player = mc.player ?: return@Runnable
-            if (!canSwap(player)) return@Runnable
-            if (!AnticheatManager.isSilentSwapNew && state?.isManaged() != true) {
-                if (player.inventory.selectedSlot == slot) {
-                    selected = true
-                    return@Runnable
-                }
-                player.connection.send(ServerboundSetCarriedItemPacket(slot))
-                player.inventory.selectedSlot = slot
-                ActionCoordinator.claimSlot(owner)
-                selected = true
-                return@Runnable
-            }
             val current = currentState(player) ?: return@Runnable
-            observeSelection(current)
-            if (swapTo(current, slot) == null) return@Runnable
-            ActionCoordinator.claimSlot(owner)
+            val serverSlot = current.serverSlot.takeIf { it in HOTBAR } ?: player.inventory.selectedSlot
+            if (!ActionCoordinator.canClaimSlot(owner, slot, serverSlot)) return@Runnable
+            val managed = current.isManaged()
+            if (!managed) {
+                if (slot != serverSlot) {
+                    player.connection.send(ServerboundSetCarriedItemPacket(slot))
+                    if (current.serverSlot != slot) return@Runnable
+                }
+            } else {
+                observeSelection(current)
+                if (visible) {
+                    if (!sendSlot(current, slot)) return@Runnable
+                } else if (swapTo(current, slot) == null) return@Runnable
+            }
+            if (visible || !managed) {
+                player.inventory.selectedSlot = slot
+                current.expectedSlot = slot
+                current.pendingSlot = -1
+                current.restoreNotBeforeTick = 0
+                current.restoreOwner = null
+            }
+            ActionCoordinator.claimSlot(owner, slot)
             selected = true
         })
         return selected
@@ -191,10 +198,12 @@ object SilentSwapUtil {
             val player = mc.player ?: return@Runnable
             val current = currentState(player) ?: return@Runnable
             observeSelection(current)
-            current.pendingSlot = player.inventory.selectedSlot
+            val serverSlot = current.serverSlot.takeIf { it in HOTBAR } ?: player.inventory.selectedSlot
+            if (!ActionCoordinator.canClaimSlot(actionOwner, slot, serverSlot)) return@Runnable
             prepared = sendSlot(current, slot)
             if (prepared) {
-                ActionCoordinator.claimSlot(actionOwner)
+                current.pendingSlot = player.inventory.selectedSlot
+                ActionCoordinator.claimSlot(actionOwner, slot)
                 current.restoreNotBeforeTick = player.tickCount + holdTicks.coerceAtLeast(0)
                 current.restoreOwner = owner
             }
@@ -420,9 +429,11 @@ object SilentSwapUtil {
     }
 
     private fun restoreSimple(player: LocalPlayer, slot: Int, syncClientSlot: Boolean) {
+        val current = currentState(player) ?: return
         player.connection.send(ServerboundSetCarriedItemPacket(slot))
+        if (current.serverSlot != slot || !current.isCurrent()) return
         ActionCoordinator.onSlotRestored()
-        if (syncClientSlot && mc.player === player) player.inventory.selectedSlot = slot
+        if (syncClientSlot) player.inventory.selectedSlot = slot
     }
 
     private fun canSwap(player: LocalPlayer): Boolean =
