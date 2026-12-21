@@ -1,6 +1,8 @@
 package meow.ancient.module.modules.player
 
+import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.listener.listeners.InputListener
 import meow.ancient.client.util.inventory.InventoryAutomation
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import net.minecraft.client.player.LocalPlayer
@@ -20,7 +22,8 @@ internal fun AbstractContainerScreen<*>.storagePlayer(): LocalPlayer? {
     if (menu !is ChestMenu && menu !is ShulkerBoxMenu && menu !is HopperMenu && menu !is DispenserMenu) return null
     if (mc.gui.screen() !== this || player.containerMenu !== menu || !mc.isWindowActive || mc.gameMode == null) return null
     if (!player.isAlive || player.isSpectator || !player.connection.connection.isConnected || InventoryAutomation.busy()) return null
-    if (!menu.carried.isEmpty || mc.mouseHandler.isLeftPressed || mc.mouseHandler.isRightPressed) return null
+    if (!menu.carried.isEmpty || InputListener.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT) ||
+        InputListener.isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT)) return null
     return player
 }
 

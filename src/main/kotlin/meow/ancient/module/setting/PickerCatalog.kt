@@ -3,7 +3,7 @@ package meow.ancient.module.setting
 import meow.ancient.client.i18n.Language
 import meow.ancient.client.i18n.tr
 import net.minecraft.client.gui.GuiGraphicsExtractor
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 import net.minecraft.world.item.ItemStack
 import java.util.Locale
@@ -27,7 +27,7 @@ sealed interface PickerPreview {
 
     class Sprite(val id: Identifier) : PickerPreview {
         override fun render(graphics: GuiGraphicsExtractor, x: Int, y: Int, size: Int) {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, size, size)
+            graphics.blitSprite(GuiPipeline.TEXTURED, id, x, y, size, size)
         }
     }
 

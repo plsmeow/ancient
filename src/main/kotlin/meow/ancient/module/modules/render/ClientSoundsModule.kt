@@ -6,6 +6,7 @@ import meow.ancient.client.sound.ModSounds
 import meow.ancient.module.Module
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.client.resources.sounds.SoundInstance
+import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.sounds.SoundEvent
 
 object ClientSoundsModule : Module(
@@ -30,7 +31,8 @@ object ClientSoundsModule : Module(
             else -> if (enabled) ModSounds.MODULE_ENABLE else ModSounds.MODULE_DISABLE
         }
 
-        val instance = SimpleSoundInstance.forUI(soundToPlay, pitch.value.toFloat(), volume.value.toFloat())
+        val sound = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(soundToPlay)
+        val instance = SimpleSoundInstance.forUI(sound, pitch.value.toFloat(), volume.value.toFloat())
         lastSound = instance
         soundManager.play(instance)
     }

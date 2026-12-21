@@ -1,12 +1,11 @@
 package meow.ancient.mixin;
 
-import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.suggestion.Suggestions;
 import meow.ancient.client.command.CommandManager;
 import meow.ancient.client.command.CommandSuggestionProvider;
 import meow.ancient.module.modules.render.HideModule;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientSuggestionProvider;
+import net.minecraft.commands.SuggestionBox;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.components.CommandSuggestions;
 import net.minecraft.client.gui.components.EditBox;
@@ -35,7 +34,7 @@ public abstract class MixinCommandSuggestions {
     @Shadow private boolean allowSuggestions;
     @Shadow private boolean currentParseIsCommand;
     @Shadow private boolean currentParseIsMessage;
-    @Shadow private ParseResults<ClientSuggestionProvider> currentParse;
+    @Shadow private SuggestionBox.Result currentParse;
     @Shadow public abstract void showSuggestions(boolean narrate);
     @Shadow public abstract void hide();
 

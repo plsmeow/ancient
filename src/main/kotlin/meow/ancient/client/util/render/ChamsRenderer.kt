@@ -6,17 +6,20 @@ import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.GpuFormat
 import com.mojang.renderpearl.api.buffers.GpuBuffer
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout
 import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.module.modules.render.ChamsModule
+import net.minecraft.client.renderer.RenderPassLayouts
 import net.minecraft.client.renderer.SubmitNodeCollector
 import net.minecraft.client.renderer.SubmitNodeStorage
 import net.minecraft.client.renderer.feature.phase.FeatureRenderPhase
 import net.minecraft.client.renderer.feature.phase.SimpleFeatureRenderPhase
 import org.joml.Matrix4f
 import org.joml.Vector4f
+import org.joml.Vector4fc
 import org.lwjgl.system.MemoryUtil
 import java.nio.ByteBuffer
 import java.util.IdentityHashMap
@@ -30,7 +33,9 @@ object ChamsRenderer {
     private val compositeLabel = Supplier { "Ancient Chams outline and fill" }
     private val blurLabel = Supplier { "Ancient Chams Gaussian glow" }
     private val glowLabel = Supplier { "Ancient Chams additive glow" }
-    private val transparent = Vector4f(0f)
+    private val transparent = Optional.of<Vector4fc>(Vector4f(0f))
+    private val glowBlurFormat = GpuFormat.RGBA16_FLOAT
+    private val glowBlurLayout = RenderPassLayout.simple("Ancient Chams Glow", glowBlurFormat)
     private val discardedSubmits = FeatureRenderPhase.Output { _, _ -> }
     private val worldStorage = SubmitNodeStorage()
     private val handsStorage = SubmitNodeStorage()
@@ -130,7 +135,7 @@ object ChamsRenderer {
         val maskView = target.colorTextureView ?: return
         mc.gameRenderer.featureRenderDispatcher().prepareFrame(storage).use { frame ->
             RenderSystem.getDevice().createCommandEncoder()
-                .createRenderPass(maskLabel, maskView, Optional.of(transparent)).use { pass ->
+                .createRenderPass(maskLabel, RenderPassLayouts.COLOR_ONLY, maskView, transparent).use { pass ->
                     RenderSystem.bindDefaultUniforms(pass)
                     frame.executeOutline(pass)
                 }
@@ -154,23 +159,19 @@ object ChamsRenderer {
         val encoder = device.createCommandEncoder()
         val slice = uniformSlice!!
         encoder.writeToBuffer(slice, data)
-        val pipeline = RenderSystem.getCompiledPipeline(ChamsPipelines.COMPOSITE)
         val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
         if (ChamsModule.glow) {
             val glowView = blurGlow(maskView, main.width, main.height)
-            val glowPipeline = RenderSystem.getCompiledPipeline(ChamsPipelines.GLOW_COMPOSITE)
-            encoder.createRenderPass(glowLabel, mainView, Optional.empty()).use { pass ->
-                pass.setPipeline(glowPipeline)
-                RenderSystem.bindDefaultUniforms(pass)
+            encoder.createRenderPass(glowLabel, RenderPassLayouts.COLOR_ONLY, mainView).use { pass ->
+                pass.setPipeline(RenderSystem.getCompiledPipeline(ChamsPipelines.GLOW_COMPOSITE, pass.activeSubpass()))
                 pass.setUniform("MaskSampler", maskView, sampler)
                 pass.setUniform("GlowSampler", glowView, sampler)
                 pass.setUniform("ChamsConfig", slice)
                 pass.draw(3, 1, 0, 0)
             }
         }
-        encoder.createRenderPass(compositeLabel, mainView, Optional.empty()).use { pass ->
-            pass.setPipeline(pipeline)
-            RenderSystem.bindDefaultUniforms(pass)
+        encoder.createRenderPass(compositeLabel, RenderPassLayouts.COLOR_ONLY, mainView).use { pass ->
+            pass.setPipeline(RenderSystem.getCompiledPipeline(ChamsPipelines.COMPOSITE, pass.activeSubpass()))
             pass.setUniform("MaskSampler", maskView, sampler)
             pass.setUniform("ChamsConfig", slice)
             pass.draw(3, 1, 0, 0)
@@ -183,8 +184,8 @@ object ChamsRenderer {
         var first = glowTargetA
         var second = glowTargetB
         if (first == null || second == null) {
-            first = TextureTarget("Ancient Chams glow A", blurWidth, blurHeight, GpuFormat.RGBA16_FLOAT, null)
-            second = TextureTarget("Ancient Chams glow B", blurWidth, blurHeight, GpuFormat.RGBA16_FLOAT, null)
+            first = TextureTarget("Ancient Chams glow A", blurWidth, blurHeight, glowBlurFormat, null)
+            second = TextureTarget("Ancient Chams glow B", blurWidth, blurHeight, glowBlurFormat, null)
             glowTargetA = first
             glowTargetB = second
         } else if (first.width != blurWidth || first.height != blurHeight) {
@@ -203,7 +204,7 @@ object ChamsRenderer {
         }
         val data = blurUniformData!!
         val slice = blurUniformSlice!!
-        val pipeline = RenderSystem.getCompiledPipeline(ChamsPipelines.GLOW_BLUR)
+        val pipeline = RenderSystem.getCompiledPipeline(ChamsPipelines.GLOW_BLUR, glowBlurLayout.subpass(0))
         val sampler = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)
         val sigma = ChamsModule.glowRadius.toFloat() * 0.5f
         val encoder = device.createCommandEncoder()
@@ -229,9 +230,8 @@ object ChamsRenderer {
             data.putFloat(12, 0f)
             encoder.writeToBuffer(slice, data)
             val destination = if (stage == 1) secondView else firstView
-            encoder.createRenderPass(blurLabel, destination, Optional.empty()).use { pass ->
+            encoder.createRenderPass(blurLabel, glowBlurLayout, destination).use { pass ->
                 pass.setPipeline(pipeline)
-                RenderSystem.bindDefaultUniforms(pass)
                 pass.setUniform("InSampler", input, sampler)
                 pass.setUniform("GlowBlurConfig", slice)
                 pass.draw(3, 1, 0, 0)

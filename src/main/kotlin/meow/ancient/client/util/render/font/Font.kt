@@ -1,16 +1,20 @@
 package meow.ancient.client.util.render.font
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import meow.ancient.client.render.main.vertex.mesh.MeshBuilder
 import meow.ancient.client.util.other.color.Color4b
 import meow.ancient.client.util.other.color.ColorUtil
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.client.util.render.ScissorUtil
+import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
+import net.minecraft.client.gui.render.TextureSetup
+import net.minecraft.client.renderer.state.gui.BlitRenderState
 import net.minecraft.resources.Identifier
 import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.engine.controls.LayerControl
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap
+import org.joml.Matrix3x2f
 import org.joml.Matrix4f
 import org.joml.Vector4f
 
@@ -29,7 +33,7 @@ class Font(
     val vulkanAtlasId: Identifier by lazy {
         VulkanFontAtlas.getOrRegister(name, pngPath)
     }
-    val vulkanPipeline: RenderPipeline by lazy {
+    val vulkanPipeline: GuiPipeline by lazy {
         VulkanFontPipelines.getPipeline(distanceRange)
     }
     class Glyph(
@@ -187,7 +191,9 @@ class Font(
         isShadow: Boolean
     ): Float {
         val pipeline = vulkanPipeline
-        val atlasId = vulkanAtlasId
+        val atlas = Minecraft.getInstance().textureManager.getTexture(vulkanAtlasId)
+        val textureSetup = TextureSetup.singleTexture(atlas.textureView(), atlas.sampler())
+        val scissor = gfx.scissorStack.peek()
         var penX = x
         var baselineY = y + ascender * size
         var maxWidth = 0f
@@ -212,60 +218,54 @@ class Font(
             return (a shl 24) or (r shl 16) or (g shl 8) or b
         }
 
-        val pose = gfx.pose()
-        pose.pushMatrix()
         val invScale = 32f
         val subScale = 1f / invScale
-        pose.scale(subScale, subScale)
-
-        try {
-            var i = 0
-            val len = text.length
-            while (i < len) {
-                val codepoint = Character.codePointAt(text, i)
-                i += Character.charCount(codepoint)
-                when (codepoint) {
-                    '§'.code -> {
-                        if (i >= len) break
-                        val code = Character.codePointAt(text, i)
-                        i += Character.charCount(code)
-                        if (code == 'r'.code || code == 'R'.code) {
-                            applyColor(color.argb)
-                        } else {
-                            val rgb = formatColor(code)
-                            if (rgb != -1) applyColor(rgb)
-                        }
-                    }
-                    '\n'.code -> {
-                        maxWidth = maxOf(maxWidth, penX - x)
-                        penX = x
-                        baselineY += lineHeight * size
-                    }
-                    '\r'.code -> {}
-                    else -> {
-                        val glyph = glyphFor(codepoint) ?: continue
-                        if (!glyph.empty) {
-                            val gx0 = Math.round((penX + glyph.x0 * size) * invScale)
-                            var gx1 = Math.round((penX + glyph.x1 * size) * invScale)
-                            val gy0 = Math.round((baselineY - glyph.y0 * size) * invScale)
-                            var gy1 = Math.round((baselineY - glyph.y1 * size) * invScale)
-                            if (gx1 <= gx0) gx1 = gx0 + 1
-                            if (gy1 <= gy0) gy1 = gy0 + 1
-
-                            gfx.innerBlit(
-                                pipeline,
-                                atlasId,
-                                gx0, gx1, gy0, gy1,
-                                glyph.u0, glyph.u1, glyph.v0, glyph.v1,
-                                currentArgb()
-                            )
-                        }
-                        penX += glyph.advance * size
+        val pose = Matrix3x2f(gfx.pose()).scale(subScale, subScale)
+        var i = 0
+        val len = text.length
+        while (i < len) {
+            val codepoint = Character.codePointAt(text, i)
+            i += Character.charCount(codepoint)
+            when (codepoint) {
+                '§'.code -> {
+                    if (i >= len) break
+                    val code = Character.codePointAt(text, i)
+                    i += Character.charCount(code)
+                    if (code == 'r'.code || code == 'R'.code) {
+                        applyColor(color.argb)
+                    } else {
+                        val rgb = formatColor(code)
+                        if (rgb != -1) applyColor(rgb)
                     }
                 }
+                '\n'.code -> {
+                    maxWidth = maxOf(maxWidth, penX - x)
+                    penX = x
+                    baselineY += lineHeight * size
+                }
+                '\r'.code -> {}
+                else -> {
+                    val glyph = glyphFor(codepoint) ?: continue
+                    if (!glyph.empty) {
+                        val gx0 = Math.round((penX + glyph.x0 * size) * invScale)
+                        var gx1 = Math.round((penX + glyph.x1 * size) * invScale)
+                        val gy0 = Math.round((baselineY - glyph.y0 * size) * invScale)
+                        var gy1 = Math.round((baselineY - glyph.y1 * size) * invScale)
+                        if (gx1 <= gx0) gx1 = gx0 + 1
+                        if (gy1 <= gy0) gy1 = gy0 + 1
+
+                        gfx.guiRenderState.addGuiElement(
+                            BlitRenderState(
+                                pipeline, textureSetup, pose,
+                                gx0, gy0, gx1, gy1,
+                                glyph.u0, glyph.u1, glyph.v0, glyph.v1,
+                                currentArgb(), scissor
+                            )
+                        )
+                    }
+                    penX += glyph.advance * size
+                }
             }
-        } finally {
-            pose.popMatrix()
         }
         return maxOf(maxWidth, penX - x)
     }

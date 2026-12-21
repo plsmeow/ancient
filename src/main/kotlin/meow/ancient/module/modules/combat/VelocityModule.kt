@@ -10,7 +10,6 @@ import meow.ancient.event.events.PacketReceiveEvent
 import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.module.modules.movement.WindChargeAbuseModule
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket
 import net.minecraft.network.protocol.game.ClientboundDisguisedChatPacket
 import net.minecraft.network.protocol.game.ClientboundLoginPacket
@@ -24,9 +23,9 @@ import net.minecraft.tags.DamageTypeTags
 import net.minecraft.network.protocol.Packet
 import net.minecraft.network.protocol.common.ClientboundPingPacket
 import net.minecraft.network.protocol.common.ServerboundPongPacket
+import net.minecraft.network.protocol.game.ClientboundAddEntityMotionPacket
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket
 import net.minecraft.network.protocol.game.ClientboundDamageEventPacket
-import net.minecraft.network.protocol.game.ClientboundExplodePacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import net.minecraft.network.protocol.game.ServerboundAttackPacket
 import net.minecraft.network.protocol.game.ServerboundInteractPacket
@@ -146,10 +145,6 @@ object VelocityModule : Module(
     }
 
     fun shouldFreezeTick(): Boolean = freezeThisTick
-
-    private fun isLocalVelocity(packet: Packet<*>, player: net.minecraft.client.player.LocalPlayer): Boolean =
-        packet is ClientboundSetEntityMotionPacket && packet.id == player.id ||
-            packet is ClientboundExplodePacket && packet.playerKnockback().isPresent
 
     private fun reset() {
         velocityCanceled = false
@@ -307,7 +302,7 @@ object VelocityModule : Module(
             }
             if (packet is ClientboundDamageEventPacket && packet.entityId == player.id) {
                 cancelNextVelocity = true
-            } else if (cancelNextVelocity && isLocalVelocity(packet, player)) {
+            } else if (cancelNextVelocity && packet is ClientboundSetEntityMotionPacket && packet.id == player.id) {
                 event.cancel = true
                 delay = true
                 cancelNextVelocity = false
@@ -337,15 +332,8 @@ object VelocityModule : Module(
                     velocityCanceled = false
                 }
             }
-            is ClientboundExplodePacket -> {
-                if (WindChargeAbuseModule.handles(packet)) return
-                val knockback = packet.playerKnockback()
-                if (knockback.isPresent) {
-                    val vec = knockback.get()
-                    vec.x = 0.0
-                    vec.y = 0.0
-                    vec.z = 0.0
-                }
+            is ClientboundAddEntityMotionPacket -> {
+                if (mode == "Cancel" && packet.id() == player.id) event.cancel = true
             }
         }
     }

@@ -15,7 +15,6 @@ import meow.ancient.module.Module
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.component.DataComponents
 import net.minecraft.tags.ItemTags
-import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -186,7 +185,7 @@ object SpearKillModule : Module(
                 motion = delta.scale(minOf(1.0, horizontalScale, verticalScale))
             } else {
                 val horizontalScale = if (horizontalDistance < 1.0E-6) 0.0 else min(speedXZ.value, horizontalDistance) / horizontalDistance
-                motion = Vec3(delta.x * horizontalScale, Mth.clamp(delta.y, -speedY.value, speedY.value), delta.z * horizontalScale)
+                motion = Vec3(delta.x * horizontalScale, delta.y.coerceIn(-speedY.value, speedY.value), delta.z * horizontalScale)
             }
         } else {
             val distance = delta.length()
@@ -302,7 +301,7 @@ object SpearKillModule : Module(
         for (entity in level.entitiesForRendering()) {
             if (!canSelect(entity)) continue
             val directionVec = entity.boundingBox.center.subtract(player.eyePosition).normalize()
-            val dot = Mth.clamp(player.getViewVector(1f).dot(directionVec), -1.0, 1.0)
+            val dot = player.getViewVector(1f).dot(directionVec).coerceIn(-1.0, 1.0)
             val angle = acos(dot)
             val isTarget = TargetRepository.isTarget(entity)
             if (best == null || (isTarget && !bestIsTarget) || (isTarget == bestIsTarget && angle < bestAngle)) {

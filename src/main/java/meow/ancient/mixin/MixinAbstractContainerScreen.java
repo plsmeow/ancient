@@ -4,9 +4,9 @@ import meow.ancient.event.EventManager;
 import meow.ancient.event.events.ScreenCloseEvent;
 import meow.ancient.module.modules.player.ChestStealerModule;
 import meow.ancient.module.modules.player.ItemScrollerModule;
+import net.minecraft.client.gui.components.inventory.SlotWidget;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.world.inventory.Slot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(AbstractContainerScreen.class)
-public class MixinAbstractContainerScreen {
-    @Shadow protected Slot hoveredSlot;
+public abstract class MixinAbstractContainerScreen {
+    @Shadow protected abstract SlotWidget getHoveredSlot();
 
     @Inject(method = "tick", at = @At("TAIL"))
     private void ancient$lootContainer(CallbackInfo ci) {
@@ -24,7 +24,8 @@ public class MixinAbstractContainerScreen {
 
     @Inject(method = "extractContents", at = @At("TAIL"))
     private void ancient$scrollItems(CallbackInfo ci) {
-        ItemScrollerModule.INSTANCE.onHover((AbstractContainerScreen<?>) (Object) this, hoveredSlot);
+        SlotWidget hovered = getHoveredSlot();
+        ItemScrollerModule.INSTANCE.onHover((AbstractContainerScreen<?>) (Object) this, hovered == null ? null : hovered.slot());
     }
 
     @Inject(method = "removed", at = @At("HEAD"))

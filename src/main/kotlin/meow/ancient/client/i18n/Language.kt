@@ -37,7 +37,7 @@ internal fun settingLabel(module: String, key: String): String = when {
 // Preset and bypass names are shared with configs and community guides.
 private val namedModes = setOf(
     "Aim Assist", "Criticals", "ElytraBooster", "Flight", "High Jump", "NoSlow",
-    "Phase", "Speed", "Velocity", "WindCharge Abuse"
+    "Phase", "Speed", "Velocity"
 )
 private val namedTechniques = setOf(
     "Rotation", "Move Fix", "MoveFix", "Sprint Reset", "Swap Bypass", "Teleport Type", "TP Mode", "Bypass Mode"

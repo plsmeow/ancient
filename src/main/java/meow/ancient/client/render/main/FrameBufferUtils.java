@@ -10,14 +10,27 @@ import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.frontend.FrontendGpuDevice;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import org.lwjgl.opengl.GL11;
 
 import java.util.Collections;
 
 public final class FrameBufferUtils {
-    public static void bindFrameBuffer(int id, GpuTextureView colorTexture) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, id);
+    private static GlDevice glDevice() {
+        GpuDevice device = RenderSystem.getDevice();
+        return device instanceof FrontendGpuDevice frontend ? (GlDevice) frontend.backend : (GlDevice) device;
+    }
 
-        GlStateManager._viewport(0, 0, colorTexture.getWidth(0), colorTexture.getHeight(0));
+    public static GlStateManager glState() {
+        return glDevice().stateManager();
+    }
+
+    public static void bindFrameBuffer(int id) {
+        glState()._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, id);
+    }
+
+    public static void bindFrameBuffer(int id, GpuTextureView colorTexture) {
+        bindFrameBuffer(id);
+        GL11.glViewport(0, 0, colorTexture.getWidth(0), colorTexture.getHeight(0));
     }
 
     public static int getFrameBufferId(GpuTextureView colorTexture, GpuTextureView depthTexture) {
@@ -26,8 +39,7 @@ public final class FrameBufferUtils {
         if (depthTexture != null)
             validateFrameBufferTexture("Depth", depthTexture);
 
-        GpuDevice device = RenderSystem.getDevice();
-        GlDevice glDevice = (device instanceof FrontendGpuDevice frontend) ? (GlDevice) frontend.backend : (GlDevice) device;
+        GlDevice glDevice = glDevice();
         DirectStateAccess dsa = glDevice.directStateAccess();
         FrameBufferCache cache = glDevice.frameBufferCache();
         FrameBufferAttachment color = (FrameBufferAttachment) colorTexture.texture();

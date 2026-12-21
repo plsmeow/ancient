@@ -8,7 +8,7 @@ import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.engine.controls.MatrixControl
 import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.module.modules.render.HideModule
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import kotlin.math.atan2
@@ -70,7 +70,7 @@ object GpsRenderer {
         pose.rotate(Math.toRadians(rotation.toDouble()).toFloat())
         pose.translate(0f, -ARROW_RADIUS)
         graphics.blit(
-            RenderPipelines.GUI_TEXTURED,
+            GuiPipeline.TEXTURED,
             ARROW_TEXTURE,
             (-ARROW_SIZE / 2f).toInt(),
             (-ARROW_SIZE / 2f).toInt(),

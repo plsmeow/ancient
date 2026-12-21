@@ -1,43 +1,40 @@
 package meow.ancient.client.util.render
 
-import com.mojang.blaze3d.pipeline.RenderTarget
+import com.mojang.blaze3d.pipeline.RenderPipeline
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.api.buffers.GpuBuffer
+import com.mojang.renderpearl.api.commands.RenderPass
 import com.mojang.renderpearl.api.pipeline.BindGroupLayout
 import com.mojang.renderpearl.api.pipeline.ColorTargetState
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology
 import com.mojang.renderpearl.api.pipeline.UniformType
 import meow.ancient.client.extensions.mc
 import meow.ancient.module.modules.render.SkyShadersModule
-import net.minecraft.client.renderer.RenderPipelines
 import net.minecraft.resources.Identifier
 import org.joml.Matrix4f
 import org.lwjgl.system.MemoryStack
-import java.util.Optional
 import java.util.function.Supplier
 
 object SkyShaderRenderer {
     private const val SIZE = 80
     private val label = Supplier { "Ancient Sky Shaders" }
     private val pipeline by lazy {
-        RenderPipelines.register(
-            RenderPipeline.builder(RenderPipelines.POST_PROCESSING_SNIPPET)
-                .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/sky"))
-                .withVertexShader(Identifier.fromNamespaceAndPath("ancient", "core/kawase"))
-                .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/sky"))
-                .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyConfig", UniformType.UNIFORM_BUFFER).build())
-                .withColorTargetState(ColorTargetState.DEFAULT)
-                .withCull(false)
-                .build()
-        )
+        RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/sky"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("ancient", "core/kawase"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/sky"))
+            .withBindGroupLayout(BindGroupLayout.builder().withUniform("SkyConfig", UniformType.UNIFORM_BUFFER).build())
+            .withColorTargetState(ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withCull(false)
+            .build()
     }
     private val inverseViewProjection = Matrix4f()
     private var uniform: GpuBuffer? = null
     private var lastFrame = 0L
     private var time = 0.0
 
-    fun render(target: RenderTarget): Boolean {
-        val color = target.colorTextureView ?: return false
+    fun prepare() {
         val camera = mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState
         inverseViewProjection.set(camera.projectionMatrix).mul(camera.viewRotationMatrix).invert()
         val now = System.nanoTime()
@@ -57,14 +54,12 @@ object SkyShaderRenderer {
             data.putFloat(76, SkyShadersModule.brightness.toFloat())
             encoder.writeToBuffer(slice, data)
         }
-        val compiled = RenderSystem.getCompiledPipeline(pipeline)
-        encoder.createRenderPass(label, color, Optional.empty()).use { pass ->
-            pass.setPipeline(compiled)
-            RenderSystem.bindDefaultUniforms(pass)
-            pass.setUniform("SkyConfig", slice)
-            pass.draw(3, 1, 0, 0)
-        }
-        return true
+    }
+
+    fun render(pass: RenderPass) {
+        pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()))
+        pass.setUniform("SkyConfig", uniform!!)
+        pass.draw(3, 1, 0, 0)
     }
 
     fun close() {

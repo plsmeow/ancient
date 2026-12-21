@@ -12,7 +12,6 @@ import meow.ancient.event.events.WorldRenderEvent
 import meow.ancient.module.Module
 import net.minecraft.gizmos.Gizmos
 import net.minecraft.gizmos.GizmoStyle
-import net.minecraft.util.Mth
 import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
@@ -159,7 +158,7 @@ object PredictionsModule : Module(
             }
 
             val palette = M3Theme.current
-            val alpha = (Mth.clamp(ticks / 25.0f, 0f, 1f) * 255).toInt()
+            val alpha = ((ticks / 25.0f).coerceIn(0f, 1f) * 255).toInt()
             val color = palette.primary.alpha(alpha)
 
             Gizmos.line(prevPos, pos, color.argb, 2f).setAlwaysOnTop()

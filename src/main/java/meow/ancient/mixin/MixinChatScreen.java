@@ -40,7 +40,7 @@ public class MixinChatScreen {
     }
 
     @Inject(method = "mouseClicked", at = @At(value = "INVOKE",
-        target = "Lnet/minecraft/client/input/MouseButtonEvent;button()I"), cancellable = true)
+        target = "Lnet/minecraft/client/input/MouseButtonEvent;isLeftMouse()Z"), cancellable = true)
     private void ancient$messageClick(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         if (BetterChatModule.INSTANCE.handleClick((ChatScreen) (Object) this, event)) cir.setReturnValue(true);
     }
@@ -68,7 +68,7 @@ public class MixinChatScreen {
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))
-    private void ancient$renderHud(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick, CallbackInfo ci) {
+    private void ancient$renderHud(GuiGraphicsExtractor graphics, CallbackInfo ci) {
         RenderListener.INSTANCE.renderChatHud(graphics);
     }
 }

@@ -5,8 +5,6 @@ accessible class com/mojang/renderpearl/backend/opengl/GlDevice
 accessible class com/mojang/renderpearl/frontend/FrontendGpuDevice
 accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice backend Lcom/mojang/renderpearl/backend/api/GpuDeviceBackend;
 accessible field com/mojang/renderpearl/backend/opengl/GlBuffer handle I
-accessible method net/minecraft/client/gui/GuiGraphicsExtractor innerBlit (Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;Lnet/minecraft/resources/Identifier;IIIIFFFFI)V
-accessible field net/minecraft/client/renderer/texture/AbstractTexture sampler Lcom/mojang/renderpearl/api/textures/GpuSampler;
 
 # Entity & Player
 mutable field net/minecraft/world/phys/Vec3 x D

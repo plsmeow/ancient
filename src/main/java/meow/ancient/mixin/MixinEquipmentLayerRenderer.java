@@ -14,22 +14,22 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Redirect;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EquipmentLayerRenderer.class)
 public class MixinEquipmentLayerRenderer {
-    @Inject(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
+    @Inject(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)I",
         at = @At("HEAD"), cancellable = true)
     private void ancient$hideArmor(EquipmentClientInfo.LayerType type, ResourceKey<EquipmentAsset> asset,
         Model<?> model, Object state, ItemStack stack, PoseStack poses, SubmitNodeCollector collector,
-        int light, Identifier texture, int outlineColor, int order, CallbackInfo ci) {
+        int light, Identifier texture, int outlineColor, int order, CallbackInfoReturnable<Integer> cir) {
         if (NoRenderModule.INSTANCE.noArmor() && switch (type) {
             case HUMANOID, HUMANOID_LEGGINGS, HUMANOID_BABY, WOLF_BODY, HORSE_BODY, NAUTILUS_BODY -> true;
             default -> false;
-        }) ci.cancel();
+        }) cir.setReturnValue(order);
     }
 
-    @Redirect(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)V",
+    @Redirect(method = "renderLayers(Lnet/minecraft/client/resources/model/EquipmentClientInfo$LayerType;Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/client/model/Model;Ljava/lang/Object;Lnet/minecraft/world/item/ItemStack;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/resources/Identifier;II)I",
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;hasFoil()Z"))
     private boolean ancient$hideArmorGlint(ItemStack stack) {
         return !NoRenderModule.INSTANCE.noEnchantGlint() && stack.hasFoil();

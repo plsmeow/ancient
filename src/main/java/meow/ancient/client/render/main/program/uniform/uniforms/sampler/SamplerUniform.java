@@ -1,6 +1,5 @@
 package meow.ancient.client.render.main.program.uniform.uniforms.sampler;
 
-import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.renderpearl.backend.opengl.GlTextureView;
 import meow.ancient.client.render.texture.GlTex;
 import meow.ancient.client.render.main.program.GlProgram;
@@ -12,7 +11,6 @@ public class SamplerUniform extends GlUniform {
     private int currentTexId = -1;
     private GlTex currentGlTex;
     private GlTextureView currentTextureView;
-    private GlTexture currentGlTexture;
     private Runnable customRunnable;
     private int uploadMode = 0;
 
@@ -35,21 +33,15 @@ public class SamplerUniform extends GlUniform {
         this.program.addUpdatedUniform(this);
     }
 
-    public void set(GlTexture textureView) {
-        this.currentGlTexture = textureView;
-        this.uploadMode = 3;
-        this.program.addUpdatedUniform(this);
-    }
-
     public void set(int textureId) {
         this.currentTexId = textureId;
-        this.uploadMode = 4;
+        this.uploadMode = 3;
         this.program.addUpdatedUniform(this);
     }
 
     public <T> void set(SamplerUniformUploader<T> applier, T texture) {
         this.customRunnable = () -> applier.uploadConsumer().accept(this, texture);
-        this.uploadMode = 5;
+        this.uploadMode = 4;
         this.program.addUpdatedUniform(this);
     }
 
@@ -65,13 +57,9 @@ public class SamplerUniform extends GlUniform {
                     SamplerUniformUploader.GL_TEXTURE_VIEW.uploadConsumer().accept(this, this.currentTextureView);
             }
             case 3 -> {
-                if (this.currentGlTexture != null)
-                    SamplerUniformUploader.GL_TEXTURE.uploadConsumer().accept(this, this.currentGlTexture);
-            }
-            case 4 -> {
                 SamplerUniformUploader.TEXTURE_ID.uploadConsumer().accept(this, this.currentTexId);
             }
-            case 5 -> {
+            case 4 -> {
                 if (this.customRunnable != null)
                     this.customRunnable.run();
             }

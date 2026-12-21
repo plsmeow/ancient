@@ -24,7 +24,6 @@ import meow.ancient.client.render.main.vertex.mesh.MeshBuilder;
 import com.mojang.blaze3d.vertex.MeshData;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL11;
-import org.lwjgl.opengl.GL14;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -83,22 +82,21 @@ public class ChromaRenderer {
     }
 
     public static void applyDefaultBlend() {
-        GlStateManager._enableBlend(0);
-        GL11.glBlendFunc(SrcFactor.SRC_ALPHA.glId, DstFactor.ONE_MINUS_SRC_ALPHA.glId);
+        applyBlend(SrcFactor.SRC_ALPHA, DstFactor.ONE_MINUS_SRC_ALPHA);
     }
 
     public static void applyBlend(SrcFactor srcFactor, DstFactor dstFactor) {
-        GlStateManager._enableBlend(0);
-        GL11.glBlendFunc(srcFactor.glId, dstFactor.glId);
+        applyBlend(srcFactor, dstFactor, srcFactor, dstFactor);
     }
 
     public static void applyBlend(SrcFactor srcColor, DstFactor dstColor, SrcFactor srcAlpha, DstFactor dstAlpha) {
-        GlStateManager._enableBlend(0);
-        GL14.glBlendFuncSeparate(srcColor.glId, dstColor.glId, srcAlpha.glId, dstAlpha.glId);
+        GlStateManager glState = FrameBufferUtils.glState();
+        glState._enableBlend(0);
+        glState._blendFuncSeparate(srcColor.glId, dstColor.glId, srcAlpha.glId, dstAlpha.glId);
     }
 
     public static void disableBlend() {
-        GlStateManager._disableBlend(0);
+        FrameBufferUtils.glState()._disableBlend(0);
     }
 
     public static void bindMainFramebuffer() {

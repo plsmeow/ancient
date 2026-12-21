@@ -9,9 +9,9 @@ import com.mojang.renderpearl.api.textures.FilterMode
 import com.mojang.renderpearl.api.textures.GpuSampler
 import com.mojang.renderpearl.api.textures.GpuTextureView
 import net.minecraft.client.Minecraft
+import net.minecraft.client.renderer.RenderPassLayouts
 import org.lwjgl.system.MemoryUtil
 import java.nio.ByteBuffer
-import java.util.Optional
 import java.util.function.Supplier
 
 object KawaseBlur {
@@ -64,7 +64,8 @@ object KawaseBlur {
         val data = uniformData!!
         val slice = uniformSlice!!
         val encoder = device.createCommandEncoder()
-        val pipeline = RenderSystem.getCompiledPipeline(VulkanShapePipelines.KAWASE_BLUR)
+        val layout = RenderPassLayouts.COLOR_ONLY
+        val pipeline = RenderSystem.getCompiledPipeline(VulkanShapePipelines.KAWASE_BLUR, layout.subpass(0))
         val linearSampler = sampler
         var source = mainView
         var destination = firstView
@@ -75,9 +76,8 @@ object KawaseBlur {
             data.putFloat(4, offset / source.getHeight(0))
             data.putLong(8, 0L)
             encoder.writeToBuffer(slice, data)
-            encoder.createRenderPass(passLabel, destination, Optional.empty()).use { pass ->
+            encoder.createRenderPass(passLabel, layout, destination).use { pass ->
                 pass.setPipeline(pipeline)
-                RenderSystem.bindDefaultUniforms(pass)
                 pass.setUniform("KawaseConfig", slice)
                 pass.setUniform("InSampler", source, linearSampler)
                 pass.draw(3, 1, 0, 0)

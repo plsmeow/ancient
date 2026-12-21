@@ -3,7 +3,7 @@ package meow.ancient.client.listener.listeners
 import meow.ancient.client.gui.material.ClickGuiAnimation
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.renderpearl.backend.opengl.GlDevice
-import com.mojang.renderpearl.backend.opengl.GlStateManager
+import meow.ancient.client.render.main.FrameBufferUtils
 import com.mojang.renderpearl.frontend.FrontendGpuDevice
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
@@ -60,17 +60,11 @@ object RenderListener : Listener() {
     )
 
     private val cachedOverlayEvent = OverlayRenderEvent()
+    private val worldRenderEvent = WorldRenderEvent()
 
     override fun init() {
-        if (isOpenGLActive()) {
-            ensureChromaInitialized()
-            ensureShaderLibsRegistered()
-        }
-        LevelRenderEvents.END_MAIN.register { context ->
-            if (!inGame) return@register
-            val camera = mc.gameRenderer.mainCamera()
-            val delta = mc.deltaTracker.getGameTimeDeltaPartialTick(true)
-            EventManager.post(WorldRenderEvent(context.poseStack(), camera, delta, context))
+        LevelRenderEvents.BEFORE_GIZMOS.register {
+            if (inGame) EventManager.post(worldRenderEvent)
         }
     }
     fun hookRender(partialTicks: Float, vararg pipelines: ClientRenderPipeline) {
@@ -147,9 +141,9 @@ object RenderListener : Listener() {
         if (!isOpenGLActive()) return
         if (!inGame && mc.gui.screen() == null) return
 
-        init()
-
         if (!loaded) {
+            ensureChromaInitialized()
+            ensureShaderLibsRegistered()
             LayerControl.loadShaders(MsdfTextRenderer, RectRenderer)
             LayerControl.loadRender()
 
@@ -167,7 +161,8 @@ object RenderListener : Listener() {
 
         MatrixControl.unscaledProjection()
         MatrixControl.reset()
-        GlStateManager._disableDepthTest()
+        val glState = FrameBufferUtils.glState()
+        glState._disableDepthTest()
 
         ChromaRenderer.bindMainFramebuffer()
         ChromaRenderer.applyBlend(SrcFactor.SRC_ALPHA, DstFactor.ONE_MINUS_SRC_ALPHA, SrcFactor.ONE, DstFactor.ZERO)
@@ -183,7 +178,7 @@ object RenderListener : Listener() {
 
         LayerControl.flushPipelinesArray(pipelines)
         ChromaRenderer.endFrame()
-        GlStateManager._enableDepthTest()
+        glState._enableDepthTest()
     }
 
     private fun ensureShaderLibsRegistered() {

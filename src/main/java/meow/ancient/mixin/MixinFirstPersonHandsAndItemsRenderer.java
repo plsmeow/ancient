@@ -1,5 +1,7 @@
 package meow.ancient.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import meow.ancient.client.util.render.ChamsRenderer;
 import meow.ancient.module.modules.render.ChamsModule;
@@ -11,20 +13,16 @@ import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderS
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class MixinFirstPersonHandsAndItemsRenderer {
-    @Shadow
-    protected abstract void swingArm(float swingProgress, PoseStack poseStack, int armX, HumanoidArm arm);
-
     @ModifyVariable(
         method = "submitHandsWithItems(FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/PlayerRenderState;Lnet/minecraft/client/renderer/state/level/FirstPersonHandsAndItemsRenderState;)V",
         at = @At("HEAD"),
@@ -45,30 +43,31 @@ public abstract class MixinFirstPersonHandsAndItemsRenderer {
         return SwingAnimationsModule.INSTANCE.isEnabled() ? 0.0F : armHeight;
     }
 
-    @Redirect(
+    @WrapOperation(
         method = "submitArmWithItem",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;swingArm(FLcom/mojang/blaze3d/vertex/PoseStack;ILnet/minecraft/world/entity/HumanoidArm;)V",
-            ordinal = 2
+            target = "Lnet/minecraft/client/renderer/FirstPersonHandsAndItemsRenderer;applyItemSwingAnimation(Lnet/minecraft/world/InteractionHand;FLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/world/entity/LivingEntity$SwingDescription;ILnet/minecraft/world/entity/HumanoidArm;)V",
+            ordinal = 1
         )
     )
-    private void ancient$redirectSwingArm(
+    private void ancient$replaceItemSwing(
         FirstPersonHandsAndItemsRenderer instance,
+        InteractionHand hand,
         float swingProgress,
         PoseStack poseStack,
+        LivingEntity.SwingDescription swing,
         int armX,
         HumanoidArm arm,
+        Operation<Void> original,
         PlayerRenderState playerRenderState,
         FirstPersonHandsAndItemsRenderState handState,
-        float partialTicks,
-        float xRot,
-        InteractionHand hand
+        float partialTicks
     ) {
         if (SwingAnimationsModule.INSTANCE.isEnabled() && SwingAnimationsModule.INSTANCE.renderSwordAnimation(
             poseStack, swingProgress, armX, handState, hand == InteractionHand.MAIN_HAND, partialTicks
         )) return;
-        swingArm(swingProgress, poseStack, armX, arm);
+        original.call(instance, hand, swingProgress, poseStack, swing, armX, arm);
     }
 
     @Inject(

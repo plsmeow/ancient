@@ -7,7 +7,6 @@ import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import net.minecraft.core.component.DataComponents
-import net.minecraft.util.Mth
 import net.minecraft.world.item.Items
 import net.minecraft.world.item.enchantment.Enchantments
 import sweetie.evaware.flora.api.Commando
@@ -34,7 +33,7 @@ object BreachSwapModule : Module(
 
     fun isVirtualCooldownReady(ticksAhead: Int = 0): Boolean {
         val fullChargeTicks = 20.0f / MACE_ATTACK_SPEED
-        val progress = Mth.clamp((ticksSinceAttack + ticksAhead + 0.5f) / fullChargeTicks, 0.0f, 1.0f)
+        val progress = ((ticksSinceAttack + ticksAhead + 0.5f) / fullChargeTicks).coerceIn(0.0f, 1.0f)
         return progress >= 0.98f
     }
 

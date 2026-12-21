@@ -8,7 +8,7 @@ import meow.ancient.client.util.render.ProjectionUtil
 import meow.ancient.client.util.render.RenderUtils
 import meow.ancient.event.events.OverlayRenderEvent
 import meow.ancient.module.Module
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.player.Player
@@ -79,7 +79,7 @@ object ArrowsModule : Module(
             pose.translate(0f, -arrowRadius)
 
             graphics.blit(
-                RenderPipelines.GUI_TEXTURED,
+                GuiPipeline.TEXTURED,
                 ARROW_TEXTURE,
                 (-arrowSize / 2f).toInt(),
                 (-arrowSize / 2f).toInt(),

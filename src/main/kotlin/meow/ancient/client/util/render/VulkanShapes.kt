@@ -2,15 +2,14 @@ package meow.ancient.client.util.render
 
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.vertex.VertexConsumer
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
 import meow.ancient.client.util.render.rect.RectCorners
 import meow.ancient.client.util.render.rect.RectStyle
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.render.TextureSetup
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState
-import net.minecraft.client.renderer.texture.DynamicTexture
 import net.minecraft.resources.Identifier
 import org.joml.Matrix3x2f
 import org.joml.Matrix3x2fc
@@ -19,7 +18,7 @@ import kotlin.math.floor
 import kotlin.math.roundToInt
 
 class VulkanQuadRenderState(
-    private val pipeline: RenderPipeline,
+    private val pipeline: GuiPipeline,
     pose: Matrix3x2fc,
     private val x1: Float,
     private val y1: Float,
@@ -41,7 +40,7 @@ class VulkanQuadRenderState(
         consumer.addVertexWith2DPose(pose, x2, y1).setColor(cTR)
     }
 
-    override fun pipeline(): RenderPipeline = pipeline
+    override fun pipeline(): GuiPipeline = pipeline
     override fun textureSetup(): TextureSetup = TextureSetup.noTexture()
     override fun scissorArea(): ScreenRectangle? = scissor
     override fun bounds(): ScreenRectangle? = boundsRect
@@ -169,7 +168,7 @@ class VulkanRectSdfRenderState(
         return (fadedAlpha shl 24) or (argb and 0x00FFFFFF)
     }
 
-    override fun pipeline(): RenderPipeline =
+    override fun pipeline(): GuiPipeline =
         if (blur && KawaseBlur.currentTextureView != null) VulkanShapePipelines.BLUR_RECT_SDF else VulkanShapePipelines.RECT_SDF
 
     override fun textureSetup(): TextureSetup {
@@ -262,7 +261,7 @@ class VulkanM3ShapeRenderState(
         return (fadedAlpha shl 24) or (argb and 0x00FFFFFF)
     }
 
-    override fun pipeline(): RenderPipeline = VulkanShapePipelines.M3_SHAPE_SDF
+    override fun pipeline(): GuiPipeline = VulkanShapePipelines.M3_SHAPE_SDF
     override fun textureSetup(): TextureSetup = TextureSetup.noTexture()
     override fun scissorArea(): ScreenRectangle? = scissor
     override fun bounds(): ScreenRectangle? = boundsRect
@@ -271,10 +270,10 @@ class VulkanM3ShapeRenderState(
 object VulkanShapes {
     val whiteTextureId: Identifier by lazy {
         val identifier = Identifier.fromNamespaceAndPath("ancient", "textures/gui/white.png")
-        val image = NativeImage(NativeImage.Format.RGBA, 1, 1, false)
-        image.setPixel(0, 0, -1) // 0xFFFFFFFF
-        val dynamicTexture = DynamicTexture({ "ancient_white" }, image)
-        Minecraft.getInstance().textureManager.register(identifier, dynamicTexture)
+        val provider = LinearDynamicTexture {
+            NativeImage(NativeImage.Format.RGBA, 1, 1, false).apply { setPixel(0, 0, -1) }
+        }
+        Minecraft.getInstance().textureManager.registerProvider(identifier, provider)
         identifier
     }
 

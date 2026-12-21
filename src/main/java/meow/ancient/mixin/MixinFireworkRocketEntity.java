@@ -18,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 
 @Mixin(FireworkRocketEntity.class)
 public abstract class MixinFireworkRocketEntity {
-    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;setDeltaMovement(Lnet/minecraft/world/phys/Vec3;)V"))
-    private void redirectBoost(LivingEntity entity, Vec3 vanillaVelocity) {
+    @Redirect(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;addDeltaMovement(DDD)V"))
+    private void redirectBoost(LivingEntity entity, double dx, double dy, double dz) {
         if (entity == Minecraft.getInstance().player) {
             if (entity instanceof LocalPlayer player) {
                 Rotation flight = MaceTargetModule.INSTANCE.flightRotation(player);
@@ -63,10 +63,10 @@ public abstract class MixinFireworkRocketEntity {
                     look.z * 0.1 + (look.z * 1.5 - old.z) * 0.5
                 ));
             } else {
-                entity.setDeltaMovement(vanillaVelocity);
+                entity.addDeltaMovement(dx, dy, dz);
             }
         } else {
-            entity.setDeltaMovement(vanillaVelocity);
+            entity.addDeltaMovement(dx, dy, dz);
         }
     }
 }

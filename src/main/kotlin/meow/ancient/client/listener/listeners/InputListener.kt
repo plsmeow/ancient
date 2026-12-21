@@ -13,6 +13,7 @@ import meow.ancient.module.modules.render.ClickGuiModule
 import meow.ancient.module.setting.KeybindSetting
 import meow.ancient.module.modules.render.HideModule
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
+import org.lwjgl.sdl.SDLMouse
 import sweetie.evaware.flora.api.Commando
 
 object InputListener : Listener() {
@@ -26,9 +27,12 @@ object InputListener : Listener() {
         }
     }
 
-    fun mouseX(): Int = (mc.mouseHandler.xpos() / mc.window.guiScale).toInt()
+    fun mouseX(): Int = mc.mouseHandler.getScaledXPos(mc.window).toInt()
 
-    fun mouseY(): Int = (mc.mouseHandler.ypos() / mc.window.guiScale).toInt()
+    fun mouseY(): Int = mc.mouseHandler.getScaledYPos(mc.window).toInt()
+
+    fun isMouseButtonDown(button: Int): Boolean =
+        SDLMouse.SDL_GetMouseState(null, null) and (1 shl (button - 1)) != 0
 
     @Commando
     fun onKeyPress(event: KeyPressEvent) {

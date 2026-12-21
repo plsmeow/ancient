@@ -12,7 +12,7 @@ import meow.ancient.client.util.render.engine.controls.ClientRenderPipeline
 import meow.ancient.client.util.render.engine.controls.MatrixControl
 import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.module.modules.render.HudModule
-import net.minecraft.client.renderer.RenderPipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.core.Direction
 import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
@@ -112,7 +112,7 @@ internal object StrongholdRenderer {
         pose.translate(x + 13f * scale, top + 13f * scale)
         pose.rotate(angle.toFloat())
         pose.scale(scale, scale)
-        graphics.blit(RenderPipelines.GUI_TEXTURED, arrow, -6, -6, 0f, 0f, 12, 12, 12, 12, color.argb)
+        graphics.blit(GuiPipeline.TEXTURED, arrow, -6, -6, 0f, 0f, 12, 12, 12, 12, color.argb)
         pose.popMatrix()
         val pipeline = ClientRenderPipeline.HUD_TEXT
         font.drawString(matrix, title, textX, top + 4f * scale, size, palette.onSurface, pipeline = pipeline)

@@ -15,11 +15,11 @@ object VulkanFontAtlas {
             val safeName = fontName.lowercase().replace('-', '_')
             val identifier = Identifier.fromNamespaceAndPath("ancient", "textures/font/$safeName.png")
 
-            val stream = fromAssets(pngPath) ?: error("Font texture not found for Vulkan: $pngPath")
-            val image = stream.use { NativeImage.read(it) }
-
-            val dynamicTexture = LinearDynamicTexture({ "ancient_font_$safeName" }, image)
-            Minecraft.getInstance().textureManager.register(identifier, dynamicTexture)
+            val provider = LinearDynamicTexture {
+                val stream = fromAssets(pngPath) ?: error("Font texture not found for Vulkan: $pngPath")
+                stream.use { NativeImage.read(it) }
+            }
+            Minecraft.getInstance().textureManager.registerProvider(identifier, provider)
             identifier
         }
     }

@@ -149,23 +149,25 @@ object ClickGuiScreen : Screen(Component.literal("Ancient ClickGUI")), IRenderab
         Dropdown.active?.render(matrix, mouseX, mouseY, dt)
     }
 
-    override fun extractRenderState(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractRenderState(guiGraphics: GuiGraphicsExtractor) {
         val previousGraphics = RenderUtils.currentGraphics
         RenderUtils.currentGraphics = guiGraphics
         try {
-            render(mouseX, mouseY)
+            render(guiGraphics.mouseX(), guiGraphics.mouseY())
         } finally {
             RenderUtils.currentGraphics = previousGraphics
         }
     }
 
-    override fun extractBackground(guiGraphics: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {
+    override fun extractBackground(guiGraphics: GuiGraphicsExtractor) {
         val parent = parentScreen
         if (parent != null) {
-            parent.extractRenderStateWithTooltipAndSubtitles(guiGraphics, -1, -1, partialTick)
+            guiGraphics.extractWithoutMouse {
+                parent.extractRenderStateWithTooltipAndSubtitles(guiGraphics)
+            }
             guiGraphics.nextStratum()
         } else if (mc.level == null) {
-            extractPanorama(guiGraphics, partialTick)
+            extractPanorama(guiGraphics)
         }
         extractBlurredBackground(guiGraphics)
     }

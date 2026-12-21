@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.listener.listeners.InputListener
 import meow.ancient.module.modules.movement.InventoryMoveModule
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.KeyPressEvent
@@ -80,7 +81,7 @@ object FreeLookModule : Module(
         previousYaw = yaw
         previousPitch = pitch
         yaw += (deltaX * 0.15).toFloat()
-        pitch = Mth.clamp(pitch + (deltaY * 0.15).toFloat(), -90.0f, 90.0f)
+        pitch = (pitch + (deltaY * 0.15).toFloat()).coerceIn(-90.0f, 90.0f)
     }
 
     fun getYaw(tickDelta: Float): Float = Mth.lerp(tickDelta, previousYaw, yaw)
@@ -117,9 +118,9 @@ object FreeLookModule : Module(
     }
 
     private fun isMouseButtonDown(button: Int): Boolean = when (button) {
-        InputConstants.MOUSE_BUTTON_LEFT -> mc.mouseHandler.isLeftPressed
-        InputConstants.MOUSE_BUTTON_RIGHT -> mc.mouseHandler.isRightPressed
-        InputConstants.MOUSE_BUTTON_MIDDLE -> mc.mouseHandler.isMiddlePressed
+        InputConstants.MOUSE_BUTTON_LEFT,
+        InputConstants.MOUSE_BUTTON_RIGHT,
+        InputConstants.MOUSE_BUTTON_MIDDLE -> InputListener.isMouseButtonDown(button)
         else -> true
     }
 

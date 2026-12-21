@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(GuiRenderer.class)
 public class MixinGuiRenderer {
-    @Inject(method = "prepare", at = @At("HEAD"))
+    @Inject(method = "prepare()V", at = @At("HEAD"))
     private void onRender(CallbackInfo ci) {
         Minecraft minecraft = Minecraft.getInstance();
         if (HudModule.INSTANCE.isEnabled() && HudModule.INSTANCE.getBlur()
@@ -25,7 +25,7 @@ public class MixinGuiRenderer {
         }
     }
 
-    @Inject(method = "close", at = @At("HEAD"))
+    @Inject(method = "close()V", at = @At("HEAD"))
     private void onClose(CallbackInfo ci) {
         KawaseBlur.INSTANCE.close();
     }

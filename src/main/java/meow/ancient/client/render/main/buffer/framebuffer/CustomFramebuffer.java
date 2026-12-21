@@ -2,8 +2,6 @@ package meow.ancient.client.render.main.buffer.framebuffer;
 
 import meow.ancient.client.render.main.FrameBufferUtils;
 import com.mojang.renderpearl.api.GpuFormat;
-import com.mojang.renderpearl.backend.opengl.GlConst;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.joml.Vector4f;
@@ -48,9 +46,10 @@ public class CustomFramebuffer extends RenderTarget {
     }
     
     public void bind(boolean setViewport) {
-        GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, FrameBufferUtils.getFrameBufferId(this.colorTextureView, this.depthTextureView));
-
+        int id = FrameBufferUtils.getFrameBufferId(this.colorTextureView, this.depthTextureView);
         if (setViewport)
-            GlStateManager._viewport(0, 0, this.colorTexture.getWidth(0), this.colorTexture.getHeight(0));
+            FrameBufferUtils.bindFrameBuffer(id, this.colorTextureView);
+        else
+            FrameBufferUtils.bindFrameBuffer(id);
     }
 }

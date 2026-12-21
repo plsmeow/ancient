@@ -198,7 +198,7 @@ object ExplosionDamageUtil {
             val view = Vec3.directionFromRotation(0f, entity.yHeadRot)
             acos(direction.dot(view).coerceIn(-1.0, 1.0))
         }
-        return blocking.resolveBlockedDamage(source, damage, angle)
+        return blocking.resolveBlockedDamage(source, damage, angle).orElse(0f)
     }
 
     private fun resistanceReduction(player: LivingEntity, damage: Float): Float {

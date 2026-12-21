@@ -239,7 +239,7 @@ object FreeCameraModule : Module(
         prevYaw = yaw
         prevPitch = pitch
         yaw += deltaX.toFloat()
-        pitch = Mth.clamp(pitch + deltaY.toFloat(), -90.0f, 90.0f)
+        pitch = (pitch + deltaY.toFloat()).coerceIn(-90.0f, 90.0f)
     }
 
     fun getX(tickDelta: Float): Double = Mth.lerp(tickDelta.toDouble(), prevPos.x, pos.x)

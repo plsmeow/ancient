@@ -5,6 +5,7 @@ import meow.ancient.client.extensions.currentScreen
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.extensions.movementForward
 import meow.ancient.client.extensions.movementSideways
+import meow.ancient.client.listener.listeners.InputListener
 import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.module.modules.movement.AutoSprintModule
 import meow.ancient.module.modules.movement.InventoryMoveModule
@@ -55,9 +56,9 @@ object MoveUtil {
         val key = keyMapping.key
         return if (key.type == InputConstants.Type.MOUSE) {
             when (key.value) {
-                InputConstants.MOUSE_BUTTON_LEFT -> mc.mouseHandler.isLeftPressed
-                InputConstants.MOUSE_BUTTON_MIDDLE -> mc.mouseHandler.isMiddlePressed
-                InputConstants.MOUSE_BUTTON_RIGHT -> mc.mouseHandler.isRightPressed
+                InputConstants.MOUSE_BUTTON_LEFT,
+                InputConstants.MOUSE_BUTTON_MIDDLE,
+                InputConstants.MOUSE_BUTTON_RIGHT -> InputListener.isMouseButtonDown(key.value)
                 else -> false
             }
         } else {

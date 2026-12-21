@@ -1,41 +1,23 @@
 package meow.ancient.client.util.render.font
 
-import com.mojang.renderpearl.api.pipeline.RenderPipeline
-import net.minecraft.client.renderer.RenderPipelines
+import meow.ancient.client.util.render.VulkanShapePipelines
+import net.minecraft.client.gui.GuiPipeline
 import net.minecraft.resources.Identifier
 
 object VulkanFontPipelines {
-    val MSDF_FONT_8: RenderPipeline by lazy {
-        val pipeline = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/msdf_font_8"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/font_msdf"))
-            .withShaderDefine("MSDF_RANGE", 8.0f)
-            .build()
-        RenderPipelines.register(pipeline)
-        pipeline
-    }
+    val MSDF_FONT_8: GuiPipeline = msdfPipeline("msdf_font_8", 8f)
+    val MSDF_FONT_G_SANS: GuiPipeline = msdfPipeline("msdf_font_g_sans", 10f)
+    val MSDF_FONT_P_SANS: GuiPipeline = msdfPipeline("msdf_font_p_sans", 32f)
 
-    val MSDF_FONT_G_SANS: RenderPipeline by lazy {
-        val pipeline = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/msdf_font_g_sans"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/font_msdf"))
-            .withShaderDefine("MSDF_RANGE", 10.0f)
-            .build()
-        RenderPipelines.register(pipeline)
-        pipeline
-    }
+    private fun msdfPipeline(name: String, distanceRange: Float): GuiPipeline =
+        GuiPipeline.of {
+            VulkanShapePipelines.guiBuilder(name)
+                .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/font_msdf"))
+                .withShaderDefine("MSDF_RANGE", distanceRange)
+                .build()
+        }
 
-    val MSDF_FONT_P_SANS: RenderPipeline by lazy {
-        val pipeline = RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
-            .withLocation(Identifier.fromNamespaceAndPath("ancient", "pipeline/msdf_font_p_sans"))
-            .withFragmentShader(Identifier.fromNamespaceAndPath("ancient", "core/font_msdf"))
-            .withShaderDefine("MSDF_RANGE", 32.0f)
-            .build()
-        RenderPipelines.register(pipeline)
-        pipeline
-    }
-
-    fun getPipeline(distanceRange: Float): RenderPipeline {
+    fun getPipeline(distanceRange: Float): GuiPipeline {
         return when {
             distanceRange >= 20.0f -> MSDF_FONT_P_SANS
             distanceRange >= 9.0f -> MSDF_FONT_G_SANS
@@ -44,8 +26,8 @@ object VulkanFontPipelines {
     }
 
     fun init() {
-        MSDF_FONT_8
-        MSDF_FONT_G_SANS
-        MSDF_FONT_P_SANS
+        MSDF_FONT_8.pipeline()
+        MSDF_FONT_G_SANS.pipeline()
+        MSDF_FONT_P_SANS.pipeline()
     }
 }
