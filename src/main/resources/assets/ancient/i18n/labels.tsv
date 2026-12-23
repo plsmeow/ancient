@@ -44,6 +44,12 @@ Point Editor	Редактор точек
 Open editor	Редактор
 Edit	Изменить
 Reset	Сброс
+Reset Humanized Settings	Сбросить настройки Humanized
+Humanized Smoothing	Сглаживание Humanized
+Humanized Yaw Sway	Горизонтальное покачивание
+Humanized Pitch Sway	Вертикальное покачивание
+Humanized Sway Frequency	Частота покачивания
+Humanized Sway Range	Угловая зона покачивания
 Body	Тело
 Corners	Углы
 Front · X/Y	Спереди · X/Y

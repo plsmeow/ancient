@@ -14,8 +14,9 @@ object GCDUtil {
         return f * f * f * 8.0f * 0.15f
     }
 
-    fun applyGCD(target: Rotation, previous: Rotation): Rotation {
-        val gcd = getGCD()
+    fun applyGCD(target: Rotation, previous: Rotation): Rotation = applyGCD(target, previous, getGCD())
+
+    internal fun applyGCD(target: Rotation, previous: Rotation, gcd: Float): Rotation {
         if (gcd <= 1e-6f) return target.clamped()
 
         val deltaYaw = Mth.wrapDegrees(target.yaw - previous.yaw)

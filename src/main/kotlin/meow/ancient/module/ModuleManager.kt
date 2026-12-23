@@ -6,7 +6,7 @@ import meow.ancient.module.modules.combat.CrossbowExploitModule
 import meow.ancient.module.modules.combat.BowBombModule
 import meow.ancient.module.modules.combat.AntiBotModule
 import meow.ancient.module.modules.combat.AutoTotemModule
-import meow.ancient.module.modules.movement.AutoLungeModule
+import meow.ancient.module.modules.movement.SpearLungeModule
 import meow.ancient.module.modules.combat.AutoMaceModule
 import meow.ancient.module.modules.combat.BreachSwapModule
 import meow.ancient.module.modules.combat.CriticalsModule
@@ -126,7 +126,7 @@ object ModuleManager : ILoadable {
             TpAuraModule,
             CrystalOptimizerModule,
             AimAssistModule,
-            AutoLungeModule,
+            SpearLungeModule,
             AutoSprintModule,
             BlinkModule,
             ScaffoldModule,

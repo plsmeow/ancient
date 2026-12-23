@@ -12,6 +12,13 @@ internal class HumanizedTurn(
 
     val finished get() = tick >= plan.tickCount
 
+    fun canFollow(ideal: Rotation): Boolean = aim.angleTo(ideal) <= 24f
+
+    fun follow(ideal: Rotation): Rotation {
+        aim = ideal.normalizeTo(aim)
+        return applyOffset(plan.tickOffset(++tick), 1f)
+    }
+
     fun advance(ideal: Rotation): Rotation {
         aim = ideal.normalizeTo(aim)
         if (tick < plan.tickCount) tick++

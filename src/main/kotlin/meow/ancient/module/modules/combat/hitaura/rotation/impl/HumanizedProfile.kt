@@ -2,10 +2,12 @@ package meow.ancient.module.modules.combat.hitaura.rotation.impl
 
 import java.nio.file.Files
 import java.nio.file.Path
+import kotlin.math.abs
 import kotlin.math.hypot
 
 internal class HumanizedProfile private constructor(
-    private val tickStrokes: List<Stroke>
+    private val tickStrokes: List<Stroke>,
+    private val gestures: List<Stroke>
 ) {
     data class Offset(val yaw: Float, val pitch: Float)
     data class Frame(val timeNs: Long, val yaw: Double, val pitch: Double)
@@ -19,7 +21,8 @@ internal class HumanizedProfile private constructor(
         val length: Float,
         val pathRatio: Float,
         val tickEntry: Offset,
-        val tickAligned: Boolean
+        val tickAligned: Boolean,
+        val bend: Float = 0f
     )
 
     class Plan(
@@ -51,8 +54,8 @@ internal class HumanizedProfile private constructor(
         }
     }
 
-    fun tickPlan(yaw: Float, pitch: Float, previous: Offset? = null): Plan {
-        val strokes = tickStrokes
+    fun tickPlan(yaw: Float, pitch: Float, previous: Offset? = null, wholeGesture: Boolean = false): Plan {
+        val strokes = if (wholeGesture) gestures else tickStrokes
         val length = hypot(yaw, pitch)
         var lower = 0
         var upper = strokes.size
@@ -75,7 +78,19 @@ internal class HumanizedProfile private constructor(
                 if (gap * gap > bestError) break
                 val dy = yaw - stroke.yaw
                 val dp = pitch - stroke.pitch
-                var error = (dy * dy + dp * dp) / (sum * sum) * stroke.pathRatio
+                val directionError = (dy * dy + dp * dp) / (sum * sum)
+                var error = directionError * stroke.pathRatio
+                if (wholeGesture) {
+                    val ticks = stroke.end - stroke.start
+                    val excess = (stroke.pathRatio - 1.15f).coerceAtLeast(0f)
+                    error = 0.25f * directionError + 4f * gap * gap + excess * excess
+                    if (length >= 15f) {
+                        val bendError = stroke.bend - if (length < 40f) 0.12f else 0.1f
+                        error += bendError * bendError
+                    }
+                    if (length >= 10f && ticks < 3) error += 0.1f * (3 - ticks)
+                    if (length >= 15f && ticks > 9) error += 0.005f * (ticks - 9)
+                }
                 if (error > bestError) continue
                 val norm = stroke.yaw * stroke.yaw + stroke.pitch * stroke.pitch
                 val real = (yaw * stroke.yaw + pitch * stroke.pitch) / norm
@@ -88,11 +103,12 @@ internal class HumanizedProfile private constructor(
                     val vp = entryPitch - previous.pitch
                     val motion = entryYaw * entryYaw + entryPitch * entryPitch +
                         previous.yaw * previous.yaw + previous.pitch * previous.pitch
-                    error += JOIN_WEIGHT * (vy * vy + vp * vp) / (motion + 0.0001f)
+                    val joinWeight = if (wholeGesture) 0.025f else JOIN_WEIGHT
+                    error += joinWeight * (vy * vy + vp * vp) / (motion + 0.0001f)
                 }
                 val preferAligned = previous == null && stroke.tickAligned != best.tickAligned
                 if (error < bestError || error == bestError &&
-                    (if (preferAligned) stroke.tickAligned else stroke.pathRatio < best.pathRatio)
+                    (if (preferAligned) stroke.tickAligned else !wholeGesture && stroke.pathRatio < best.pathRatio)
                 ) {
                     bestError = error
                     best = stroke
@@ -115,12 +131,14 @@ internal class HumanizedProfile private constructor(
         private const val HEADER = "time_ns,type,mouse_dx,mouse_dy,turn_dx,turn_dy,yaw_before,pitch_before,yaw_after,pitch_after"
 
         fun load(directory: Path, files: Set<Path>): HumanizedProfile {
-            val recent = files.sortedWith(compareByDescending<Path> { Files.getLastModifiedTime(it) }.thenBy { it.fileName })
+            val recent = files.filter { Files.size(it) > HEADER.length + 2L }
+                .sortedWith(compareByDescending<Path> { Files.getLastModifiedTime(it) }.thenBy { it.fileName })
                 .take(MAX_RECORDINGS)
             val strokes = ArrayList<Stroke>()
             val sent = ArrayList<Stroke>()
             val tickTurns = ArrayList<Stroke>()
-            for (file in recent) readFile(file, strokes, sent, tickTurns)
+            val gestures = ArrayList<Stroke>()
+            for (file in recent) readFile(file, strokes, sent, tickTurns, gestures)
             val base = if (strokes.isNotEmpty()) strokes else sent
             require(base.isNotEmpty()) { "В $directory нет пригодных поворотов. Сделай запись через HumanizedRecord." }
             base.sortBy { it.length }
@@ -129,7 +147,9 @@ internal class HumanizedProfile private constructor(
                 tickTurns.isNotEmpty() -> tickTurns
                 else -> base.filter { it.tickAligned }
             }.sortedBy { it.length }
-            return HumanizedProfile(ticks.ifEmpty { base })
+            gestures.sortBy { it.length }
+            val windows = ticks.ifEmpty { base }
+            return HumanizedProfile(windows, gestures.ifEmpty { windows })
         }
 
         private class TurnEvent(val timeNs: Long, val yaw: Double, val pitch: Double)
@@ -138,7 +158,8 @@ internal class HumanizedProfile private constructor(
             file: Path,
             strokes: MutableList<Stroke>,
             sent: MutableList<Stroke>,
-            tickTurns: MutableList<Stroke>
+            tickTurns: MutableList<Stroke>,
+            gestures: MutableList<Stroke>
         ) {
             Files.newBufferedReader(file).use { reader ->
                 if (reader.readLine() != HEADER) return
@@ -181,7 +202,7 @@ internal class HumanizedProfile private constructor(
                     }
                     if (lastTime >= 0L && (time < lastTime || time - lastTime > MAX_FRAME_GAP_NS)) {
                         collectStrokes(frames, strokes)
-                        collectTickStrokes(events, tickTurns)
+                        collectTickStrokes(events, tickTurns, gestures)
                         frames = ArrayList()
                         events = ArrayList()
                         yaw = 0.0
@@ -195,12 +216,12 @@ internal class HumanizedProfile private constructor(
                     frames.add(Frame(time, yaw, pitch))
                 }
                 collectStrokes(frames, strokes)
-                collectTickStrokes(events, tickTurns)
+                collectTickStrokes(events, tickTurns, gestures)
                 collectStrokes(packets, sent)
             }
         }
 
-        private fun collectTickStrokes(events: List<TurnEvent>, strokes: MutableList<Stroke>) {
+        private fun collectTickStrokes(events: List<TurnEvent>, strokes: MutableList<Stroke>, gestures: MutableList<Stroke>) {
             if (events.isEmpty()) return
             val firstTick = events.first().timeNs / TICK_NS
             val lastTick = events.last().timeNs / TICK_NS
@@ -227,6 +248,32 @@ internal class HumanizedProfile private constructor(
                 yaw += dy
                 pitch += dp
                 frames.add(Frame((tick + 1) * TICK_NS, yaw, pitch))
+            }
+            var start = 0
+            while (start < tickTotal) {
+                var end = start + 1
+                var path = hypot(yawStep[start], pitchStep[start])
+                while (end < tickTotal && end - start < 20 &&
+                    yawStep[end] * yawStep[end - 1] + pitchStep[end] * pitchStep[end - 1] > 0.0
+                ) {
+                    path += hypot(yawStep[end], pitchStep[end])
+                    end++
+                }
+                val dy = (frames[end].yaw - frames[start].yaw).toFloat()
+                val dp = (frames[end].pitch - frames[start].pitch).toFloat()
+                val length = hypot(dy, dp)
+                if (length >= 0.05f && path <= length * 1.5) {
+                    val entry = Offset(yawStep[start].toFloat(), pitchStep[start].toFloat())
+                    var peak = 0.0
+                    for (i in start + 1 until end) {
+                        val x = frames[i].yaw - frames[start].yaw
+                        val y = frames[i].pitch - frames[start].pitch
+                        peak = maxOf(peak, abs(dy * y - dp * x))
+                    }
+                    val bend = (peak / (length * length)).toFloat()
+                    gestures.add(Stroke(frames, start + 1, end + 1, dy, dp, length, (path / length).toFloat(), entry, true, bend))
+                }
+                start = end
             }
             val maxTicks = (MAX_DURATION_NS / TICK_NS).toInt().coerceAtLeast(1)
             for (startTick in 0 until tickTotal) {

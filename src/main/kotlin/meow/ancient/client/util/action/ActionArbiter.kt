@@ -16,9 +16,9 @@ data class ActionOwner(val name: String, val group: ActionGroup, val priority: I
             val helper = name in setOf("AutoMace", "BreachSwap", "MaceKill", "TpAura")
             return when {
                 // Item-use binds must work even if an aura has a target or already attacked this tick.
-                name in setOf("ClickPearl", "WindPearl", "ElytraHelper", "Phase", "FtHelper", "HwHelper", "AutoLungeBind") ->
+                name in setOf("ClickPearl", "WindPearl", "ElytraHelper", "Phase", "FtHelper", "HwHelper", "SpearLungeBind") ->
                     ActionOwner(name, ActionGroup.MANUAL, 1000)
-                name == "AutoLunge" -> ActionOwner(name, ActionGroup.COMBAT, 350)
+                name == "SpearLunge" -> ActionOwner(name, ActionGroup.COMBAT, 350)
                 name == "SpearKill" -> ActionOwner(name, ActionGroup.COMBAT, 330)
                 name == "MaceTarget" -> ActionOwner(name, ActionGroup.COMBAT, 310, helper = true)
                 name == "AutoPotion" -> ActionOwner(name, ActionGroup.COMBAT, 950)

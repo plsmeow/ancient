@@ -20,6 +20,7 @@ import java.io.File
 
 object ConfigManager {
     private val gson = GsonBuilder().setPrettyPrinting().create()
+    private val legacyModuleNames = mapOf("Spear Lunge" to "Auto Lunge")
 
     var currentConfig: String = "default"
 
@@ -128,7 +129,9 @@ object ConfigManager {
             }
 
             for (module in ModuleManager.modules) {
-                val modObj = modulesObj.getAsJsonObject(module.name) ?: continue
+                val modObj = modulesObj.getAsJsonObject(module.name)
+                    ?: legacyModuleNames[module.name]?.let { legacy -> modulesObj.getAsJsonObject(legacy) }
+                    ?: continue
 
                 val savedFlightMode = if (module === FlightModule) modObj.getAsJsonObject("settings")?.get("Mode") else null
                 val removedFlightMode = savedFlightMode != null && savedFlightMode.isJsonPrimitive

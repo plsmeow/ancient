@@ -8,20 +8,18 @@ import meow.ancient.module.modules.combat.HitAuraModule.TargetMode
 import meow.ancient.module.modules.combat.HitAuraModule.TargetPriority
 import meow.ancient.module.modules.combat.hitaura.TargetSelector
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
-import meow.ancient.module.setting.TargetSetting
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationUtil
 import net.minecraft.util.Mth
 import net.minecraft.world.entity.LivingEntity
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.sqrt
-import kotlin.random.Random
 
 object AimAssistModule : Module(
     name = "Aim Assist",
     category = COMBAT
 ) {
-    private val modeSetting = mode("Mode", "Simple", listOf("Simple", "Humanize", "Neuro"))
+    private val modeSetting = mode("Mode", "Simple", listOf("Simple", "Neuro"))
     private val mode by modeSetting
 
     private val rangeSetting = number("Range", 4.5, 3.0, 6.0, 0.1, 1)
@@ -35,32 +33,12 @@ object AimAssistModule : Module(
 
     private val targetsSetting = targets("Targets")
 
-    private val windStrengthSetting = number("Wind Strength", 1.5, 0.0, 5.0, 0.1, 1, isVisible = { mode == "Humanize" })
-    private val windStrength by windStrengthSetting
-
-    private val gravityStrengthSetting = number("Gravity", 9.0, 1.0, 20.0, 0.5, 1, isVisible = { mode == "Humanize" })
-    private val gravityStrength by gravityStrengthSetting
-
-    private val targetDistanceSetting = number("Target Distance", 10.0, 5.0, 30.0, 1.0, 1, isVisible = { mode == "Humanize" })
-    private val targetDistance by targetDistanceSetting
-
-    private val jitterAmplitudeSetting = number("Jitter", 0.3, 0.0, 2.0, 0.05, 2, isVisible = { mode == "Humanize" })
-    private val jitterAmplitude by jitterAmplitudeSetting
-
-    private val humanSpeed by number("Human Speed", 1.0, 0.05, 2.0, 0.05, 2, isVisible = { mode == "Humanize" })
-    private val jitterFalloff by number("Jitter Falloff", 1.0, 0.0, 1.0, 0.05, 2,
-        isVisible = { mode == "Humanize" && jitterAmplitude > 0.0 })
-
     private val neuroSpeedSetting = number("Neuro Speed", 0.6, 0.1, 2.0, 0.05, 2, isVisible = { mode == "Neuro" })
     private val neuroSpeed by neuroSpeedSetting
 
     private val targetSelector = TargetSelector()
     private val neuroRotation = NeuroRotation()
 
-    private var windX = 0.0
-    private var windY = 0.0
-    private var velocityX = 0.0
-    private var velocityY = 0.0
     private var tickCounter = 0
 
     @Commando
@@ -90,7 +68,6 @@ object AimAssistModule : Module(
 
         val result = when (mode) {
             "Simple" -> calculateSimple(current, deltaYaw, deltaPitch)
-            "Humanize" -> calculateHumanize(current, deltaYaw, deltaPitch, target)
             "Neuro" -> calculateNeuro(current, ideal, deltaYaw, deltaPitch, totalAngle, target)
             else -> current
         }
@@ -108,49 +85,6 @@ object AimAssistModule : Module(
         )
     }
 
-    private fun calculateHumanize(
-        current: Rotation,
-        deltaYaw: Float,
-        deltaPitch: Float,
-        target: LivingEntity
-    ): Rotation {
-        val dist = sqrt(deltaYaw * deltaYaw + deltaPitch * deltaPitch)
-        if (dist < 0.1f) return current
-
-        windX += (Random.nextDouble(-1.0, 1.0) * windStrength * 0.1 - windX) * 0.1
-        windY += (Random.nextDouble(-1.0, 1.0) * windStrength * 0.1 - windY) * 0.1
-
-        val gravityX = deltaYaw / dist * gravityStrength
-        val gravityY = deltaPitch / dist * gravityStrength
-
-        velocityX += windX + gravityX
-        velocityY += windY + gravityY
-
-        val veloMag = sqrt(velocityX * velocityX + velocityY * velocityY)
-        if (veloMag > targetDistance) {
-            val scale = targetDistance / veloMag
-            velocityX *= scale
-            velocityY *= scale
-        }
-
-        val angle = (dist / 180.0).coerceIn(0.0, 1.0)
-        val step = humanSpeed * 0.12 * (1.0 - 0.92 * angle * angle)
-        val stepX = velocityX * step
-        val stepY = velocityY * step
-
-        val jitter = jitterAmplitude * (1.0 - jitterFalloff * angle * angle * angle)
-        val jitterX = (Random.nextDouble(-1.0, 1.0) * jitter).toFloat()
-        val jitterY = (Random.nextDouble(-1.0, 1.0) * jitter).toFloat()
-
-        velocityX *= 0.92
-        velocityY *= 0.92
-
-        return Rotation(
-            current.yaw + stepX.toFloat() + jitterX,
-            (current.pitch + stepY.toFloat() + jitterY).coerceIn(-90f, 90f)
-        )
-    }
-
     private fun calculateNeuro(
         current: Rotation,
         ideal: Rotation,
@@ -165,16 +99,8 @@ object AimAssistModule : Module(
         )
     }
 
-    private fun resetHumanizeState() {
-        windX = 0.0
-        windY = 0.0
-        velocityX = 0.0
-        velocityY = 0.0
-    }
-
     override fun onDisable() {
         super.onDisable()
-        resetHumanizeState()
         neuroRotation.reset()
         tickCounter = 0
         targetSelector.reset()

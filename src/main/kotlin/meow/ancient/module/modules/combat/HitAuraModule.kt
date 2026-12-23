@@ -17,6 +17,7 @@ import meow.ancient.module.modules.combat.hitaura.*
 import meow.ancient.module.modules.movement.AirStuckModule
 import meow.ancient.module.modules.movement.ElytraMotionModule
 import meow.ancient.module.modules.movement.SpeedModule
+import meow.ancient.module.setting.ActionSetting
 import net.minecraft.network.protocol.game.ClientboundAnimatePacket
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.phys.Vec3
@@ -61,7 +62,8 @@ object HitAuraModule : Module(
         GRIM_1204("Grim 1.20.4"),
         GRIM_FUN("GrimFun"),
         NEURO("Neuro"),
-        HUMANIZED("Humanized");
+        HUMANIZED("Humanized"),
+        HUMANIZE_V2("Humanize V2");
 
         companion object {
             val names: List<String> = entries.map { it.displayName }
@@ -233,6 +235,70 @@ object HitAuraModule : Module(
         precision = 0,
         isVisible = { rotationMode == RotationMode.NEURO && neuroSnap }
     )
+    private val humanizedSmoothingSetting = number(
+        name = "Humanized Smoothing",
+        value = 0.6,
+        min = 0.05,
+        max = 1.0,
+        step = 0.05,
+        precision = 2,
+        isVisible = { rotationMode == RotationMode.HUMANIZED }
+    )
+    val humanizedSmoothing by humanizedSmoothingSetting
+    private val humanizedYawSwaySetting = number(
+        name = "Humanized Yaw Sway",
+        value = 1.0,
+        min = 0.0,
+        max = 5.0,
+        step = 0.05,
+        precision = 2,
+        unit = "°",
+        isVisible = { rotationMode == RotationMode.HUMANIZED }
+    )
+    val humanizedYawSway by humanizedYawSwaySetting
+    private val humanizedPitchSwaySetting = number(
+        name = "Humanized Pitch Sway",
+        value = 0.22,
+        min = 0.0,
+        max = 2.0,
+        step = 0.01,
+        precision = 2,
+        unit = "°",
+        isVisible = { rotationMode == RotationMode.HUMANIZED }
+    )
+    val humanizedPitchSway by humanizedPitchSwaySetting
+    private val humanizedSwayFrequencySetting = number(
+        name = "Humanized Sway Frequency",
+        value = 1.0,
+        min = 0.1,
+        max = 3.0,
+        step = 0.05,
+        precision = 2,
+        isVisible = { rotationMode == RotationMode.HUMANIZED }
+    )
+    val humanizedSwayFrequency by humanizedSwayFrequencySetting
+    private val humanizedSwayRangeSetting = number(
+        name = "Humanized Sway Range",
+        value = 6.0,
+        min = 0.5,
+        max = 30.0,
+        step = 0.5,
+        precision = 1,
+        unit = "°",
+        isVisible = { rotationMode == RotationMode.HUMANIZED }
+    )
+    val humanizedSwayRange by humanizedSwayRangeSetting
+
+    init {
+        register(ActionSetting("Reset Humanized Settings", action = {
+            humanizedSmoothingSetting.reset()
+            humanizedYawSwaySetting.reset()
+            humanizedPitchSwaySetting.reset()
+            humanizedSwayFrequencySetting.reset()
+            humanizedSwayRangeSetting.reset()
+        }, isVisible = { rotationMode == RotationMode.HUMANIZED }))
+    }
+
     val aimPoint by enum(
         name = "Aim Point",
         defaultValue = AimPointMode.MULTIPOINT,
@@ -248,7 +314,8 @@ object HitAuraModule : Module(
         unit = "°",
         isVisible = {
             rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 &&
-                rotationMode != RotationMode.NEURO && rotationMode != RotationMode.HUMANIZED
+                rotationMode != RotationMode.NEURO && rotationMode != RotationMode.HUMANIZED &&
+                rotationMode != RotationMode.HUMANIZE_V2
         }
     )
     val gcdFix by boolean(
@@ -421,7 +488,7 @@ object HitAuraModule : Module(
             val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
 
             val rotMode = rotationMode
-            if (rotMode == RotationMode.HUMANIZED && !rotationProcessor.prepareHumanized()) {
+            if (!rotationProcessor.prepareHumanized(rotMode)) {
                 attackExecutor.cancelPreparation()
                 targetSelector.reset()
                 sprintResetProcessor.reset()
