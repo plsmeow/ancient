@@ -38,6 +38,7 @@ class AuraRotationProcessor {
     private val targetMotion = AuraMotionPrediction()
     private val humanized = HumanizedRotation()
     private val humanizeV2 = HumanizedRotation(wholeGesture = true)
+    private val slothTest = SlothTestRotation()
 
     private val strategies: Map<RotationMode, RotationStrategy> = mapOf(
         RotationMode.VANILLA to VanillaRotation(),
@@ -50,7 +51,8 @@ class AuraRotationProcessor {
         RotationMode.GRIM_FUN to GrimFunRotation(),
         RotationMode.NEURO to NeuroRotation(),
         RotationMode.HUMANIZED to humanized,
-        RotationMode.HUMANIZE_V2 to humanizeV2
+        RotationMode.HUMANIZE_V2 to humanizeV2,
+        RotationMode.SLOTH_TEST to slothTest
     )
 
     fun getStrategy(mode: RotationMode): RotationStrategy {
@@ -72,6 +74,7 @@ class AuraRotationProcessor {
     private fun clearGestures() {
         humanized.clearGesture()
         humanizeV2.clearGesture()
+        slothTest.reset()
     }
 
     private fun clearLazyPoint() {
@@ -143,7 +146,8 @@ class AuraRotationProcessor {
         shouldSnapNow: Boolean,
         clientLook: Boolean,
         overrideAimPoint: Vec3? = null,
-        visibilityRange: Double = HitAuraModule.attackRange + HitAuraModule.aimRange
+        visibilityRange: Double = HitAuraModule.attackRange + HitAuraModule.aimRange,
+        ticksToAttack: Int = Int.MAX_VALUE
     ): Rotation {
         val player = mc.player ?: return RotationManager.getServerRotation()
         val active = aimSession
@@ -180,9 +184,10 @@ class AuraRotationProcessor {
         fun resolvePoint(preferred: Vec3): Vec3? =
             if (checkWalls) RayTraceUtil.findVisiblePoint(target, range, preferred) else preferred
         fun apply(rotation: Rotation): Rotation {
+            val quantize = gcdEnabled && strategy !== slothTest
             if (clientLook) {
                 if (RotationManager.rotationOwner == HitAuraModule.name) RotationManager.resetImmediate()
-                setCamera(player, rotation, gcdEnabled)
+                setCamera(player, rotation, quantize)
                 return Rotation(player.yRot, player.xRot)
             }
             val session = aimSession ?: AimSession(player, rotationMode).also { aimSession = it }
@@ -191,7 +196,7 @@ class AuraRotationProcessor {
             session.gcd = gcdEnabled
             session.moveFix = moveFixMode
             session.speed = rotationSpeed
-            RotationManager.setRotation(rotation, moveFixMode, gcdEnabled, strategy.keepTicks, rotationSpeed.coerceAtLeast(40f))
+            RotationManager.setRotation(rotation, moveFixMode, quantize, strategy.keepTicks, rotationSpeed.coerceAtLeast(40f))
             return RotationManager.getServerRotation()
         }
 
@@ -223,7 +228,8 @@ class AuraRotationProcessor {
             lazyTarget = target
             val eyes = lazyEyes
             val box = target.boundingBox
-            lazyOnTarget = RayTraceUtil.isLookingAtEntity(target, currentRot, lazyRange, throughWalls = !checkWalls, eyes = eyes) &&
+            lazyOnTarget = strategy !== slothTest &&
+                RayTraceUtil.isLookingAtEntity(target, currentRot, lazyRange, throughWalls = !checkWalls, eyes = eyes) &&
                 approach?.canHold(currentRot) != false
             val tolerance = if (gcdEnabled) maxOf(1f, GCDUtil.getGCD()) else 1f
             lazyPoint.select(eyes, box, currentRot, lazyOnTarget, tolerance, keepMovingPoint = strategy === humanizeV2) { point ->
@@ -266,11 +272,13 @@ class AuraRotationProcessor {
             return currentRot
         }
         val idealRotation = RotationUtil.getRotationToVec(aimPoint, aimEyes).normalizeTo(currentRot)
+        if (strategy === slothTest) {
+            return apply(slothTest.calculateRotation(currentRot, idealRotation, target, ticksToAttack, gcdEnabled))
+        }
 
         val dYaw = Mth.wrapDegrees(idealRotation.yaw - currentRot.yaw)
         val dPitch = idealRotation.pitch - currentRot.pitch
         val totalAngle = hypot(dYaw, dPitch)
-
         if (strategy !is Grim1204Rotation && strategy !is HumanizedRotation && totalAngle <= 0.01f) {
             return apply(currentRot)
         }

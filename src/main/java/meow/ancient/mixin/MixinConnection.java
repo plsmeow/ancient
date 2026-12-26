@@ -8,13 +8,17 @@ import meow.ancient.network.SilentPacketQueue;
 import meow.ancient.event.events.PacketReceiveEvent;
 import meow.ancient.event.events.PacketSendEvent;
 import meow.ancient.event.events.PacketSentEvent;
+import io.netty.channel.Channel;
 import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -22,8 +26,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Connection.class)
 public class MixinConnection {
+    @Shadow
+    private Channel channel;
+    @Unique
+    private boolean ancient$sentPositionThisTick;
     @Unique
     private int lastServerSlot = -1;
+
+    @Inject(method = "doSendPacket", at = @At("HEAD"))
+    private void ancient$separatePositions(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
+        if (packet instanceof ServerboundClientTickEndPacket) {
+            ancient$sentPositionThisTick = false;
+        } else if (packet instanceof ServerboundMovePlayerPacket move && move.hasPosition()) {
+            if (ancient$sentPositionThisTick) {
+                channel.write(ServerboundClientTickEndPacket.INSTANCE);
+            }
+            ancient$sentPositionThisTick = true;
+        }
+    }
     @Inject(
         method = "send(Lnet/minecraft/network/protocol/Packet;Lio/netty/channel/ChannelFutureListener;Z)V",
         at = @At("HEAD"),

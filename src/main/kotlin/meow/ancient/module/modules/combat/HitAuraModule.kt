@@ -14,6 +14,7 @@ import meow.ancient.event.events.PacketSentEvent
 import net.minecraft.client.player.LocalPlayer
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.hitaura.*
+import meow.ancient.module.modules.combat.hitaura.rotation.impl.SlothTestRotation
 import meow.ancient.module.modules.movement.AirStuckModule
 import meow.ancient.module.modules.movement.ElytraMotionModule
 import meow.ancient.module.modules.movement.SpeedModule
@@ -63,7 +64,8 @@ object HitAuraModule : Module(
         GRIM_FUN("GrimFun"),
         NEURO("Neuro"),
         HUMANIZED("Humanized"),
-        HUMANIZE_V2("Humanize V2");
+        HUMANIZE_V2("Humanize V2"),
+        SLOTH_TEST("SlothTest");
 
         companion object {
             val names: List<String> = entries.map { it.displayName }
@@ -315,7 +317,7 @@ object HitAuraModule : Module(
         isVisible = {
             rotationMode != RotationMode.SNAP && rotationMode != RotationMode.GRIM_1204 &&
                 rotationMode != RotationMode.NEURO && rotationMode != RotationMode.HUMANIZED &&
-                rotationMode != RotationMode.HUMANIZE_V2
+                rotationMode != RotationMode.HUMANIZE_V2 && rotationMode != RotationMode.SLOTH_TEST
         }
     )
     val gcdFix by boolean(
@@ -575,7 +577,11 @@ object HitAuraModule : Module(
                 shouldSnapNow = rotationWindow,
                 clientLook = clientLook && rotMode != RotationMode.GRIM_1204,
                 overrideAimPoint = prediction?.point,
-                visibilityRange = effectiveAimRange
+                visibilityRange = effectiveAimRange,
+                ticksToAttack = if (rotMode == RotationMode.SLOTH_TEST && weaponPrepared)
+                    attackExecutor.ticksToAttack(target, maxReach, cMode, cps, cpsRandomization, cpsSpread,
+                        SlothTestRotation.BRAKE_TICKS)
+                else Int.MAX_VALUE
             )
             if (!mayStrike) {
                 sprintResetProcessor.cancelPreparation()

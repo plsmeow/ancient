@@ -18,6 +18,7 @@ import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.combat.TpAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.Grim1204Rotation
+import meow.ancient.module.modules.combat.hitaura.rotation.impl.SlothTestRotation
 import meow.ancient.module.modules.combat.HitAuraModule.ClickMode
 import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
 import meow.ancient.module.modules.movement.AirStuckModule
@@ -191,6 +192,15 @@ class AttackExecutor(
         cps: Double, randomizeCps: Boolean, cpsSpread: Double): Boolean = canReach(target, attackRange)
         && clickReady(target, clickMode, cps, randomizeCps, cpsSpread, 1)
 
+    fun ticksToAttack(target: LivingEntity, range: Double, mode: ClickMode, cps: Double,
+        randomize: Boolean, spread: Double, horizon: Int): Int {
+        if (!canReach(target, range)) return Int.MAX_VALUE
+        for (ticks in 0..horizon) {
+            if (clickReady(target, mode, cps, randomize, spread, ticks)) return ticks
+        }
+        return Int.MAX_VALUE
+    }
+
     /** Every helper uses this same slot decision, including axe priority over a mace. */
     fun prepareWeapon(target: LivingEntity): Boolean {
         if (AutoMaceModule.shieldStep(target) == AutoMaceModule.ShieldStep.WAITING) return wait(WaitReason.COOLDOWN)
@@ -201,6 +211,8 @@ class AttackExecutor(
     }
 
     fun prepareAttack(target: LivingEntity, range: Double): Boolean {
+        val strategy = rotationProcessor.getStrategy(HitAuraModule.rotationMode)
+        if (strategy is SlothTestRotation && !strategy.isReadyToAttack(target)) return wait(WaitReason.ROTATION)
         if (!canReach(target, range) || !prepareWeapon(target)) return false
         macePreparation = if (isBreakingShield(target)) AutoMaceModule.AttackPreparation.NONE else AutoMaceModule.beforeAttack()
         return macePreparation != AutoMaceModule.AttackPreparation.WAITING || wait(WaitReason.SLOT)

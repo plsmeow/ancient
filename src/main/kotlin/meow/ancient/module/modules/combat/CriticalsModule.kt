@@ -5,15 +5,17 @@ import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.combat.ServerCritState
 import meow.ancient.client.util.movement.MoveUtil
+import meow.ancient.event.events.PlayerTickEndEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.movement.AirStuckModule
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
-import net.minecraft.client.player.LocalPlayer
+import sweetie.evaware.flora.api.Commando
 
 object CriticalsModule : Module(
     name = "Criticals",
@@ -25,7 +27,23 @@ object CriticalsModule : Module(
     private var sprintPlayer: LocalPlayer? = null
     private var restoreSprint = false
 
+    @Commando
+    fun onTickEnd(event: PlayerTickEndEvent) {
+        if (!isEnabled() || mode != "Grim") return
+        val player = mc.player ?: return
+        if (HitAuraModule.currentTarget != null && player.hasEffect(MobEffects.SLOW_FALLING) && !player.onGround()) {
+            player.fallDistance = 0.001
+        }
+    }
+
+    fun isSlowFallCrit(): Boolean {
+        if (!isEnabled() || mode != "Grim") return false
+        val player = mc.player ?: return false
+        return player.hasEffect(MobEffects.SLOW_FALLING) && !player.onGround() && player.deltaMovement.y < 0.0
+    }
+
     fun canPrepareCrit(): Boolean {
+        if (mode == "Grim") return isSlowFallCrit()
         if (!isEnabled() || !inGame || AirStuckModule.isEnabled()) return false
         val player = mc.player ?: return false
         if (!player.isAlive || player.isPassenger || player.abilities.flying || player.isFallFlying
@@ -34,8 +52,6 @@ object CriticalsModule : Module(
         val inWeb = MoveUtil.isInWeb()
         val slowFalling = player.hasEffect(MobEffects.SLOW_FALLING)
         return when (mode) {
-            "Grim" -> (player.onGround() && !slowFalling && !inWeb) || inWeb
-                || (slowFalling && !player.onGround() && player.deltaMovement.y < 0.0)
             "Packet", "UpdatedNCP", "Strict" -> player.onGround() && !slowFalling && !inWeb
             else -> false
         }
@@ -51,10 +67,9 @@ object CriticalsModule : Module(
             MaceKillModule.prepareAttack(target)
             return
         }
-        if (!canPrepareCrit()) return
+        if (mode == "Grim" || !canPrepareCrit()) return
         stopSprint(player)
         val offsets = when (mode) {
-            "Grim" -> doubleArrayOf(0.0625, 0.0)
             "Packet" -> doubleArrayOf(0.0625, 0.0)
             "UpdatedNCP" -> doubleArrayOf(0.11, 0.110001, 0.0)
             "Strict" -> doubleArrayOf(0.0625, 0.0, 0.0001, 0.0)
