@@ -3,8 +3,10 @@ package meow.ancient.module.modules.combat.hitaura
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.combat.CritTimings
 import meow.ancient.client.util.combat.ServerCritState
+import meow.ancient.module.modules.combat.CriticalsModule
 import meow.ancient.module.modules.combat.HitAuraModule.SprintResetMode
 import net.minecraft.client.player.LocalPlayer
+import net.minecraft.world.entity.LivingEntity
 
 class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
     fun reset() {}
@@ -13,17 +15,22 @@ class CriticalProcessor(private val thunderHackTiming: Boolean = false) {
         onlyCrits: Boolean,
         smartCrits: Boolean,
         sprintResetMode: SprintResetMode = SprintResetMode.OFF,
-        smashReady: Boolean = false
+        smashReady: Boolean = false,
+        target: LivingEntity? = null
     ): Boolean {
-        // A mace smash uses fall distance, rather than normal melee crit/cooldown conditions.
-        if (smashReady || !onlyCrits) return true
+        if (smashReady || !onlyCrits || target != null && CriticalsModule.canPrepareAttack(target)) return true
         val player = mc.player ?: return false
         if (!requiresCritical(player, onlyCrits, smartCrits, smashReady)) return true
         return CritTimings.critNow(player, sprintResetMode != SprintResetMode.OFF)
     }
 
-    fun shouldPrepareAttack(onlyCrits: Boolean, smartCrits: Boolean, smashReady: Boolean = false): Boolean {
-        if (smashReady || !onlyCrits) return true
+    fun shouldPrepareAttack(
+        onlyCrits: Boolean,
+        smartCrits: Boolean,
+        smashReady: Boolean = false,
+        target: LivingEntity? = null
+    ): Boolean {
+        if (smashReady || !onlyCrits || target != null && CriticalsModule.canPrepareAttack(target)) return true
         val player = mc.player ?: return false
         if (!requiresCritical(player, onlyCrits, smartCrits, smashReady)) return true
         return ThunderHackTiming.canPrepareCrit(player.onGround(), isJumping(player))

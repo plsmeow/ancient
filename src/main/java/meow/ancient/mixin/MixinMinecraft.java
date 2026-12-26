@@ -6,6 +6,7 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.Slice;
 import meow.ancient.event.EventManager;
 import meow.ancient.event.events.ClientDisconnectEvent;
+import meow.ancient.module.modules.player.AirPlaceModule;
 import meow.ancient.module.modules.render.HideModule;
 import meow.ancient.module.modules.render.FreeCameraModule;
 import net.minecraft.client.player.LocalPlayer;
@@ -32,6 +33,14 @@ public abstract class MixinMinecraft {
     private boolean ancient$manualAttackWhileUsing(boolean clicked) {
         if (clicked && MultiActionsModule.INSTANCE.allowClick()) ancient$startAttack();
         return clicked;
+    }
+
+    @ModifyExpressionValue(
+        method = "startUseItem",
+        at = @At(value = "INVOKE", target = "Lnet/minecraft/world/phys/HitResult;getType()Lnet/minecraft/world/phys/HitResult$Type;")
+    )
+    private HitResult.Type ancient$airPlaceOnMiss(HitResult.Type type) {
+        return AirPlaceModule.INSTANCE.shouldConvertMiss(type) ? HitResult.Type.BLOCK : type;
     }
 
     @ModifyExpressionValue(method = "continueAttack", at = @At(value = "INVOKE",

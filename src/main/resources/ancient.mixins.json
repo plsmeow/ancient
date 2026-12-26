@@ -8,6 +8,7 @@
     "client": [
         "MixinMinecraft",
         "ServerboundMovePlayerPacketAccessor",
+        "TrackedWaypointPositionAccessor",
         "MixinLocalPlayer",
         "MixinMultiPlayerGameMode",
         "MixinUseOnContext",

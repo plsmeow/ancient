@@ -12,8 +12,8 @@ import meow.ancient.client.util.rotation.GCDUtil
 import meow.ancient.network.SilentPacketQueue
 import meow.ancient.module.modules.combat.AutoMaceModule
 import meow.ancient.module.modules.combat.BreachSwapModule
+import meow.ancient.module.modules.combat.CriticalsModule
 import meow.ancient.module.modules.combat.HitAuraModule
-import meow.ancient.module.modules.combat.MaceKillModule
 import meow.ancient.module.modules.combat.MaceTargetModule
 import meow.ancient.module.modules.combat.TpAuraModule
 import meow.ancient.module.modules.combat.hitaura.rotation.impl.NeuroRotation
@@ -179,8 +179,8 @@ class AttackExecutor(
             || !clickReady(target, clickMode, cps, randomizeCps, cpsSpread, ticksAhead)) return false
         if (!isBreakingShield(target)) {
             val smash = smashReady(target)
-            val critical = if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash)
-                else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintResetMode, smash)
+            val critical = if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash, target)
+                else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintResetMode, smash, target)
             if (!critical) return wait(WaitReason.CRIT)
         }
         waitReason = WaitReason.READY
@@ -245,11 +245,11 @@ class AttackExecutor(
             if (mc.player !== player || mc.level !== level || level.getEntity(target.id) !== target || !target.isAlive)
                 return wait(WaitReason.CONTEXT)
             if (!breakingShield) {
-                if (MaceKillModule.isEnabled()) MaceKillModule.doCrit()
                 if (!sprintResetProcessor.preAttack(sprintResetMode)) return wait(WaitReason.CRIT)
-                // Recheck after equipment, teleport and sprint packets; a prediction is never authorization to hit.
-                if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF, smashReady(target)))
-                    return wait(WaitReason.CRIT)
+                CriticalsModule.prepareAttack(target)
+                if (!criticalProcessor.isReadyForAttack(
+                        onlyCrits, smartCrits, SprintResetMode.OFF, smashReady(target), target
+                    )) return wait(WaitReason.CRIT)
             }
             if (!serverRange(target, attackRange)) return wait(WaitReason.RANGE)
             if (grim != null && !AirStuckModule.disablesRayTrace) {
@@ -285,6 +285,7 @@ class AttackExecutor(
             waitReason = WaitReason.ATTACK
             return true
         } finally {
+            CriticalsModule.finishAttack()
             try {
                 val restore = restoreRotation
                 if (restore != null && sentRotation != restore && mc.player === player && mc.level === level

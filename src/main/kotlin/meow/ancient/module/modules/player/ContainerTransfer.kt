@@ -16,13 +16,13 @@ import net.minecraft.world.inventory.ShulkerBoxMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 
-internal fun AbstractContainerScreen<*>.storagePlayer(): LocalPlayer? {
+internal fun AbstractContainerScreen<*>.storagePlayer(allowLeftDrag: Boolean = false): LocalPlayer? {
     val player = mc.player ?: return null
     val menu = menu
     if (menu !is ChestMenu && menu !is ShulkerBoxMenu && menu !is HopperMenu && menu !is DispenserMenu) return null
     if (mc.gui.screen() !== this || player.containerMenu !== menu || !mc.isWindowActive || mc.gameMode == null) return null
     if (!player.isAlive || player.isSpectator || !player.connection.connection.isConnected || InventoryAutomation.busy()) return null
-    if (!menu.carried.isEmpty || InputListener.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT) ||
+    if (!menu.carried.isEmpty || (!allowLeftDrag && InputListener.isMouseButtonDown(InputConstants.MOUSE_BUTTON_LEFT)) ||
         InputListener.isMouseButtonDown(InputConstants.MOUSE_BUTTON_RIGHT)) return null
     return player
 }

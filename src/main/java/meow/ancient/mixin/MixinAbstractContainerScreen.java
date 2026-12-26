@@ -31,7 +31,6 @@ public abstract class MixinAbstractContainerScreen {
     @Inject(method = "removed", at = @At("HEAD"))
     private void ancient$resetTransfers(CallbackInfo ci) {
         ChestStealerModule.INSTANCE.resetContainer();
-        ItemScrollerModule.INSTANCE.resetGesture();
     }
 
     @Inject(method = "onClose", at = @At("HEAD"), cancellable = true)

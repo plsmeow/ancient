@@ -36,7 +36,7 @@ object SpeedModule : Module(
     val mode by mode(
         name = "Mode",
         value = "Contact",
-        modes = listOf("Contact", "Vulcan", "Vanilla", "MetaHVH")
+        modes = listOf("Contact", "Vulcan", "Vanilla", "NCP")
     )
 
     val boost by number("Boost", 8.0, 1.0, 20.0, 0.1, 1, isVisible = { mode == "Contact" })
@@ -61,9 +61,13 @@ object SpeedModule : Module(
     val attackDistance by number("Attack Dist", 4.0, 1.0, 6.0, 0.1, 1, unit = "b", isVisible = { mode == "Vanilla" && targetMode == "Default" && leave })
     val circleRadius by number("Circle Radius", 3.0, 1.0, 6.0, 0.1, 1, unit = "b", isVisible = { mode == "Vanilla" && targetMode == "Circle" })
 
-    val metaHvhSpeed by number("Base Speed", 0.36, 0.1, 1.0, 0.01, 2, isVisible = { mode == "MetaHVH" })
-    val metaHvhTarget by boolean("HvH Target", false, isVisible = { mode == "MetaHVH" })
-    val metaHvhPredictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { mode == "MetaHVH" && metaHvhTarget })
+    val ncpSpeed by number("Base Speed", 0.36, 0.1, 1.0, 0.01, 2, isVisible = { mode == "NCP" })
+    val ncpSpeed1 by number("Speed I", 0.36, 0.1, 1.0, 0.01, 2, isVisible = { mode == "NCP" })
+    val ncpSpeed2 by number("Speed II", 0.42, 0.1, 1.0, 0.01, 2, isVisible = { mode == "NCP" })
+    val ncpSpeed3 by number("Speed III", 0.47, 0.1, 1.0, 0.01, 2, isVisible = { mode == "NCP" })
+    val ncpSpeed4 by number("Speed IV", 0.53, 0.1, 1.0, 0.01, 2, isVisible = { mode == "NCP" })
+    val ncpTarget by boolean("HvH Target", false, isVisible = { mode == "NCP" })
+    val ncpPredictStrength by number("Predict", 4.0, 0.5, 20.0, 0.1, 1, isVisible = { mode == "NCP" && ncpTarget })
 
     private const val VANILLA_DEFAULT_SPEED = 0.2873
     private const val HVH_TARGET_ZONE = 0.6
@@ -81,7 +85,7 @@ object SpeedModule : Module(
     private val extrapolator = EntityExtrapolation()
 
     fun targetSearchRange(): Double =
-        if (isEnabled() && ((mode == "Vanilla" && targetMode != "Off") || (mode == "MetaHVH" && metaHvhTarget))) {
+        if (isEnabled() && ((mode == "Vanilla" && targetMode != "Off") || (mode == "NCP" && ncpTarget))) {
             Double.POSITIVE_INFINITY
         } else {
             0.0
@@ -145,7 +149,7 @@ object SpeedModule : Module(
         when (mode) {
             "Vulcan" -> handleVulcan()
             "Vanilla" -> handleVanilla()
-            "MetaHVH" -> handleMetaHvh()
+            "NCP" -> handleNcp()
             else -> handleContact()
         }
     }
@@ -317,25 +321,18 @@ object SpeedModule : Module(
     }
 
 
-    private fun handleMetaHvh() {
+    private fun handleNcp() {
         val player = mc.player ?: return
-        val base = metaHvhSpeed.toFloat()
-        val offhandName = player.offhandItem.hoverName.string
 
-        var applied = 0.0f
+        var applied = ncpSpeed.toFloat() * 0.68f
         val speedEffect = player.getEffect(MobEffects.SPEED)
         if (speedEffect != null) {
-            val amplifier = speedEffect.amplifier
-            if (amplifier == 1) {
-                applied = base * 1.155f
-                if (offhandName.contains("Ломтик Дыни")) {
-                    applied = 0.41755f
-                }
-            } else if (amplifier == 0) {
-                applied = base
+            applied = when (speedEffect.amplifier.coerceIn(0, 3)) {
+                0 -> ncpSpeed1.toFloat()
+                1 -> ncpSpeed2.toFloat()
+                2 -> ncpSpeed3.toFloat()
+                else -> ncpSpeed4.toFloat()
             }
-        } else {
-            applied = base * 0.68f
         }
 
         if (player.hasEffect(MobEffects.SLOWNESS)) {
@@ -346,7 +343,7 @@ object SpeedModule : Module(
             applied *= 1.435f
         }
 
-        if (metaHvhTarget) {
+        if (ncpTarget) {
             val target = HitAuraModule.currentTarget
             if (HitAuraModule.isEnabled() && target != null) {
                 if (lastHvhTarget != null && lastHvhTarget !== target) {
@@ -354,7 +351,7 @@ object SpeedModule : Module(
                 }
                 lastHvhTarget = target
 
-                val targetPos = HvhTargetPredict.predict(target, metaHvhPredictStrength)
+                val targetPos = HvhTargetPredict.predict(target, ncpPredictStrength)
                 val dx = targetPos.x - player.x
                 val dz = targetPos.z - player.z
                 val distToPoint = sqrt(dx * dx + dz * dz)

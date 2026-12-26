@@ -57,9 +57,11 @@ import meow.ancient.module.modules.other.StrongholdFinderModule
 import meow.ancient.module.modules.other.AutoReconnectModule
 import meow.ancient.module.modules.other.BetterChatModule
 import meow.ancient.module.modules.other.DeathPositionModule
+import meow.ancient.module.modules.other.CompassFinderModule
 import meow.ancient.module.modules.player.AutoFishModule
 import meow.ancient.module.modules.player.ChestStealerModule
 import meow.ancient.module.modules.player.FastPlaceModule
+import meow.ancient.module.modules.player.AirPlaceModule
 import meow.ancient.module.modules.player.ItemScrollerModule
 import meow.ancient.module.modules.render.TrailsModule
 import meow.ancient.module.modules.render.WaypointsModule
@@ -152,6 +154,7 @@ object ModuleManager : ILoadable {
             AutoFishModule,
             ChestStealerModule,
             FastPlaceModule,
+            AirPlaceModule,
             ItemScrollerModule,
             MultiActionsModule,
             NoDelayModule,
@@ -176,6 +179,7 @@ object ModuleManager : ILoadable {
             AutoReconnectModule,
             BetterChatModule,
             DeathPositionModule,
+            CompassFinderModule,
             meow.ancient.module.modules.other.NotifierModule,
             ClickGuiModule,
             HudModule,

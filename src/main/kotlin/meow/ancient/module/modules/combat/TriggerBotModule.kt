@@ -143,8 +143,10 @@ object TriggerBotModule : Module(
         if (!smash && BreachSwapModule.isActive() && !BreachSwapModule.isVirtualCooldownReady(ticksAhead)) return false
         if (!AutoMaceModule.isForceReady(target, ticksAhead)
             && !clickerProcessor.isReadyToClick(clickMode, cps, cpsRandomization, cpsSpread, ticksAhead > 0)) return false
-        return if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash)
-            else criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.fromName(AnticheatManager.sprintReset), smash)
+        return if (ticksAhead > 0) criticalProcessor.shouldPrepareAttack(onlyCrits, smartCrits, smash, target)
+            else criticalProcessor.isReadyForAttack(
+                onlyCrits, smartCrits, SprintResetMode.fromName(AnticheatManager.sprintReset), smash, target
+            )
     }
 
     @Commando
@@ -237,10 +239,8 @@ object TriggerBotModule : Module(
                 || level.getEntity(target.id) !== target || selectTarget(player, level) !== target) return
             if (!useAxe) {
                 val smash = preparation == AutoMaceModule.AttackPreparation.READY
-                if (!criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, sprintMode, smash)) return
-                if (MaceKillModule.isEnabled()) MaceKillModule.doCrit()
                 if (!sprintResetProcessor.preAttack(sprintMode)
-                    || !criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF, smash)) return
+                    || !criticalProcessor.isReadyForAttack(onlyCrits, smartCrits, SprintResetMode.OFF, smash, target)) return
             }
             if (!canUseContext(player, level) || mc.gameMode !== gameMode || level.getEntity(target.id) !== target) return
             executed = SilentSwapUtil.withServerSelection {
