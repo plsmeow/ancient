@@ -2,12 +2,13 @@ package meow.ancient.module.modules.render
 
 import meow.ancient.client.extensions.RENDER
 import meow.ancient.module.Module
+import meow.ancient.client.util.render.SkyShaderRenderer
 
 object SkyShadersModule : Module(
     name = "Sky Shaders",
     category = RENDER
 ) {
-    private val styles = listOf("Rainbow", "Rose", "Aurora", "Nebula")
+    private val styles = SkyShaderRenderer.styles
     private val style by mode("Style", styles.first(), styles)
     val styleIndex get() = styles.indexOf(style)
     val speed by number("Speed", 1.0, 0.0, 3.0, 0.1, 1)

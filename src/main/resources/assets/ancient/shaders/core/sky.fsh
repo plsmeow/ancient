@@ -73,6 +73,56 @@ vec3 nebula(vec3 p, float t) {
     return color + vec3(0.68, 0.17, 0.28) * smoothstep(0.82, 1.48, clouds);
 }
 
+vec3 sunset(vec3 dir, vec3 p, float t) {
+    float y = dir.y - 0.12;
+    vec3 c = mix(vec3(1.0, 0.36, 0.16), vec3(0.12, 0.045, 0.32), smoothstep(0.0, 0.52, abs(y)));
+    float cloud = waves(p * vec3(1.2, 6.0, 1.2), t * 0.4);
+    c += vec3(0.28, 0.09, 0.16) * smoothstep(0.25, 1.0, sin(cloud * 2.0));
+    float sun = length(dir - normalize(vec3(-0.38, 0.31, 1.0)));
+    return c + vec3(1.0, 0.7, 0.25) * (1.0 - smoothstep(0.087, 0.09, sun) + exp(-6.0 * sun));
+}
+
+vec3 prism(vec3 p, float t) {
+    vec3 q = abs(fract(p * 1.4 + 0.22 * sin(t + p.zxy * 2.0)) - 0.5);
+    float facet = max(max(q.x, q.y), q.z);
+    vec3 tint = 0.55 + 0.45 * cos(vec3(0.0, 2.1, 4.2) + p.y * 3.0 + t + facet * 5.0);
+    return vec3(0.07, 0.05, 0.18) + tint * (facet + 0.7 * exp(-70.0 * (0.5 - facet)));
+}
+
+vec3 eclipse(vec3 dir, float t) {
+    vec3 delta = dir - normalize(vec3(0.41, 0.39, 1.0));
+    float r = length(delta);
+    float edge = r - 0.19 / Scale;
+    float rays = 0.8 + 0.2 * sin(waves(delta * 18.0, t) * 3.0);
+    vec3 glow = vec3(0.55, 0.26, 0.98) * rays * exp(-8.0 * abs(edge));
+    glow += vec3(1.0, 0.84, 0.68) * exp(-125.0 * abs(edge));
+    return vec3(0.018, 0.012, 0.06) + (glow + stars(dir)) * smoothstep(-0.005, 0.0, edge);
+}
+
+vec3 ocean(vec3 p, float t) {
+    vec3 q = p * 3.5;
+    for (int i = 0; i < 3; ++i) q += 0.65 * sin(q.yzx + t) + 0.45 * cos(q.zxy - t);
+    float caustic = abs(sin(q.x) + sin(q.y) + sin(q.z));
+    return vec3(0.015, 0.08, 0.21) + vec3(0.03, 0.49, 0.55) * exp(-caustic)
+        + vec3(0.46, 0.84, 0.91) * exp(-16.0 * caustic);
+}
+
+vec3 embers(vec3 p, float t) {
+    p.y -= t * 0.6;
+    float fire = 0.5 + 0.5 * sin(waves(p * vec3(2.2, 0.85, 2.2), t) * 2.5);
+    float sparks = stars(p * 0.24) + stars(p * 0.53 + vec3(0.0, t * 0.1, 0.0));
+    return vec3(0.09, 0.016, 0.065) + vec3(0.62, 0.13, 0.025) * fire * fire + vec3(1.8, 0.9, 0.28) * sparks;
+}
+
+vec3 vortex(vec3 dir, float t) {
+    vec2 q = (dir.xy - vec2(-0.29, 0.25)) * Scale;
+    float r = max(length(q), 0.001);
+    float angle = atan(q.y, q.x + 0.00001);
+    float spiral = 0.5 + 0.5 * cos(5.0 * angle + 14.0 * log(r) - 3.0 * t);
+    vec3 tint = mix(vec3(0.1, 0.54, 0.95), vec3(0.94, 0.17, 0.65), 0.5 + 0.5 * sin(3.0 * angle + t));
+    return vec3(0.045, 0.02, 0.13) + tint * spiral * spiral * exp(-1.5 * r) + exp(-14.0 * r) + stars(dir);
+}
+
 void main() {
     vec3 dir = normalize((InverseViewProjection * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0)).xyz);
     vec3 p = dir * (2.1 * Scale);
@@ -81,9 +131,21 @@ void main() {
     if (Style < 1.5) {
         float f = waves(p, t);
         color = Style < 0.5 ? rainbow(f) : rose(f);
-    } else {
+    } else if (Style < 3.5) {
         color = Style < 2.5 ? aurora(dir, p, t) : nebula(p, t);
         color += stars(dir);
+    } else if (Style < 4.5) {
+        color = sunset(dir, p, t);
+    } else if (Style < 5.5) {
+        color = prism(p, t);
+    } else if (Style < 6.5) {
+        color = eclipse(dir, t);
+    } else if (Style < 7.5) {
+        color = ocean(p, t);
+    } else if (Style < 8.5) {
+        color = embers(p, t);
+    } else {
+        color = vortex(dir, t);
     }
     fragColor = vec4(color * Brightness, 1.0);
 }

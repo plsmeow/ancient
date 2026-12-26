@@ -27,7 +27,7 @@ public abstract class MixinDisconnectedScreen extends Screen {
     private void ancient$addReconnect(CallbackInfo ci) {
         if (ancient$controls != null) return;
         ancient$controls = AutoReconnectModule.INSTANCE.controls(parent);
-        if (ancient$controls != null) layout.addChild(ancient$controls.getButton());
+        if (ancient$controls != null) layout.addChild(ancient$controls.getLayout());
     }
 
     @Override

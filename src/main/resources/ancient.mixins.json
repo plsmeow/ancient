@@ -41,6 +41,8 @@
         "MixinScreen",
         "MixinConnectScreen",
         "MixinDisconnectedScreen",
+        "MixinTitleScreen",
+        "MixinLevelLoadingScreen",
         "MixinChatScreen",
         "MixinCommandSuggestions",
         "MixinMouseHandler",
