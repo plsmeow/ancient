@@ -3,6 +3,8 @@ package meow.ancient.client.command
 import com.mojang.brigadier.context.StringRange
 import com.mojang.brigadier.suggestion.Suggestion
 import com.mojang.brigadier.suggestion.Suggestions
+import meow.ancient.client.command.impl.EnchantCommand
+import meow.ancient.client.command.impl.NbtCommand
 import meow.ancient.client.config.ConfigManager
 import meow.ancient.module.ModuleManager
 import meow.ancient.client.extensions.Category
@@ -25,7 +27,7 @@ object CommandSuggestionProvider {
     fun getUsage(input: String): String? {
         val prefix = CommandManager.prefix
         if (!CommandManager.matchesPrefix(input, prefix)) return null
-        val commandName = CommandManager.parseTokens(input.substring(prefix.length)).firstOrNull() ?: return null
+        val commandName = input.substring(prefix.length).trimStart().substringBefore(' ').removeSurrounding("\"")
         val cmd = CommandManager.getCommand(commandName) ?: return null
         return "Usage: $prefix${cmd.syntax}"
     }
@@ -91,6 +93,33 @@ object CommandSuggestionProvider {
                     } else emptyList()
                     else -> emptyList()
                 }
+                "nbt" -> when (args.size) {
+                    0 -> listOf("get", "save", "load", "folder")
+                    1 -> if (args[0].equals("load", true)) NbtCommand.savedNames() else emptyList()
+                    else -> emptyList()
+                }
+                "enchant" -> when (args.size) {
+                    0 -> listOf("clear", "all", "legal") + EnchantCommand.enchantmentIds().map {
+                        if (':' in currentWord) it else it.removePrefix("minecraft:")
+                    }
+                    1 -> when (args[0].lowercase()) {
+                        "clear" -> emptyList()
+                        "all" -> listOf("legal", "all", "max", "0", "1", "255")
+                        "legal" -> listOf("legal", "max", "0", "1", "255")
+                        else -> listOf("0", "1", "255")
+                    }
+                    2 -> if (args[0].equals("all", true) && args[1].lowercase() in listOf("all", "legal")) {
+                        listOf("legal", "max", "0", "1", "255")
+                    } else emptyList()
+                    else -> emptyList()
+                }
+                "give" -> if (args.isEmpty() || args.size == 1 && args[0] in listOf("@s", "@p")) {
+                    val ids = BuiltInRegistries.ITEM.keySet().asSequence().map {
+                        if (':' in currentWord) it.toString() else it.toString().removePrefix("minecraft:")
+                    }
+                    val actions = if (args.isEmpty()) listOf("copy") else emptyList()
+                    actions + ids.filter { it.startsWith(currentWord, true) }.take(60).toList()
+                } else emptyList()
                 "macro" -> when (args.size) {
                     0 -> listOf("add", "remove", "del", "delete", "clear", "list")
                     1 -> when (args[0].lowercase()) {

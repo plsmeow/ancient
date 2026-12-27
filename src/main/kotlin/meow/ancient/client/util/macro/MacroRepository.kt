@@ -10,6 +10,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.KeyPressEvent
 import meow.ancient.module.modules.render.HideModule
+import net.minecraft.util.StringUtil
 import sweetie.evaware.flora.api.Commando
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
@@ -87,9 +88,9 @@ object MacroRepository {
                 CommandManager.execute(msg.substring(prefix.length))
             } else {
                 if (msg.startsWith("/")) {
-                    player.connection.sendCommand(msg.removePrefix("/"))
+                    player.connection.sendCommand(StringUtil.trimChatMessage(msg).removePrefix("/"))
                 } else {
-                    player.connection.sendChat(msg)
+                    player.connection.sendChat(StringUtil.trimChatMessage(msg))
                 }
             }
         }

@@ -3,6 +3,7 @@ package meow.ancient.client.command.impl
 import meow.ancient.client.command.Command
 import meow.ancient.client.extensions.safeRun
 import meow.ancient.client.util.other.ChatUtil
+import net.minecraft.util.StringUtil
 
 object SayCommand : Command(
     name = "say",
@@ -18,7 +19,7 @@ object SayCommand : Command(
 
         val message = args.joinToString(" ")
         safeRun {
-            player.connection.sendChat(message)
+            player.connection.sendChat(StringUtil.trimChatMessage(message))
         } ?: run {
             ChatUtil.error("Cannot send message: not in game!")
         }

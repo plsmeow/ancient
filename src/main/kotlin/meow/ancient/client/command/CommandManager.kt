@@ -28,6 +28,9 @@ object CommandManager : ILoadable {
             VClipCommand,
             HClipCommand,
             SayCommand,
+            NbtCommand,
+            EnchantCommand,
+            GiveCommand,
             MacroCommand,
             FriendCommand,
             TargetCommand,
@@ -74,16 +77,14 @@ object CommandManager : ILoadable {
             return
         }
 
-        val tokens = parseTokens(trimmed)
-        if (tokens.isEmpty()) return
-
-        val cmdName = tokens[0]
-        val args = if (tokens.size > 1) tokens.subList(1, tokens.size).toTypedArray() else emptyArray()
+        val first = tokenPattern.find(trimmed) ?: return
+        val cmdName = first.value.removeSurrounding("\"")
 
         val command = getCommand(cmdName)
         if (command != null) {
             try {
-                command.execute(args)
+                val input = trimmed.substring(first.range.last + 1).trimStart()
+                command.execute(command.parseArguments(input))
             } catch (e: Exception) {
                 ChatUtil.error("Error executing command '$cmdName': ${e.message}")
                 e.printStackTrace()

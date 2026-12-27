@@ -8,6 +8,8 @@ abstract class Command(
     val syntax: String = "",
     val aliases: List<String> = emptyList()
 ) {
+    open fun parseArguments(input: String): Array<String> = CommandManager.parseTokens(input).toTypedArray()
+
     abstract fun execute(args: Array<String>)
 
     fun sendUsage() {
