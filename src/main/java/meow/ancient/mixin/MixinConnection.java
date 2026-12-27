@@ -5,6 +5,7 @@ import meow.ancient.client.util.inventory.SlownessManager;
 import meow.ancient.client.util.inventory.SilentSwapUtil;
 import meow.ancient.client.util.action.ActionCoordinator;
 import meow.ancient.network.SilentPacketQueue;
+import meow.ancient.module.modules.other.PingSpoofModule;
 import meow.ancient.event.events.PacketReceiveEvent;
 import meow.ancient.event.events.PacketSendEvent;
 import meow.ancient.event.events.PacketSentEvent;
@@ -13,6 +14,7 @@ import io.netty.channel.ChannelFutureListener;
 import io.netty.channel.ChannelHandlerContext;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ServerboundKeepAlivePacket;
 import net.minecraft.network.protocol.game.ServerboundClientTickEndPacket;
 import net.minecraft.network.protocol.game.ServerboundContainerClosePacket;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
@@ -67,8 +69,11 @@ public class MixinConnection {
             SlownessManager.onContainerClose((Connection) (Object) this);
         }
         if (!silent) {
-            PacketSendEvent event = new PacketSendEvent(packet);
+            PacketSendEvent event = new PacketSendEvent(packet, connection);
             EventManager.INSTANCE.post(event);
+            if (!event.getCancel() && packet instanceof ServerboundKeepAlivePacket keepAlive && channel != null) {
+                PingSpoofModule.INSTANCE.onKeepAlive(event, keepAlive, channel.eventLoop());
+            }
             if (event.getCancel()) {
                 ci.cancel();
                 return;

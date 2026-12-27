@@ -5,11 +5,13 @@ import meow.ancient.client.gui.hud.HudElement;
 import meow.ancient.client.gui.hud.HudSettingsPopup;
 import meow.ancient.client.listener.listeners.RenderListener;
 import meow.ancient.module.modules.other.BetterChatModule;
+import meow.ancient.module.modules.other.CompassFinderModule;
 import meow.ancient.module.modules.render.HudModule;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Style;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -18,6 +20,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ChatScreen.class)
 public class MixinChatScreen {
+    @Inject(method = "handleComponentClicked", at = @At("HEAD"), cancellable = true)
+    private void ancient$addCompassWaypoint(Style style, boolean shiftDown, CallbackInfoReturnable<Boolean> cir) {
+        if (!shiftDown && CompassFinderModule.INSTANCE.handleClick(style.getClickEvent())) {
+            cir.setReturnValue(true);
+        }
+    }
+
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void ancient$mouseClicked(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
         int popupButton = event.button() == InputConstants.MOUSE_BUTTON_LEFT ? 0

@@ -5,9 +5,17 @@ import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.util.movement.MoveUtil
+import meow.ancient.event.events.ClientDisconnectEvent
+import meow.ancient.event.events.PacketReceiveEvent
+import meow.ancient.event.events.PlayerMovementSentEvent
+import meow.ancient.event.events.PlayerPreMovementEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
+import net.minecraft.network.protocol.common.ClientboundPingPacket
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
+import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 
@@ -15,12 +23,25 @@ object FlightModule : Module(
     name = "Flight",
     category = MOVEMENT
 ) {
-    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ"))
+    private const val GRIM = "Grim-2.3.73"
+    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ", GRIM))
     val mode by modeSetting
 
     val speed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vanilla" })
     val vulcanXzSpeed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vulcan XZ" })
-    val antiKick = boolean("Anti-Kick", true)
+    val antiKick = boolean("Anti-Kick", true) { mode != GRIM }
+    private val autoLagInAir by boolean("AutoLagInAir", true) { mode == GRIM }
+    private val airTick by number("AirTick", 3.0, 0.0, 12.0, 1.0, 0, isVisible = { mode == GRIM })
+
+    private var grimStarted = false
+    private var airTicks = 0
+    @Volatile
+    private var delayPings = false
+    private val delayedPings = ArrayDeque<ClientboundPingPacket>()
+
+    init {
+        modeSetting.addListener { if (it != GRIM) resetGrim() }
+    }
 
     private var vulcanStep = 0
     private var vulcanResetCount = 0
@@ -46,6 +67,7 @@ object FlightModule : Module(
 
     override fun onDisable() {
         movementOverridden = false
+        resetGrim()
         super.onDisable()
     }
 
@@ -73,6 +95,70 @@ object FlightModule : Module(
         }
     }
 
+
+    @Commando
+    fun onPreMovement(event: PlayerPreMovementEvent) {
+        if (mode != GRIM || movementOverridden || grimStarted) return
+        val player = mc.player ?: return
+        airTicks = if (player.onGround()) 0 else airTicks + 1
+        if (delayPings || (autoLagInAir && airTicks >= airTick)) {
+            grimStarted = true
+            sendFallFlying()
+        }
+    }
+
+    @Commando
+    fun onMovementSent(event: PlayerMovementSentEvent) {
+        if (mode == GRIM && !movementOverridden && grimStarted) sendFallFlying()
+    }
+
+    private fun sendFallFlying() {
+        val player = mc.player ?: return
+        player.connection.send(ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING))
+    }
+
+    @Commando
+    fun onPacketReceive(event: PacketReceiveEvent) {
+        val packet = event.packet
+        if (packet !is ClientboundSetEntityMotionPacket && packet !is ClientboundPingPacket && packet !is ClientboundPlayerPositionPacket) return
+        synchronized(delayedPings) {
+            if (!isEnabled() || mode != GRIM || event.cancel) return
+            val player = mc.player ?: return
+            when (packet) {
+                is ClientboundSetEntityMotionPacket -> if (packet.id == player.id) delayPings = true
+                is ClientboundPingPacket -> if (delayPings) {
+                    delayedPings.addLast(packet)
+                    event.cancel = true
+                }
+                is ClientboundPlayerPositionPacket -> flushPings()
+            }
+        }
+    }
+
+    @Commando
+    fun onDisconnect(event: ClientDisconnectEvent) {
+        resetGrim(disconnect = true)
+    }
+
+    private fun resetGrim(disconnect: Boolean = false) {
+        grimStarted = false
+        airTicks = 0
+        synchronized(delayedPings) {
+            delayPings = false
+            if (disconnect) delayedPings.clear() else flushPings()
+        }
+    }
+
+    private fun flushPings() {
+        if (delayedPings.isEmpty()) return
+        val connection = mc.connection
+        val packets = delayedPings.toList()
+        delayedPings.clear()
+        if (connection == null) return
+        mc.execute {
+            if (mc.connection === connection) packets.forEach { it.handle(connection) }
+        }
+    }
 
     private fun handleVanilla() {
         val player = mc.player ?: return

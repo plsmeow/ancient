@@ -53,6 +53,7 @@ import meow.ancient.module.modules.other.FtHelperModule
 import meow.ancient.module.modules.other.HwHelperModule
 import meow.ancient.module.modules.other.HumanizedRecordModule
 import meow.ancient.module.modules.other.NeuroRecordModule
+import meow.ancient.module.modules.other.PingSpoofModule
 import meow.ancient.module.modules.other.StrongholdFinderModule
 import meow.ancient.module.modules.other.AutoReconnectModule
 import meow.ancient.module.modules.other.BetterChatModule
@@ -180,6 +181,7 @@ object ModuleManager : ILoadable {
             BetterChatModule,
             DeathPositionModule,
             CompassFinderModule,
+            PingSpoofModule,
             meow.ancient.module.modules.other.NotifierModule,
             ClickGuiModule,
             HudModule,
