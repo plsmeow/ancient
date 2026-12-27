@@ -3,6 +3,7 @@ package meow.ancient.module.modules.player
 import com.mojang.blaze3d.platform.InputConstants
 import meow.ancient.client.extensions.PLAYER
 import meow.ancient.client.extensions.mc
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.inventory.InventoryActionSource
 import meow.ancient.client.util.inventory.InventoryUtil
@@ -71,7 +72,7 @@ object ElytraHelperModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!autoTakeoff || InventoryMoveModule.isInventoryActionSlowed()) return
+        if (!autoTakeoff || NavigationManager.steering || InventoryMoveModule.isInventoryActionSlowed()) return
         val player = mc.player ?: return
         if (!player.connection.connection.isConnected) return
         val chest = player.getItemBySlot(EquipmentSlot.CHEST)

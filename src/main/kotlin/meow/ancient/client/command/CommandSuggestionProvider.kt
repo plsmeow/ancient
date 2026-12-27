@@ -13,6 +13,7 @@ import meow.ancient.client.util.macro.MacroRepository
 import meow.ancient.client.util.target.TargetRepository
 import meow.ancient.client.util.neuro.NeuroModel
 import meow.ancient.module.setting.KeybindSetting
+import net.minecraft.core.registries.BuiltInRegistries
 
 object CommandSuggestionProvider {
     private val COMMON_KEYS = ('a'..'z').map(Char::toString) + ('0'..'9').map(Char::toString) +
@@ -150,6 +151,23 @@ object CommandSuggestionProvider {
                         else -> emptyList()
                     }
                     2 -> if (args[0].equals("train", ignoreCase = true)) listOf("auto", "100", "400") else emptyList()
+                    else -> emptyList()
+                }
+                "mine" -> if (args.isEmpty()) {
+                    val ids = BuiltInRegistries.BLOCK.keySet().asSequence().map {
+                        if (currentWord.contains(':')) it.toString() else it.toString().removePrefix("minecraft:")
+                    }
+                    listOf("stop") + ids.filter { it.startsWith(currentWord, true) }.take(60).toList()
+                } else emptyList()
+                "goto", "elytra" -> when {
+                    args.isEmpty() -> listOf("stop", "~")
+                    args.size == 1 || command.name == "goto" && args.size == 2 -> listOf("~")
+                    else -> emptyList()
+                }
+                "fly" -> when (args.size) {
+                    0 -> listOf("stop", "~")
+                    1, 2 -> listOf("~")
+                    3 -> listOf("0.5", "1.5", "3.0")
                     else -> emptyList()
                 }
                 "tp" -> when (args.size) {

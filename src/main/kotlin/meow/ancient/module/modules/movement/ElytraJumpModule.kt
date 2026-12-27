@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -18,7 +19,7 @@ object ElytraJumpModule : Module(
 ) {
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!inGame) return
+        if (!inGame || NavigationManager.steering) return
         val player = mc.player ?: return
 
         val chestItem = player.getItemBySlot(EquipmentSlot.CHEST)

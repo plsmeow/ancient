@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.util.rotation.MoveFixMode
@@ -83,7 +84,7 @@ object ElytraRecastModule : Module(
             player.isFallFlying, player.onGround(), player.input.keyPresses.jump())
     }
 
-    private fun canRecast(player: LocalPlayer): Boolean = player.connection.connection.isConnected &&
+    private fun canRecast(player: LocalPlayer): Boolean = !NavigationManager.steering && player.connection.connection.isConnected &&
         player.isAlive && !player.isSpectator && !player.abilities.flying && !player.isPassenger &&
         !player.onClimbable() && !player.isInWater && !player.isInLava &&
         !player.hasEffect(MobEffects.LEVITATION) &&

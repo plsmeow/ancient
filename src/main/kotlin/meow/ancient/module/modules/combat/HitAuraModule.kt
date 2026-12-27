@@ -198,7 +198,6 @@ object HitAuraModule : Module(
         isVisible = { elytraTarget && elytraPredict }
     )
 
-    // Rotations, GCD & MoveFix
     val rotationMode by enum(
         name = "Rotation",
         defaultValue = RotationMode.VANILLA,
@@ -319,10 +318,6 @@ object HitAuraModule : Module(
                 rotationMode != RotationMode.NEURO && rotationMode != RotationMode.HUMANIZED &&
                 rotationMode != RotationMode.HUMANIZE_V2 && rotationMode != RotationMode.SLOTH_TEST
         }
-    )
-    val gcdFix by boolean(
-        name = "GCD Fix",
-        value = true
     )
     val moveFix by enum(
         name = "Move Fix",
@@ -572,7 +567,6 @@ object HitAuraModule : Module(
                 rotationMode = rotMode,
                 aimPointMode = pointMode,
                 rotationSpeed = rotationSpeed.toFloat(),
-                gcdEnabled = gcdFix,
                 moveFixMode = moveFixMode,
                 shouldSnapNow = rotationWindow,
                 clientLook = clientLook && rotMode != RotationMode.GRIM_1204,

@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
@@ -63,7 +64,7 @@ object ElytraBoosterModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player ?: return
         trackPlayer(player)
-        if (!isGrimSteering()) return
+        if (NavigationManager.steering || !isGrimSteering()) return
 
         val previousLook = Entity.calculateViewVector(lastPitch, lastYaw)
         val angle = GrimElytraBoost.minimalCorrection(RotationManager.clientYaw, RotationManager.clientPitch, previousLook)
@@ -166,8 +167,9 @@ object ElytraBoosterModule : Module(
         if (mode == "Grim") return 1.5
         val player = mc.player ?: return 1.5
         return if (mode == "Bravo") {
-            val pitch = normalizeAngle(player.xRot)
-            val yaw = normalizeAngle(player.yRot)
+            val rotation = RotationManager.getServerRotation()
+            val pitch = normalizeAngle(if (NavigationManager.active) rotation.pitch else player.xRot)
+            val yaw = normalizeAngle(if (NavigationManager.active) rotation.yaw else player.yRot)
             getBravoSpeedXZ(pitch, yaw).toDouble()
         } else {
             calculateBasicSpeed().coerceAtLeast(1.6)
@@ -178,7 +180,7 @@ object ElytraBoosterModule : Module(
         if (mode == "Grim") return 1.5
         val player = mc.player ?: return 1.5
         return if (mode == "Bravo") {
-            val pitch = normalizeAngle(player.xRot)
+            val pitch = normalizeAngle(if (NavigationManager.active) RotationManager.getServerRotation().pitch else player.xRot)
             getBravoSpeedY(pitch).toDouble()
         } else {
             calculateBasicSpeed().coerceAtLeast(1.6)
@@ -187,7 +189,8 @@ object ElytraBoosterModule : Module(
 
     private fun calculateBasicSpeed(): Double {
         val player = mc.player ?: return 1.5
-        val yaw = abs((player.yRot - 360f) % 360f)
+        val rotation = if (NavigationManager.active) RotationManager.getServerRotation() else Rotation(player.yRot, player.xRot)
+        val yaw = abs((rotation.yaw - 360f) % 360f)
         val maxSpeed = speedSetting.value.toFloat()
 
         val centers = floatArrayOf(45f, 135f, 225f, 315f)
@@ -205,9 +208,9 @@ object ElytraBoosterModule : Module(
         val diff = abs(yaw - center)
         val speed = maxSpeed - (diff * 0.05f)
 
-        val look = player.lookAngle
-        var oldVelocity = Vec3.directionFromRotation(player.xRot, player.yRot).scale(speed.coerceAtLeast(1.61f).toDouble())
-        val f = player.xRot * (Math.PI.toFloat() / 180.0f)
+        val look = Vec3.directionFromRotation(rotation.pitch, rotation.yaw)
+        var oldVelocity = look.scale(speed.coerceAtLeast(1.61f).toDouble())
+        val f = rotation.pitch * (Math.PI.toFloat() / 180.0f)
         val d = sqrt(look.x * look.x + look.z * look.z)
         val e = sqrt(oldVelocity.x * oldVelocity.x + oldVelocity.z * oldVelocity.z)
         val bl = player.deltaMovement.y <= 0.0

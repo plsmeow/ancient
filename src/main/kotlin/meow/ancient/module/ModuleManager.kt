@@ -48,6 +48,7 @@ import meow.ancient.module.modules.movement.NoSlowModule
 import meow.ancient.module.modules.movement.SpeedModule
 import meow.ancient.module.modules.movement.NoWebModule
 import meow.ancient.module.modules.other.AntiCheatModule
+import meow.ancient.module.modules.other.PathFinderModule
 import meow.ancient.module.modules.other.TestModule
 import meow.ancient.module.modules.other.FtHelperModule
 import meow.ancient.module.modules.other.HwHelperModule
@@ -171,6 +172,7 @@ object ModuleManager : ILoadable {
             FakePlayerModule,
             TpLootModule,
             AntiCheatModule,
+            PathFinderModule,
             TestModule,
             FtHelperModule,
             HwHelperModule,

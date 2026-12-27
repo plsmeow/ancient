@@ -28,8 +28,6 @@ object RotationManager : Listener() {
         private set
     var targetInputYaw: Float? = null
         private set
-    var applyGcd: Boolean = true
-        private set
     var returnSpeed: Float = 55.0f
         private set
 
@@ -59,6 +57,16 @@ object RotationManager : Listener() {
         return previousRotation ?: getServerRotation()
     }
 
+    fun quantize(rotation: Rotation, previous: Rotation = getServerRotation()): Rotation =
+        GCDUtil.applyGCD(rotation.normalizeTo(previous), previous)
+
+    fun setCameraRotation(player: LocalPlayer, rotation: Rotation): Rotation {
+        val look = quantize(rotation, Rotation(player.yRot, player.xRot))
+        player.yRot = look.yaw
+        player.xRot = look.pitch
+        return look
+    }
+
     fun setRotation(
         rotation: Rotation,
         moveFix: MoveFixMode = MoveFixMode.SILENT,
@@ -73,13 +81,11 @@ object RotationManager : Listener() {
         if (!ActionCoordinator.canAct(owner) || updatedThisTick && owner.priority < rotationPriority) return
 
         val basePrev = currentRotation ?: Rotation(localPlayer.yRot, localPlayer.xRot)
-        val normalized = rotation.normalizeTo(basePrev)
-        val finalRot = if (gcd) GCDUtil.applyGCD(normalized, basePrev) else normalized.clamped()
+        val finalRot = if (gcd) quantize(rotation, basePrev) else rotation.normalizeTo(basePrev)
 
         this.previousRotation = basePrev
         this.currentRotation = finalRot
         this.activeMoveFix = moveFix
-        this.applyGcd = gcd
         this.keepTicks = keepTicks
         this.returnSpeed = returnSpeed
         this.updatedThisTick = true
@@ -154,7 +160,7 @@ object RotationManager : Listener() {
             current.yaw + dYaw * stepFactor,
             (current.pitch + dPitch * stepFactor).coerceIn(-90.0f, 90.0f)
         )
-        val finalRot = if (applyGcd) GCDUtil.applyGCD(stepped, current) else stepped
+        val finalRot = quantize(stepped, current)
         if (finalRot.angleTo(cameraRot) <= 1.2f) {
             resetImmediate()
         } else {

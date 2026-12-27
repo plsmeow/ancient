@@ -8,7 +8,7 @@ import meow.ancient.client.util.inventory.SilentSwapUtil
 import meow.ancient.client.util.rotation.RayTraceUtil
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.client.util.rotation.Rotation
-import meow.ancient.client.util.rotation.GCDUtil
+import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.network.SilentPacketQueue
 import meow.ancient.module.modules.combat.AutoMaceModule
 import meow.ancient.module.modules.combat.BreachSwapModule
@@ -80,7 +80,7 @@ class AttackExecutor(
         val rotation = grim.getAttackRotation(target) ?: return null
         val player = mc.player ?: return null
         val previous = sentRotation ?: Rotation(player.yRot, player.xRot)
-        return if (HitAuraModule.gcdFix) GCDUtil.applyGCD(rotation, previous) else rotation.normalizeTo(previous)
+        return RotationManager.quantize(rotation, previous)
     }
 
     private fun sendAccepted(player: LocalPlayer, packet: Packet<*>): Boolean {

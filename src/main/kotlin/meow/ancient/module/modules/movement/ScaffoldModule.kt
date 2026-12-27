@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.client.util.action.ActionCoordinator
@@ -63,7 +64,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT) {
     private val attack by boolean("Attack", true)
     private val moveFix by mode("MoveFix", "Silent", MoveFixMode.names, isVisible = { rotate })
     private val rotationSpeed by number("Rot Speed", 180.0, 10.0, 180.0, 1.0, 0, unit = "°", isVisible = { rotate })
-    private val gcdFix by boolean("GCD Fix", false, isVisible = { rotate })
+    private val gcdFix by boolean("GCD Fix", true, isVisible = { rotate })
     private val strictDirection by mode("Strict Direction", "NCP", listOf("Off", "NCP", "Grim"), isVisible = { !airPlace })
     private val render by boolean("Render", true)
     private val lineWidth by number("Line Width", 1.0, 0.5, 5.0, 0.1, 1, isVisible = { render })
@@ -137,6 +138,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT) {
 
     @Commando(priority = 120)
     fun onUpdate(event: PlayerUpdateEvent) {
+        if (NavigationManager.steering) return reset()
         val player = mc.player ?: return reset()
         val level = mc.level ?: return reset()
         if (playerContext !== player || world !== level) {
@@ -304,7 +306,7 @@ object ScaffoldModule : Module("Scaffold", MOVEMENT) {
             input.right(), input.jump(), shift, input.sprint())))
     }
 
-    fun shouldClipAtLedge(): Boolean = isEnabled() && safeWalk && mc.player?.isPassenger == false
+    fun shouldClipAtLedge(): Boolean = isEnabled() && !NavigationManager.steering && safeWalk && mc.player?.isPassenger == false
 
     fun edgeDepth(original: Float): Float {
         if (!shouldClipAtLedge()) return original

@@ -1,6 +1,5 @@
 package meow.ancient.module.modules.combat.hitaura.rotation.impl
 
-import meow.ancient.client.util.rotation.GCDUtil
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.module.modules.combat.hitaura.rotation.RotationStrategy
 import net.minecraft.world.entity.LivingEntity
@@ -19,14 +18,12 @@ class SlothTestRotation : RotationStrategy("SlothTest") {
         target: LivingEntity,
         speed: Float,
         tickCounter: Int
-    ): Rotation = calculateRotation(current, ideal, target, Int.MAX_VALUE, gcdEnabled = true)
+    ): Rotation = calculateRotation(ideal, target, Int.MAX_VALUE)
 
     fun calculateRotation(
-        current: Rotation,
         ideal: Rotation,
         target: LivingEntity,
-        ticksToAttack: Int,
-        gcdEnabled: Boolean
+        ticksToAttack: Int
     ): Rotation {
         if (tracked !== target) {
             reset()
@@ -40,12 +37,10 @@ class SlothTestRotation : RotationStrategy("SlothTest") {
         val amplitude = shakeBlend * shakeBlend * (3f - 2f * shakeBlend)
         val direction = if (positive) 1f else -1f
         positive = !positive
-        val shaken = Rotation(
+        return Rotation(
             ideal.yaw + direction * 40f * amplitude,
             (ideal.pitch + direction * 35f * amplitude).coerceIn(-89.5f, 89.5f)
         )
-        val result = if (gcdEnabled) GCDUtil.applyGCD(shaken, current) else shaken
-        return Rotation(result.yaw, result.pitch.coerceIn(-89.5f, 89.5f))
     }
 
     fun isReadyToAttack(target: LivingEntity): Boolean = tracked === target && shakeBlend == 0f

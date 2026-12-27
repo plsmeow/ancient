@@ -11,12 +11,13 @@ import meow.ancient.client.util.render.font.Fonts
 import meow.ancient.client.gui.material.AnimFloat
 import meow.ancient.module.Module
 import meow.ancient.module.modules.other.AntiCheatModule
+import meow.ancient.module.modules.other.PathFinderModule
 import meow.ancient.module.setting.KeybindSetting
 import net.minecraft.client.input.CharacterEvent
 import org.joml.Matrix4f
 
 internal class ModuleComponent(val module: Module) {
-    private val locked = module === AntiCheatModule
+    private val locked = module === AntiCheatModule || module === PathFinderModule
     private val settings = module.settings.map(SettingComponentFactory::create)
     private val enabled = AnimFloat(if (module.isEnabled()) 1f else 0f)
     var top = 0f

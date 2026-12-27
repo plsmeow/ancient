@@ -3,6 +3,7 @@ package meow.ancient.client.command
 import meow.ancient.client.command.impl.*
 import meow.ancient.client.interfaces.ILoadable
 import meow.ancient.client.util.other.ChatUtil
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.event.EventManager
 import meow.ancient.event.events.PacketSendEvent
 import meow.ancient.module.modules.render.HideModule
@@ -34,9 +35,16 @@ object CommandManager : ILoadable {
             NeuroCommand,
             GpsCommand,
             WayCommand,
+            FlyCommand,
+            GotoCommand,
+            MineCommand,
+            ElytraCommand,
+            StopCommand,
             TpCommand
         )
         EventManager.register(this)
+        EventManager.register(FlyCommand)
+        EventManager.register(NavigationManager)
     }
 
     private fun add(vararg command: Command) {

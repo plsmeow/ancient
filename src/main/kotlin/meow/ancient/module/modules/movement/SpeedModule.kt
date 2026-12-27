@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
@@ -145,7 +146,7 @@ object SpeedModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!inGame) return
+        if (!inGame || NavigationManager.steering) return
         when (mode) {
             "Vulcan" -> handleVulcan()
             "Vanilla" -> handleVanilla()

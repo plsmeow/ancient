@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -22,6 +23,7 @@ object HighJumpModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
+        if (NavigationManager.steering) return
         if (!inGame) return
         if (mode == "Grim Shulker") {
             handleGrimShulker()

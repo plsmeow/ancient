@@ -1,12 +1,14 @@
 package meow.ancient.module.modules.movement
 
+import meow.ancient.client.command.impl.FlyCommand
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.gui.material.ThemeManager
 import meow.ancient.client.util.friend.FriendRepository
 import meow.ancient.client.util.movement.EntityExtrapolation
-import meow.ancient.client.util.movement.FlightPathfinder
+import meow.ancient.client.util.pathfinder.NavigationManager
+import meow.ancient.client.util.pathfinder.flight.FlightPathfinder
 import meow.ancient.client.util.movement.HvhTargetPredict
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -30,7 +32,6 @@ import kotlin.math.min
 import kotlin.math.sin
 
 object FlyTargetModule : Module("Fly Target", MOVEMENT) {
-    private const val BLEND = 0.5
     private const val REPLAN_DISTANCE_SQ = 0.09
     private const val COOLDOWN_READY = 0.92f
     private const val RETREAT_RECHECK_TICKS = 5
@@ -57,17 +58,14 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
     private var renderRegistered = false
     private val extrapolator = EntityExtrapolation()
     private var motion: Vec3? = null
-    private var route: List<Vec3> = emptyList()
-    private var waypoint = 0
-    private var plannedTarget = Vec3.ZERO
-    private var nextPlan = 0
+    private var navigator: FlightPathfinder? = null
     private var actualGoalUntil = 0
     private var cachedRetreatGoal: Vec3? = null
     private var cachedRetreatTick = 0
     private var leavePhase = 0
 
     fun getMotion(player: LocalPlayer): Vec3? =
-        if (isEnabled() && player === playerRef && mc.level === levelRef) motion else null
+        FlyCommand.getMotion(player) ?: if (isEnabled() && player === playerRef && mc.level === levelRef) motion else null
 
     override fun onEnable() {
         super.onEnable()
@@ -78,18 +76,18 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
                 if (!currentTarget.isAlive) return@register
                 val player = mc.player ?: return@register
 
-                val currentRoute = route
+                val currentRoute = navigator?.route.orEmpty()
                 val pathColor = ThemeManager.currentTheme.primary
-                if (currentRoute.isNotEmpty() && waypoint < currentRoute.size) {
+                if (currentRoute.isNotEmpty()) {
                     var prev = player.position().add(0.0, 0.2, 0.0)
-                    for (i in waypoint until currentRoute.size) {
-                        val pt = currentRoute[i].add(0.0, 0.2, 0.0)
+                    for (point in currentRoute) {
+                        val pt = point.add(0.0, 0.2, 0.0)
                         Gizmos.line(prev, pt, pathColor.with(a = 230).argb, 2.5f).setAlwaysOnTop()
                         prev = pt
                     }
                 }
 
-                val targetPos = renderPredicted ?: plannedTarget
+                val targetPos = renderPredicted ?: return@register
                 val halfW = currentTarget.bbWidth / 2.0
                 val targetBox = AABB(
                     targetPos.x - halfW, targetPos.y, targetPos.z - halfW,
@@ -110,7 +108,8 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
     fun onUpdate(event: PlayerUpdateEvent) {
         val player = mc.player
         val level = mc.level
-        if (player == null || level == null || !player.isAlive || player.isSpectator || player.isPassenger
+        if (player == null || level == null || NavigationManager.active || FlyCommand.getMotion(player) != null
+            || !player.isAlive || player.isSpectator || player.isPassenger
             || !player.connection.connection.isConnected || FreeCameraModule.isEnabled()
             || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
             reset()
@@ -199,87 +198,24 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
         targetPos: Vec3,
         fallbackPos: Vec3?
     ) {
-        var usingActualGoal = fallbackPos != null && player.tickCount < actualGoalUntil
-        var goalPos = if (usingActualGoal) fallbackPos!! else targetPos
-        var navigation = FlightPathfinder(level, player, goalPos)
-        if (!navigation.isPassable(goalPos)) {
-            if (fallbackPos == null) {
-                clearRoute()
-                motion = Vec3.ZERO
-                return
-            }
-            goalPos = fallbackPos
-            navigation = FlightPathfinder(level, player, goalPos)
-            usingActualGoal = true
-        }
-        if (navigation.arrived(position)) {
+        val predicted = FlightPathfinder(level, player, targetPos)
+        val useActual = fallbackPos != null && (player.tickCount < actualGoalUntil || !predicted.isPassable(targetPos))
+        val desired = if (useActual) FlightPathfinder(level, player, fallbackPos) else predicted
+        if (!desired.isPassable(desired.goal) || position.distanceToSqr(desired.goal) <= 0.0144) {
             clearRoute()
-            motion = Vec3.ZERO
             return
         }
 
-        val currentTick = player.tickCount
-        val incomplete = route.isNotEmpty() && route[route.size - 1].distanceToSqr(plannedTarget) > 1.0e-6
-        if (currentTick >= nextPlan && (route.isEmpty() || waypoint >= route.size
-                || plannedTarget.distanceToSqr(goalPos) >= REPLAN_DISTANCE_SQ
-                || (incomplete && position.distanceToSqr(route[route.size - 1]) <= 1.0))) {
-            route = navigation.find(position, incomplete)
-            val complete = route.isNotEmpty() && route[route.size - 1].distanceToSqr(goalPos) <= 1.0e-6
-            if (!complete && !usingActualGoal && navigation.searchExhausted() && fallbackPos != null) {
-                actualGoalUntil = currentTick + 20
-                goalPos = fallbackPos
-                navigation = FlightPathfinder(level, player, goalPos)
-                route = navigation.find(position, false)
-            }
-            waypoint = 0
-            plannedTarget = goalPos
-            nextPlan = currentTick + if (route.isEmpty()) 4 else 2
-            if (route.isEmpty()) {
-                motion = Vec3.ZERO
-                return
-            }
+        val current = navigator
+        val navigation = if (current == null || current.exhausted ||
+            (!current.planning && (current.route.isEmpty() || current.goal.distanceToSqr(desired.goal) >= REPLAN_DISTANCE_SQ))) {
+            desired.also { navigator = it }
+        } else current
+        motion = navigation.nextMotion(position, speed)
+        if (navigation.exhausted && !useActual && fallbackPos != null) {
+            actualGoalUntil = player.tickCount + 20
+            clearRoute()
         }
-        if (route.isEmpty()) {
-            motion = Vec3.ZERO
-            return
-        }
-
-        while (waypoint < route.size - 1 && position.distanceToSqr(route[waypoint]) <= 0.01) {
-            waypoint++
-        }
-
-        val toDest = route[waypoint].subtract(position)
-        val dist = toDest.length()
-        if (dist < 1.0e-5) {
-            if (waypoint < route.size - 1) waypoint++
-            motion = Vec3.ZERO
-            return
-        }
-
-        val desired = if (dist <= speed) toDest else toDest.scale(speed / dist)
-        val step = if (dist > speed * 1.5) {
-            val previous = player.deltaMovement
-            val blended = previous.scale(1.0 - BLEND).add(desired.scale(BLEND))
-            val length = blended.length()
-            if (length > speed) blended.scale(speed / length) else if (length > 1.0e-6) blended else desired
-        } else {
-            desired
-        }
-
-        val safe = navigation.clampMove(position, step)
-        if (safe.lengthSqr() >= step.lengthSqr() - 1.0e-9) {
-            motion = safe
-            return
-        }
-
-        val direct = navigation.clampMove(position, desired)
-        if (direct.lengthSqr() >= desired.lengthSqr() - 1.0e-9) {
-            motion = direct
-            return
-        }
-
-        clearRoute()
-        motion = Vec3.ZERO
     }
 
     private fun approachGoal(level: ClientLevel, player: LocalPlayer, position: Vec3, targetPos: Vec3): Vec3 {
@@ -395,9 +331,7 @@ object FlyTargetModule : Module("Fly Target", MOVEMENT) {
             && (entity !is Player || (!FriendRepository.isFriend(entity) && !AntiBotModule.isBot(entity)))
 
     private fun clearRoute() {
-        route = emptyList()
-        waypoint = 0
-        nextPlan = 0
+        navigator = null
     }
 
     private fun reset() {

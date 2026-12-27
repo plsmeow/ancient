@@ -25,7 +25,6 @@ class AuraRotationProcessor {
         var returning = false
         var returnTurn: HumanizedTurn? = null
         var moveFix = MoveFixMode.SILENT
-        var gcd = true
         var speed = 75f
     }
 
@@ -101,7 +100,7 @@ class AuraRotationProcessor {
         val current = RotationManager.getServerRotation()
         val goal = Rotation(player.yRot, player.xRot).normalizeTo(current)
         val distance = current.angleTo(goal)
-        val tolerance = if (session.gcd) maxOf(0.01f, GCDUtil.getGCD() * 0.75f) else 0.01f
+        val tolerance = maxOf(0.01f, GCDUtil.getGCD() * 0.75f)
         if (distance <= tolerance) {
             release()
             getStrategy(session.mode).reset()
@@ -121,7 +120,7 @@ class AuraRotationProcessor {
             val scale = step / distance
             Rotation(current.yaw + (goal.yaw - current.yaw) * scale, current.pitch + (goal.pitch - current.pitch) * scale)
         }
-        RotationManager.setRotation(rotation, session.moveFix, session.gcd, keepTicks = 0)
+        RotationManager.setRotation(rotation, session.moveFix, keepTicks = 0)
     }
 
     private fun release() {
@@ -129,19 +128,11 @@ class AuraRotationProcessor {
         if (RotationManager.rotationOwner == HitAuraModule.name) RotationManager.resetImmediate()
     }
 
-    private fun setCamera(player: LocalPlayer, rotation: Rotation, gcd: Boolean) {
-        val current = Rotation(player.yRot, player.xRot)
-        val look = if (gcd) GCDUtil.applyGCD(rotation, current) else rotation.normalizeTo(current)
-        player.yRot = look.yaw
-        player.xRot = look.pitch
-    }
-
     fun processRotation(
         target: LivingEntity,
         rotationMode: RotationMode,
         aimPointMode: AimPointMode,
         rotationSpeed: Float,
-        gcdEnabled: Boolean,
         moveFixMode: MoveFixMode,
         shouldSnapNow: Boolean,
         clientLook: Boolean,
@@ -184,19 +175,16 @@ class AuraRotationProcessor {
         fun resolvePoint(preferred: Vec3): Vec3? =
             if (checkWalls) RayTraceUtil.findVisiblePoint(target, range, preferred) else preferred
         fun apply(rotation: Rotation): Rotation {
-            val quantize = gcdEnabled && strategy !== slothTest
             if (clientLook) {
                 if (RotationManager.rotationOwner == HitAuraModule.name) RotationManager.resetImmediate()
-                setCamera(player, rotation, quantize)
-                return Rotation(player.yRot, player.xRot)
+                return RotationManager.setCameraRotation(player, rotation)
             }
             val session = aimSession ?: AimSession(player, rotationMode).also { aimSession = it }
             session.returning = false
             session.returnTurn = null
-            session.gcd = gcdEnabled
             session.moveFix = moveFixMode
             session.speed = rotationSpeed
-            RotationManager.setRotation(rotation, moveFixMode, quantize, strategy.keepTicks, rotationSpeed.coerceAtLeast(40f))
+            RotationManager.setRotation(rotation, moveFixMode, keepTicks = strategy.keepTicks, returnSpeed = rotationSpeed.coerceAtLeast(40f))
             return RotationManager.getServerRotation()
         }
 
@@ -231,7 +219,7 @@ class AuraRotationProcessor {
             lazyOnTarget = strategy !== slothTest &&
                 RayTraceUtil.isLookingAtEntity(target, currentRot, lazyRange, throughWalls = !checkWalls, eyes = eyes) &&
                 approach?.canHold(currentRot) != false
-            val tolerance = if (gcdEnabled) maxOf(1f, GCDUtil.getGCD()) else 1f
+            val tolerance = maxOf(1f, GCDUtil.getGCD())
             lazyPoint.select(eyes, box, currentRot, lazyOnTarget, tolerance, keepMovingPoint = strategy === humanizeV2) { point ->
                 resolvePoint(approach?.preferred(point) ?: point) ?: run {
                     beginReturn(HitAuraModule.reverseRotate)
@@ -273,7 +261,7 @@ class AuraRotationProcessor {
         }
         val idealRotation = RotationUtil.getRotationToVec(aimPoint, aimEyes).normalizeTo(currentRot)
         if (strategy === slothTest) {
-            return apply(slothTest.calculateRotation(currentRot, idealRotation, target, ticksToAttack, gcdEnabled))
+            return apply(slothTest.calculateRotation(idealRotation, target, ticksToAttack))
         }
 
         val dYaw = Mth.wrapDegrees(idealRotation.yaw - currentRot.yaw)

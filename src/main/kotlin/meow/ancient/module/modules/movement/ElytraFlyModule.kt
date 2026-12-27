@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
 import meow.ancient.client.util.anticheat.AnticheatManager
@@ -162,7 +163,7 @@ object ElytraFlyModule : Module(
     private fun verticalInput(): Int =
         (if (mc.options.keyJump.movementDown) 1 else 0) - (if (mc.options.keyShift.movementDown) 1 else 0)
 
-    private fun canFly(player: LocalPlayer): Boolean = mc.player === player && mc.level != null &&
+    private fun canFly(player: LocalPlayer): Boolean = !NavigationManager.steering && mc.player === player && mc.level != null &&
         player.connection.connection.isConnected && player.isAlive && !player.isSpectator && !player.isPassenger &&
         !player.abilities.flying && !player.isInWater && !player.isInLava && player.isFallFlying &&
         !InventoryMoveModule.isInventoryActionSlowed() &&

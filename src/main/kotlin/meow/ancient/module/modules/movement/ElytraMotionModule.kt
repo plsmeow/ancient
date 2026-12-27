@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
@@ -17,7 +18,7 @@ object ElytraMotionModule : Module(
     private val freezeDistance by number("Freeze Distance", 2.5, 1.5, 3.0, 0.1, 1, "m", isVisible = { freeze })
 
     fun shouldStop(player: LocalPlayer, target: LivingEntity, origin: Vec3): Boolean {
-        if (!isEnabled() || !freeze || !player.isFallFlying || !HitAuraModule.isEnabled() || !player.isAlive ||
+        if (!isEnabled() || NavigationManager.steering || !freeze || !player.isFallFlying || !HitAuraModule.isEnabled() || !player.isAlive ||
             player.isPassenger || player.isSpectator || MaceTargetModule.controlledTarget() != null ||
             !target.isAlive || target.isRemoved || target.level() !== player.level()) return false
 

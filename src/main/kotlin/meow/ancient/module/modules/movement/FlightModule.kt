@@ -1,6 +1,7 @@
 package meow.ancient.module.modules.movement
 
 import meow.ancient.client.extensions.MOVEMENT
+import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.inGame
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.movement.MoveUtil.movementDown
@@ -75,7 +76,8 @@ object FlightModule : Module(
     fun onUpdate(event: PlayerUpdateEvent) {
         if (!inGame) return
         val player = mc.player ?: return
-        if (FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
+        if (NavigationManager.active || FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
+            if (!movementOverridden && mode == GRIM) resetGrim()
             movementOverridden = true
             return
         }
@@ -122,7 +124,7 @@ object FlightModule : Module(
         val packet = event.packet
         if (packet !is ClientboundSetEntityMotionPacket && packet !is ClientboundPingPacket && packet !is ClientboundPlayerPositionPacket) return
         synchronized(delayedPings) {
-            if (!isEnabled() || mode != GRIM || event.cancel) return
+            if (!isEnabled() || movementOverridden || mode != GRIM || event.cancel) return
             val player = mc.player ?: return
             when (packet) {
                 is ClientboundSetEntityMotionPacket -> if (packet.id == player.id) delayPings = true

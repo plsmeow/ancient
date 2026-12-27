@@ -1,5 +1,6 @@
 package meow.ancient.mixin;
 
+import meow.ancient.client.util.pathfinder.action.BlockActions;
 import meow.ancient.client.util.rotation.RotationManager;
 import meow.ancient.client.util.combat.AuraTerrainMiner;
 import meow.ancient.module.modules.combat.CriticalsModule;
@@ -42,17 +43,17 @@ public class MixinMultiPlayerGameMode {
 
     @Inject(method = "startDestroyBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z", at = @At("HEAD"), cancellable = true)
     private void ancient$startPacketMining(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        if (!AuraTerrainMiner.isVanillaCall() && PacketMineModule.INSTANCE.selectBlock(pos, direction)) cir.setReturnValue(true);
+        if (!BlockActions.isVanillaCall() && !AuraTerrainMiner.isVanillaCall() && PacketMineModule.INSTANCE.selectBlock(pos, direction)) cir.setReturnValue(true);
     }
 
     @Inject(method = "continueDestroyBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/core/Direction;)Z", at = @At("HEAD"), cancellable = true)
     private void ancient$continuePacketMining(BlockPos pos, Direction direction, CallbackInfoReturnable<Boolean> cir) {
-        if (!AuraTerrainMiner.isVanillaCall() && PacketMineModule.INSTANCE.continueMining(pos, direction)) cir.setReturnValue(true);
+        if (!BlockActions.isVanillaCall() && !AuraTerrainMiner.isVanillaCall() && PacketMineModule.INSTANCE.continueMining(pos, direction)) cir.setReturnValue(true);
     }
 
     @Inject(method = "stopDestroyBlock", at = @At("HEAD"), cancellable = true)
     private void ancient$keepTerrainMining(CallbackInfo ci) {
-        if (CrystalAuraModule.INSTANCE.shouldKeepTerrainMining()) ci.cancel();
+        if (BlockActions.keepMining() || CrystalAuraModule.INSTANCE.shouldKeepTerrainMining()) ci.cancel();
     }
 
     @Redirect(
