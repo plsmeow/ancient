@@ -2,6 +2,7 @@ package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import meow.ancient.module.modules.player.MultiActionsModule;
+import meow.ancient.module.modules.movement.grim.GrimFly;
 import org.spongepowered.asm.mixin.gen.Invoker;
 import org.spongepowered.asm.mixin.injection.Slice;
 import meow.ancient.event.EventManager;
@@ -25,6 +26,29 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class MixinMinecraft {
     @Invoker("startAttack")
     public abstract boolean ancient$startAttack();
+
+    @Invoker("startUseItem")
+    public abstract void ancient$startUseItem();
+
+    @Inject(method = "handleKeybinds", at = @At("HEAD"))
+    private void ancient$grimKeybinds(CallbackInfo ci) {
+        GrimFly.Hooks.beforeKeybinds(Minecraft.getInstance().player, this::ancient$startAttack, this::ancient$startUseItem);
+    }
+
+    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
+    private void ancient$grimAttack(CallbackInfoReturnable<Boolean> cir) {
+        if (GrimFly.Hooks.holdAttack()) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void ancient$grimUse(CallbackInfo ci) {
+        if (GrimFly.Hooks.holdUse()) ci.cancel();
+    }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void ancient$grimContinueAttack(boolean attacking, CallbackInfo ci) {
+        if (GrimFly.Hooks.suppressContinueAttack()) ci.cancel();
+    }
 
     @ModifyExpressionValue(method = "handleKeybinds",
         slice = @Slice(from = @At(value = "INVOKE",
@@ -72,11 +96,13 @@ public abstract class MixinMinecraft {
 
     @Inject(method = "disconnect(Lnet/minecraft/client/gui/screens/Screen;ZZ)V", at = @At("HEAD"))
     private void onDisconnect(Screen screen, boolean transferring, boolean keepResourcePacks, CallbackInfo ci) {
+        GrimFly.Hooks.beforeRespawn();
         EventManager.INSTANCE.post(ClientDisconnectEvent.INSTANCE);
     }
 
     @Inject(method = "clearClientLevel(Lnet/minecraft/client/gui/screens/Screen;)V", at = @At("HEAD"))
     private void onClearClientLevel(Screen screen, CallbackInfo ci) {
+        GrimFly.Hooks.beforeRespawn();
         EventManager.INSTANCE.post(ClientDisconnectEvent.INSTANCE);
     }
 

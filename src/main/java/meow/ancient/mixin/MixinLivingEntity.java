@@ -1,6 +1,7 @@
 package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
+import meow.ancient.module.modules.movement.grim.GrimFly;
 import meow.ancient.client.util.rotation.MoveFixMode;
 import meow.ancient.client.util.rotation.Rotation;
 import meow.ancient.client.util.rotation.RotationManager;
@@ -25,6 +26,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public class MixinLivingEntity {
+    @Inject(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/LivingEntity;travel(Lnet/minecraft/world/phys/Vec3;)V"))
+    private void ancient$grimTravel(CallbackInfo ci) {
+        if ((Object) this instanceof LocalPlayer player) GrimFly.Hooks.beforeTravel(player);
+    }
+
     @Inject(method = "updateFallFlyingMovement(Lnet/minecraft/world/phys/Vec3;)Lnet/minecraft/world/phys/Vec3;",
         at = @At("RETURN"), cancellable = true)
     private void ancient$elytraMotion(Vec3 velocity, CallbackInfoReturnable<Vec3> cir) {
@@ -120,14 +126,16 @@ public class MixinLivingEntity {
 
     @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
     private void onPush(Entity entity, CallbackInfo ci) {
-        if (NoPushModule.INSTANCE.shouldCancelEntityPush() && (Object) this == Minecraft.getInstance().player) {
+        if (GrimFly.Hooks.suppressPush((Entity) (Object) this)
+                || NoPushModule.INSTANCE.shouldCancelEntityPush() && (Object) this == Minecraft.getInstance().player) {
             ci.cancel();
         }
     }
 
     @Inject(method = "doPush", at = @At("HEAD"), cancellable = true)
     private void onDoPush(Entity entity, CallbackInfo ci) {
-        if (NoPushModule.INSTANCE.shouldCancelEntityPush() && ((Object) this == Minecraft.getInstance().player || entity == Minecraft.getInstance().player)) {
+        if (GrimFly.Hooks.suppressPush(entity) || GrimFly.Hooks.suppressPush((Entity) (Object) this)
+                || NoPushModule.INSTANCE.shouldCancelEntityPush() && ((Object) this == Minecraft.getInstance().player || entity == Minecraft.getInstance().player)) {
             ci.cancel();
         }
     }

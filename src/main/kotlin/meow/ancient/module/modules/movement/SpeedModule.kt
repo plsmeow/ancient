@@ -12,6 +12,7 @@ import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
+import meow.ancient.module.modules.movement.grim.GrimSpeed
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.gizmos.GizmoStyle
@@ -34,11 +35,19 @@ object SpeedModule : Module(
     name = "Speed",
     category = MOVEMENT
 ) {
-    val mode by mode(
+    private val modeSetting = mode(
         name = "Mode",
         value = "Contact",
-        modes = listOf("Contact", "Vulcan", "Vanilla", "NCP")
+        modes = listOf("Contact", "Vulcan", "Vanilla", "NCP", GRIM_NEW)
     )
+    val mode by modeSetting
+
+    private val grimSpeed by number("Grim Speed", 15.0, 6.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
+    private val autoJump by boolean("AutoJump", true) { modeSetting.isMode(GRIM_NEW) }
+    private val grimNew = GrimNewMode(this, modeSetting, GrimSpeed.SPEED, { NavigationManager.steering }) {
+        GrimSpeed.SPEED.speedBps = grimSpeed.toFloat()
+        GrimSpeed.SPEED.autoJump = autoJump
+    }
 
     val boost by number("Boost", 8.0, 1.0, 20.0, 0.1, 1, isVisible = { mode == "Contact" })
     val targetRange by number("Target Range", 3.0, 0.5, 10.0, 0.1, 1, isVisible = { mode == "Contact" })
@@ -94,6 +103,7 @@ object SpeedModule : Module(
 
     override fun onEnable() {
         super.onEnable()
+        grimNew.sync()
         if (!renderRegistered) {
             LevelRenderEvents.BEFORE_GIZMOS.register { _ ->
                 if (!isEnabled() || !inGame || mode != "Vanilla" || targetMode == "Off" || !hvhRender) return@register
@@ -131,6 +141,7 @@ object SpeedModule : Module(
     }
 
     override fun onDisable() {
+        grimNew.sync()
         HvhTargetPredict.reset(lastHvhTarget)
         lastHvhTarget = null
         renderTarget = null
@@ -146,7 +157,7 @@ object SpeedModule : Module(
 
     @Commando
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!inGame || NavigationManager.steering) return
+        if (!inGame || NavigationManager.steering || modeSetting.isMode(GRIM_NEW)) return
         when (mode) {
             "Vulcan" -> handleVulcan()
             "Vanilla" -> handleVanilla()

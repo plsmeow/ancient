@@ -10,6 +10,8 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.bind.SettingBindingManager
 import meow.ancient.module.ModuleManager
 import meow.ancient.module.modules.movement.FlightModule
+import meow.ancient.module.modules.movement.GRIM_NEW
+import meow.ancient.module.modules.movement.SpeedModule
 import meow.ancient.module.modules.other.HumanizedRecordModule
 import meow.ancient.module.modules.render.HudModule
 import meow.ancient.module.modules.render.HideModule
@@ -124,6 +126,8 @@ object ConfigManager {
             }
 
             val modulesObj = root.getAsJsonObject("modules") ?: return false
+            migrateGrimMode(modulesObj, "GrimFly", FlightModule.name, "AscendOnJump")
+            migrateGrimMode(modulesObj, "GrimSpeed", SpeedModule.name, "AutoJump")
             for (module in ModuleManager.modules) {
                 for (setting in module.settings) SettingBindingManager.clear(setting)
             }
@@ -141,6 +145,12 @@ object ConfigManager {
                 if (removedFlightMode) {
                     FlightModule.modeSetting.reset()
                     module.setEnabled(false)
+                }
+
+                if (!module.isEnabled() && (module === FlightModule || module === SpeedModule)) {
+                    modObj.getAsJsonObject("settings")?.get("Mode")?.let { mode ->
+                        module.settings.first { it.name == "Mode" }.deserialize(mode)
+                    }
                 }
 
                 if (module === HumanizedRecordModule) {
@@ -210,6 +220,23 @@ object ConfigManager {
             SettingBindingManager.configure(setting, SettingBinding(key.asInt, bindMode, value.deepCopy(), visible))
         } catch (_: IllegalArgumentException) {
             SettingBindingManager.clear(setting)
+        }
+    }
+
+    private fun migrateGrimMode(modules: JsonObject, oldName: String, name: String, option: String) {
+        val old = modules.getAsJsonObject(oldName) ?: return
+        val target = modules.getAsJsonObject(name) ?: JsonObject().also { modules.add(name, it) }
+        for (section in listOf("settings", "bindings")) {
+            val source = old.getAsJsonObject(section) ?: continue
+            val values = target.getAsJsonObject(section) ?: JsonObject().also { target.add(section, it) }
+            source.get("Speed")?.let { values.add("Grim Speed", it) }
+            source.get(option)?.let { values.add(option, it) }
+        }
+        if (old.get("enabled")?.asBoolean == true && target.get("enabled")?.asBoolean != true) {
+            val settings = target.getAsJsonObject("settings") ?: JsonObject().also { target.add("settings", it) }
+            settings.addProperty("Mode", GRIM_NEW)
+            target.addProperty("enabled", true)
+            old.get("key")?.let { target.add("key", it) }
         }
     }
 

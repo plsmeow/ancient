@@ -55,6 +55,7 @@ class HudRenderer(private val serverStats: HudServerStats) {
     private var player: LocalPlayer? = null
     private var module: HudModule? = null
     private var lastX = 0.0
+    private var lastY = 0.0
     private var lastZ = 0.0
     private var moduleFingerprint = Long.MIN_VALUE
     private var coordsText = ""
@@ -108,14 +109,16 @@ class HudRenderer(private val serverStats: HudServerStats) {
             serverStats.reset()
             level = currentLevel
         }
-        var horizontalSpeed = 0.0
+        var bps = 0.0
         if (player === currentPlayer) {
             val dx = currentPlayer.x - lastX
+            val dy = currentPlayer.y - lastY
             val dz = currentPlayer.z - lastZ
-            horizontalSpeed = sqrt(dx * dx + dz * dz) * 20.0
+            bps = sqrt(dx * dx + dy * dy + dz * dz) * 20.0
         }
         player = currentPlayer
         lastX = currentPlayer.x
+        lastY = currentPlayer.y
         lastZ = currentPlayer.z
 
         watermark.begin(module.isElementEnabled(HudElement.WATERMARK))
@@ -160,7 +163,7 @@ class HudRenderer(private val serverStats: HudServerStats) {
         }
         speed.begin(module.isElementEnabled(HudElement.SPEED))
         if (speed.enabled) {
-            val hundredths = (horizontalSpeed * 100.0).roundToInt()
+            val hundredths = (bps * 100.0).roundToInt()
             if (speedHundredths != hundredths) {
                 speedHundredths = hundredths
                 speedText = decimal(hundredths, 100)

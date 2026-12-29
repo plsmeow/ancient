@@ -12,6 +12,8 @@ import meow.ancient.event.events.PlayerMovementSentEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
+import meow.ancient.module.modules.movement.grim.GrimFly
+import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.common.ClientboundPingPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket
@@ -25,12 +27,14 @@ object FlightModule : Module(
     category = MOVEMENT
 ) {
     private const val GRIM = "Grim-2.3.73"
-    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ", GRIM))
+    val modeSetting = mode("Mode", "Vanilla", listOf("Vanilla", "Vulcan", "Vulcan XZ", GRIM, GRIM_NEW))
     val mode by modeSetting
 
     val speed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vanilla" })
     val vulcanXzSpeed = number("Speed", 1.0, 0.1, 40.0, 0.1, 1, isVisible = { mode == "Vulcan XZ" })
-    val antiKick = boolean("Anti-Kick", true) { mode != GRIM }
+    val antiKick = boolean("Anti-Kick", true) { mode != GRIM && !modeSetting.isMode(GRIM_NEW) }
+    private val grimSpeed by number("Grim Speed", 12.0, 4.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
+    private val ascendOnJump by boolean("AscendOnJump", true) { modeSetting.isMode(GRIM_NEW) }
     private val autoLagInAir by boolean("AutoLagInAir", true) { mode == GRIM }
     private val airTick by number("AirTick", 3.0, 0.0, 12.0, 1.0, 0, isVisible = { mode == GRIM })
 
@@ -44,6 +48,15 @@ object FlightModule : Module(
         modeSetting.addListener { if (it != GRIM) resetGrim() }
     }
 
+    private val grimNew = GrimNewMode(this, modeSetting, GrimFly.FLY, { mc.player?.let(::movementBlocked) == true }) {
+        GrimFly.FLY.speedBps = grimSpeed.toFloat()
+        GrimFly.FLY.ascendOnJump = ascendOnJump
+    }
+
+    private fun movementBlocked(player: LocalPlayer) =
+        NavigationManager.active || FlyTargetModule.getMotion(player) != null ||
+            (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")
+
     private var vulcanStep = 0
     private var vulcanResetCount = 0
     private var vulcanSwitch = false
@@ -56,6 +69,7 @@ object FlightModule : Module(
     private var movementOverridden = false
 
     override fun onEnable() {
+        grimNew.sync()
         movementOverridden = false
         val player = mc.player ?: return
         vulcanStartHeight = player.y
@@ -67,6 +81,7 @@ object FlightModule : Module(
     }
 
     override fun onDisable() {
+        grimNew.sync()
         movementOverridden = false
         resetGrim()
         super.onDisable()
@@ -74,9 +89,9 @@ object FlightModule : Module(
 
     @Commando(priority = -2)
     fun onUpdate(event: PlayerUpdateEvent) {
-        if (!inGame) return
+        if (!inGame || modeSetting.isMode(GRIM_NEW)) return
         val player = mc.player ?: return
-        if (NavigationManager.active || FlyTargetModule.getMotion(player) != null || (PhaseModule.isEnabled() && PhaseModule.mode == "Vanilla")) {
+        if (movementBlocked(player)) {
             if (!movementOverridden && mode == GRIM) resetGrim()
             movementOverridden = true
             return

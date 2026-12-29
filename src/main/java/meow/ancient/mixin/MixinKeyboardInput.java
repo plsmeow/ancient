@@ -8,6 +8,8 @@ import meow.ancient.module.modules.combat.MaceTargetModule;
 import meow.ancient.module.modules.movement.InventoryMoveModule;
 import meow.ancient.module.modules.movement.ElytraRecastModule;
 import meow.ancient.module.modules.movement.ScaffoldModule;
+import meow.ancient.module.modules.movement.grim.GrimFly;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.ClientInput;
 import net.minecraft.client.player.KeyboardInput;
 import org.spongepowered.asm.mixin.Mixin;
@@ -33,5 +35,9 @@ public class MixinKeyboardInput {
         SlownessManager.INSTANCE.applyToInput((ClientInput) (Object) this);
         ElytraRecastModule.INSTANCE.onInputUpdate((ClientInput) (Object) this);
         MaceTargetModule.INSTANCE.onInputUpdate((ClientInput) (Object) this);
+        if (GrimFly.isAnyDriverProcessing()) {
+            ClientInput input = (ClientInput) (Object) this;
+            input.keyPresses = GrimFly.Hooks.transformInput(Minecraft.getInstance().player, input.keyPresses);
+        }
     }
 }

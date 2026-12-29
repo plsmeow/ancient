@@ -3,29 +3,23 @@ package meow.ancient.module.modules.movement
 import meow.ancient.client.extensions.MOVEMENT
 import meow.ancient.client.util.pathfinder.NavigationManager
 import meow.ancient.client.extensions.mc
-import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.Rotation
 import meow.ancient.client.util.rotation.RotationManager
 import meow.ancient.event.events.ClientDisconnectEvent
 import meow.ancient.event.events.PacketReceiveEvent
-import meow.ancient.event.events.PacketSendEvent
-import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.mixin.FireworkRocketEntityAccessor
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
 import meow.ancient.module.modules.combat.SpearKillModule
 import meow.ancient.module.modules.player.PacketMineModule
 import net.minecraft.client.player.LocalPlayer
-import net.minecraft.core.component.DataComponents
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
-import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket
 import net.minecraft.world.effect.MobEffects
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.projectile.FireworkRocketEntity
 import net.minecraft.world.phys.Vec3
 import sweetie.evaware.flora.api.Commando
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -39,8 +33,6 @@ object ElytraBoosterModule : Module(
     val speedSetting = number("Speed", 2.35, 1.6, 5.0, 0.05, 2, isVisible = { mode == "Basic" })
 
     private var owner: LocalPlayer? = null
-    private var lastYaw = 0f
-    private var lastPitch = 0f
     private var resumeTick = 0
 
     init {
@@ -58,27 +50,6 @@ object ElytraBoosterModule : Module(
     fun isGrimSteering(): Boolean {
         val player = mc.player ?: return false
         return isGrimMode() && canGrimBoost(player) && activeRocket(player) != null
-    }
-
-    @Commando(priority = -128)
-    fun onUpdate(event: PlayerUpdateEvent) {
-        val player = mc.player ?: return
-        trackPlayer(player)
-        if (NavigationManager.steering || !isGrimSteering()) return
-
-        val previousLook = Entity.calculateViewVector(lastPitch, lastYaw)
-        val angle = GrimElytraBoost.minimalCorrection(RotationManager.clientYaw, RotationManager.clientPitch, previousLook)
-        RotationManager.setRotation(Rotation(angle.yaw, angle.pitch), moveFix = MoveFixMode.SILENT, keepTicks = 0)
-    }
-
-    @Commando(priority = -128)
-    fun onPacketSend(event: PacketSendEvent) {
-        if (!mc.isSameThread || event.cancel) return
-        val player = mc.player ?: return
-        val packet = event.packet as? ServerboundMovePlayerPacket ?: return
-        trackPlayer(player)
-        lastYaw = packet.getYRot(lastYaw)
-        lastPitch = packet.getXRot(lastPitch)
     }
 
     @Commando
@@ -104,33 +75,19 @@ object ElytraBoosterModule : Module(
         val level = mc.level ?: return vanilla
         if (!level.noCollision(player, player.boundingBox.expandTowards(velocity.scale(4.0)).inflate(0.2))) return vanilla
 
-        val previousLook = Entity.calculateViewVector(lastPitch, lastYaw)
-        return GrimElytraBoost.boost(velocity, look, previousLook, rocketStrength(player, rocket))
+        return velocity
     }
 
-    // Grim bounds the displacement after glide physics, not merely rocket velocity.
-    // Uphill lift can push Y outside the box even if the preceding boost was capped.
     fun getGrimMovement(player: LocalPlayer, movement: Vec3): Vec3? {
         trackPlayer(player)
         if (!isGrimMode() || !canGrimBoost(player)) return null
         val rocket = activeRocket(player) ?: return null
-        val strength = rocketStrength(player, rocket)
-        if (strength <= 0.0) return null
+        if ((rocket as FireworkRocketEntityAccessor).`ancient$getLife`() <= 0) return null
         val level = mc.level ?: return null
-        if (!level.noCollision(player, player.boundingBox.expandTowards(movement.scale(4.0)).inflate(0.2))) return null
         val rotation = RotationManager.getServerRotation()
         val look = Entity.calculateViewVector(rotation.pitch, rotation.yaw)
-        val previousLook = Entity.calculateViewVector(lastPitch, lastYaw)
-        if (GrimElytraBoost.maximumFactor(look, previousLook) <= 1.7) return null
-        return GrimElytraBoost.movement(movement, look, previousLook, strength)
-    }
-
-    private fun rocketStrength(player: LocalPlayer, rocket: FireworkRocketEntity): Double {
-        val duration = rocket.item.get(DataComponents.FIREWORKS)?.flightDuration() ?: 0
-        val minimumLifetime = 10 * (duration.coerceIn(0, 255) + 1)
-        val latency = player.connection.getPlayerInfo(player.uuid)?.latency ?: 150
-        val age = (rocket as FireworkRocketEntityAccessor).`ancient$getLife`()
-        return GrimElytraBoost.strength(age, minimumLifetime, ceil(latency.coerceAtLeast(0) / 50.0).toInt())
+        val boosted = GrimElytraBoost.movement(movement, look, rotation.yaw)
+        return boosted.takeIf { level.noCollision(player, player.boundingBox.expandTowards(it.scale(4.0)).inflate(0.2)) }
     }
 
     internal fun activeRocket(player: LocalPlayer): FireworkRocketEntity? =
@@ -151,15 +108,10 @@ object ElytraBoosterModule : Module(
         if (owner === player) return
         reset()
         owner = player
-        val rotation = RotationManager.getServerRotation()
-        lastYaw = rotation.yaw
-        lastPitch = rotation.pitch
     }
 
     private fun reset() {
         owner = null
-        lastYaw = 0f
-        lastPitch = 0f
         resumeTick = 0
     }
 
