@@ -12,7 +12,9 @@ import meow.ancient.client.util.movement.MoveUtil
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
 import meow.ancient.module.modules.combat.HitAuraModule
-import meow.ancient.module.modules.movement.grim.GrimSpeed
+import meow.ancient.module.modules.movement.grimnew.GRIM_NEW
+import meow.ancient.module.modules.movement.grimnew.GrimNewMode
+import meow.ancient.module.modules.movement.grimnew.MovementHooks.SPEED
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.gizmos.GizmoStyle
@@ -44,9 +46,9 @@ object SpeedModule : Module(
 
     private val grimSpeed by number("Grim Speed", 15.0, 6.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
     private val autoJump by boolean("AutoJump", true) { modeSetting.isMode(GRIM_NEW) }
-    private val grimNew = GrimNewMode(this, modeSetting, GrimSpeed.SPEED, { NavigationManager.steering }) {
-        GrimSpeed.SPEED.speedBps = grimSpeed.toFloat()
-        GrimSpeed.SPEED.autoJump = autoJump
+    private val grimNew = GrimNewMode(this, modeSetting, SPEED, { NavigationManager.steering }) {
+        SPEED.speedBps = grimSpeed.toFloat()
+        SPEED.autoJump = autoJump
     }
 
     val boost by number("Boost", 8.0, 1.0, 20.0, 0.1, 1, isVisible = { mode == "Contact" })

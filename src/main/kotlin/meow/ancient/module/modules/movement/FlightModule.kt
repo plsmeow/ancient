@@ -12,7 +12,9 @@ import meow.ancient.event.events.PlayerMovementSentEvent
 import meow.ancient.event.events.PlayerPreMovementEvent
 import meow.ancient.event.events.PlayerUpdateEvent
 import meow.ancient.module.Module
-import meow.ancient.module.modules.movement.grim.GrimFly
+import meow.ancient.module.modules.movement.grimnew.GRIM_NEW
+import meow.ancient.module.modules.movement.grimnew.GrimNewMode
+import meow.ancient.module.modules.movement.grimnew.MovementHooks.FLIGHT
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.network.protocol.common.ClientboundPingPacket
 import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket
@@ -48,9 +50,9 @@ object FlightModule : Module(
         modeSetting.addListener { if (it != GRIM) resetGrim() }
     }
 
-    private val grimNew = GrimNewMode(this, modeSetting, GrimFly.FLY, { mc.player?.let(::movementBlocked) == true }) {
-        GrimFly.FLY.speedBps = grimSpeed.toFloat()
-        GrimFly.FLY.ascendOnJump = ascendOnJump
+    private val grimNew = GrimNewMode(this, modeSetting, FLIGHT, { mc.player?.let(::movementBlocked) == true }) {
+        FLIGHT.speedBps = grimSpeed.toFloat()
+        FLIGHT.ascendOnJump = ascendOnJump
     }
 
     private fun movementBlocked(player: LocalPlayer) =

@@ -6,7 +6,7 @@ import meow.ancient.client.util.inventory.SilentSwapUtil;
 import meow.ancient.client.util.action.ActionCoordinator;
 import meow.ancient.network.SilentPacketQueue;
 import meow.ancient.module.modules.other.PingSpoofModule;
-import meow.ancient.module.modules.movement.grim.GrimFly;
+import meow.ancient.module.modules.movement.grimnew.MovementHooks;
 import net.minecraft.network.protocol.common.ServerboundPongPacket;
 import meow.ancient.event.events.PacketReceiveEvent;
 import meow.ancient.event.events.PacketSendEvent;
@@ -55,8 +55,8 @@ public class MixinConnection {
     )
     private void onSendPacket(Packet<?> packet, ChannelFutureListener listener, boolean flush, CallbackInfo ci) {
         Connection connection = (Connection) (Object) this;
-        if (packet instanceof ServerboundPongPacket && GrimFly.isAnyTransactionActive()
-                && GrimFly.Hooks.holdPong(() -> connection.send(packet, listener, flush))) {
+        if (packet instanceof ServerboundPongPacket && MovementHooks.isAnyTransactionActive()
+                && MovementHooks.holdPong(() -> connection.send(packet, listener, flush))) {
             ci.cancel();
             return;
         }

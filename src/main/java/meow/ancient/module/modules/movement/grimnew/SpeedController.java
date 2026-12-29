@@ -1,4 +1,4 @@
-package meow.ancient.module.modules.movement.grim;
+package meow.ancient.module.modules.movement.grimnew;
 
 import java.util.ArrayDeque;
 import java.util.List;
@@ -8,137 +8,130 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import meow.ancient.module.modules.movement.grim.GrimFly.*;
 
-public final class GrimSpeed {
-    public static final SpeedController SPEED = new SpeedController();
+public final class SpeedController extends MovementDriver {
+    private static final SpeedInput NO_INPUT = new SpeedInput(0.0, 0.0, 0.0, false);
 
-    private GrimSpeed() {}
+    private final SpeedState state;
+    public float speedBps = 15.0F;
+    public boolean autoJump = true;
+    private int itemUseCooldown;
 
-    public static final class SpeedController extends MovementDriver {
-        private static final SpeedInput NO_INPUT = new SpeedInput(0.0, 0.0, 0.0, false);
+    SpeedController() {
+        this(new SpeedState());
+    }
 
-        private final SpeedState state;
-        public float speedBps = 15.0F;
-        public boolean autoJump = true;
-        private int itemUseCooldown;
+    private SpeedController(SpeedState state) {
+        super(state);
+        this.state = state;
+    }
 
-        public SpeedController() {
-            this(new SpeedState());
+    @Override
+    public boolean canRun(LocalPlayer player, Input input) {
+        itemUseCooldown = player.isUsingItem() ? 2 : Math.max(0, itemUseCooldown - 1);
+        if (!MovementDriver.isEligible(player) || player.getAbilities().mayfly) {
+            return false;
         }
+        return itemUseCooldown == 0
+            && !input.shift()
+            && (player.onGround() || !MovementDriver.hasGlidingEquipment(player));
+    }
 
-        private SpeedController(SpeedState state) {
-            super(state);
-            this.state = state;
+    @Override
+    public TickAction step(LocalPlayer player, Input input, boolean eligible, boolean replyReleased) {
+        SpeedInput movementInput = eligible ? movementInput(player, input) : NO_INPUT;
+        Vec3 velocity = player.getDeltaMovement();
+        boolean environmentSafe = !hasPendingVelocity() && anchors.isOrdinaryEnvironment(
+            standingBox(player).expandTowards(velocity.x, player.onGround() ? 0.0 : velocity.y, velocity.z)
+        );
+        SpeedFrame frame = new SpeedFrame(
+            MovementDriver.motion(velocity),
+            player.onGround(),
+            replyReleased,
+            environmentSafe
+        );
+        SpeedEnvironment environment = new SpeedEnvironment(
+            player.getGravity(),
+            0.54600006F,
+            autoJump && !MovementDriver.hasGlidingEquipment(player),
+            ProtocolVersion.current() >= 768
+        );
+        return state.step(frame, movementInput, environment, new CollisionProbe(player, movementInput));
+    }
+
+    @Override
+    public void onUnexpectedCorrection() {
+        if (state.recentBurst()) {
+            anchors.blacklistLastAnchor();
+        }
+    }
+
+    private SpeedInput movementInput(LocalPlayer player, Input input) {
+        double forward = (input.forward() ? 1.0 : 0.0) - (input.backward() ? 1.0 : 0.0);
+        double strafe = (input.left() ? 1.0 : 0.0) - (input.right() ? 1.0 : 0.0);
+        float yawRadians = player.getYRot() * (float) (Math.PI / 180.0);
+        double sine = Mth.sin(yawRadians);
+        double cosine = Mth.cos(yawRadians);
+        Vec3 direction = new Vec3(
+            strafe * cosine - forward * sine,
+            0.0,
+            forward * cosine + strafe * sine
+        ).normalize();
+        return new SpeedInput(direction.x, direction.z, speedBps / 20.0F, input.jump());
+    }
+
+    private final class CollisionProbe implements MotionProbe {
+        private final LocalPlayer player;
+        private final SpeedInput input;
+
+        private CollisionProbe(LocalPlayer player, SpeedInput input) {
+            this.player = player;
+            this.input = input;
         }
 
         @Override
-        public boolean canRun(LocalPlayer player, Input input) {
-            itemUseCooldown = player.isUsingItem() ? 2 : Math.max(0, itemUseCooldown - 1);
-            if (!MovementDriver.isEligible(player) || player.getAbilities().mayfly) {
-                return false;
-            }
-            return itemUseCooldown == 0
-                && !input.shift()
-                && (player.onGround() || !MovementDriver.hasGlidingEquipment(player));
+        public Motion directionalAnchor(int xSign, int zSign) {
+            return anchors.directionalAnchor(xSign, zSign);
         }
 
         @Override
-        public TickAction step(LocalPlayer player, Input input, boolean eligible, boolean replyReleased) {
-            SpeedInput movementInput = eligible ? movementInput(player, input) : NO_INPUT;
-            Vec3 velocity = player.getDeltaMovement();
-            boolean environmentSafe = !hasPendingVelocity() && anchors.isOrdinaryEnvironment(
-                GrimFly.standingBox(player).expandTowards(velocity.x, player.onGround() ? 0.0 : velocity.y, velocity.z)
-            );
-            SpeedFrame frame = new SpeedFrame(
-                MovementDriver.motion(velocity),
-                player.onGround(),
-                replyReleased,
-                environmentSafe
-            );
-            SpeedEnvironment environment = new SpeedEnvironment(
-                player.getGravity(),
-                0.54600006F,
-                autoJump && !MovementDriver.hasGlidingEquipment(player),
-                GrimFly.protocolVersion() >= 768
-            );
-            return state.step(frame, movementInput, environment, new CollisionProbe(player, movementInput));
+        public Motion groundAnchor() {
+            return anchors.groundAnchor();
         }
 
         @Override
-        public void onUnexpectedCorrection() {
-            if (state.recentBurst()) {
-                anchors.blacklistLastAnchor();
+        public Motion collide(Motion requested) {
+            AABB standingBounds = standingBox(player);
+            Vec3 requestedDelta = new Vec3(
+                requested.x() + input.directionX() * 0.13,
+                requested.y(),
+                requested.z() + input.directionZ() * 0.13
+            );
+            Vec3 collidedDelta = collide(standingBounds, requestedDelta);
+            boolean blockedX = Math.abs(collidedDelta.x - requestedDelta.x) > 1.0E-7;
+            boolean blockedZ = Math.abs(collidedDelta.z - requestedDelta.z) > 1.0E-7;
+            Vec3 center = standingBounds.getCenter();
+            if (!anchors.isTargetLoaded(center.x + requestedDelta.x, center.z + requestedDelta.z)) {
+                return null;
             }
-        }
-
-        private SpeedInput movementInput(LocalPlayer player, Input input) {
-            double forward = (input.forward() ? 1.0 : 0.0) - (input.backward() ? 1.0 : 0.0);
-            double strafe = (input.left() ? 1.0 : 0.0) - (input.right() ? 1.0 : 0.0);
-            float yawRadians = player.getYRot() * (float) (Math.PI / 180.0);
-            double sine = Mth.sin(yawRadians);
-            double cosine = Mth.cos(yawRadians);
-            Vec3 direction = new Vec3(
-                strafe * cosine - forward * sine,
-                0.0,
-                forward * cosine + strafe * sine
-            ).normalize();
-            return new SpeedInput(direction.x, direction.z, speedBps / 20.0F, input.jump());
-        }
-
-        private final class CollisionProbe implements MotionProbe {
-            private final LocalPlayer player;
-            private final SpeedInput input;
-
-            private CollisionProbe(LocalPlayer player, SpeedInput input) {
-                this.player = player;
-                this.input = input;
-            }
-
-            @Override
-            public Motion directionalAnchor(int xSign, int zSign) {
-                return anchors.directionalAnchor(xSign, zSign);
-            }
-
-            @Override
-            public Motion groundAnchor() {
-                return anchors.groundAnchor();
-            }
-
-            @Override
-            public Motion collide(Motion requested) {
-                AABB standingBounds = GrimFly.standingBox(player);
-                Vec3 requestedDelta = new Vec3(
-                    requested.x() + input.directionX() * 0.13,
-                    requested.y(),
-                    requested.z() + input.directionZ() * 0.13
+            if (blockedX || blockedZ) {
+                Vec3 steppedDelta = collide(
+                    standingBounds.move(0.0, player.maxUpStep(), 0.0),
+                    new Vec3(requestedDelta.x, 0.0, requestedDelta.z)
                 );
-                Vec3 collidedDelta = collide(standingBounds, requestedDelta);
-                boolean blockedX = Math.abs(collidedDelta.x - requestedDelta.x) > 1.0E-7;
-                boolean blockedZ = Math.abs(collidedDelta.z - requestedDelta.z) > 1.0E-7;
-                Vec3 center = standingBounds.getCenter();
-                if (!anchors.isTargetLoaded(center.x + requestedDelta.x, center.z + requestedDelta.z)) {
+                if (steppedDelta.horizontalDistanceSqr() > collidedDelta.horizontalDistanceSqr() + 1.0E-7) {
                     return null;
                 }
-                if (blockedX || blockedZ) {
-                    Vec3 steppedDelta = collide(
-                        standingBounds.move(0.0, player.maxUpStep(), 0.0),
-                        new Vec3(requestedDelta.x, 0.0, requestedDelta.z)
-                    );
-                    if (steppedDelta.horizontalDistanceSqr() > collidedDelta.horizontalDistanceSqr() + 1.0E-7) {
-                        return null;
-                    }
-                }
-                return new Motion(
-                    blockedX ? 0.0 : requested.x(),
-                    collidedDelta.y,
-                    blockedZ ? 0.0 : requested.z()
-                );
             }
+            return new Motion(
+                blockedX ? 0.0 : requested.x(),
+                collidedDelta.y,
+                blockedZ ? 0.0 : requested.z()
+            );
+        }
 
-            private Vec3 collide(AABB bounds, Vec3 delta) {
-                return Entity.collideBoundingBox(player, delta, bounds, player.level(), List.of());
-            }
+        private Vec3 collide(AABB bounds, Vec3 delta) {
+            return Entity.collideBoundingBox(player, delta, bounds, player.level(), List.of());
         }
     }
 
@@ -159,7 +152,7 @@ public final class GrimSpeed {
     private record SpeedFrame(Motion velocity, boolean onGround, boolean replyReleased, boolean environmentSafe) {
     }
 
-    public static final class SpeedState implements MovementState {
+    private static final class SpeedState extends MovementState {
         private static final double FOUR_TICK_DRAG = Math.pow(0.91, 4.0);
         private static final double FOUR_TICK_SUM = (1.0 - FOUR_TICK_DRAG) / 0.08999999999999997;
 
@@ -258,7 +251,7 @@ public final class GrimSpeed {
                 && (!input.hasDirection() || forwardSpeed < 0.0 || sidewaysSpeed > horizontalSpeed * 0.45)) {
                 return beginRealignment(frame, probe);
             }
-            if (GrimFly.isBurstBlocked()) {
+            if (isBurstBlocked()) {
                 return TickAction.NORMAL;
             }
             return input.hasDirection()
@@ -278,8 +271,7 @@ public final class GrimSpeed {
             Motion velocity = frame.velocity();
             double requestedSpeed = input.speedPerTick()
                 * (onGround ? 1.0 + adaptiveCycleTicks : (4.0 + adaptiveCycleTicks) / FOUR_TICK_SUM);
-            double speedLimit = GrimFly.protocolVersion() >= 773 ? 9.0 : 3.85;
-            double targetSpeed = Math.min(requestedSpeed, speedLimit);
+            double targetSpeed = cappedSpeed(boostedSpeed(requestedSpeed));
             if (forwardSpeed > targetSpeed * (onGround ? 0.91 : FOUR_TICK_DRAG)) {
                 return TickAction.NORMAL;
             }

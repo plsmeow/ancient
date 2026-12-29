@@ -2,7 +2,7 @@ package meow.ancient.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
-import meow.ancient.module.modules.movement.grim.GrimFly;
+import meow.ancient.module.modules.movement.grimnew.MovementHooks;
 import org.spongepowered.asm.mixin.Shadow;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import meow.ancient.client.gui.material.ClickGuiScreen;
@@ -42,24 +42,24 @@ public abstract class MixinLocalPlayer {
 
     @Inject(method = "sendPosition", at = @At("HEAD"), cancellable = true)
     private void ancient$grimPosition(CallbackInfo ci) {
-        if (GrimFly.Hooks.replacePositionPacket((LocalPlayer) (Object) this)) ci.cancel();
+        if (MovementHooks.replacePositionPacket((LocalPlayer) (Object) this)) ci.cancel();
     }
 
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void ancient$grimJump(CallbackInfo ci) {
-        GrimFly.Hooks.beforeAiStep((LocalPlayer) (Object) this);
+        MovementHooks.beforeAiStep((LocalPlayer) (Object) this);
     }
 
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;canStartSprinting()Z"))
     private boolean ancient$grimSprint(boolean vanilla) {
-        if (!GrimFly.isAnyDriverProcessing()) return vanilla;
+        if (!MovementHooks.isAnyDriverProcessing()) return vanilla;
         LocalPlayer player = (LocalPlayer) (Object) this;
-        return GrimFly.Hooks.canStartSprinting(player, vanilla, () -> isSprintingPossible(player.getAbilities().flying));
+        return MovementHooks.canStartSprinting(player, vanilla, () -> isSprintingPossible(player.getAbilities().flying));
     }
 
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Input;sprint()Z"))
     private boolean ancient$grimSprintInput(boolean vanilla) {
-        return GrimFly.Hooks.sprintInput((LocalPlayer) (Object) this, vanilla);
+        return MovementHooks.sprintInput((LocalPlayer) (Object) this, vanilla);
     }
     @Inject(method = "clientSideCloseContainer", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/Gui;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V"), cancellable = true)
@@ -136,7 +136,7 @@ public abstract class MixinLocalPlayer {
 
     @WrapMethod(method = "move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V")
     private void onMove(MoverType type, Vec3 movement, Operation<Void> original) {
-        if (GrimFly.Hooks.suppressMove((LocalPlayer) (Object) this)) return;
+        if (MovementHooks.suppressMove((LocalPlayer) (Object) this)) return;
         if (type != MoverType.SELF) {
             original.call(type, movement);
             return;

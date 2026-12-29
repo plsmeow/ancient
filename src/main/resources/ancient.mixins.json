@@ -10,7 +10,7 @@
         "ServerboundMovePlayerPacketAccessor",
         "TrackedWaypointPositionAccessor",
         "MixinLocalPlayer",
-        "GrimPlayerAccess",
+        "LocalPlayerAccessor",
         "MixinGrimPackets",
         "MixinMultiPlayerGameMode",
         "MixinUseOnContext",

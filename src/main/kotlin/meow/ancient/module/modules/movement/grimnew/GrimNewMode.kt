@@ -1,8 +1,7 @@
-package meow.ancient.module.modules.movement
+package meow.ancient.module.modules.movement.grimnew
 
 import meow.ancient.client.extensions.mc
 import meow.ancient.module.Module
-import meow.ancient.module.modules.movement.grim.GrimFly
 import meow.ancient.module.setting.ModeSetting
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.event.Event
@@ -13,7 +12,7 @@ internal const val GRIM_NEW = "GrimNew"
 internal class GrimNewMode(
     private val module: Module,
     private val mode: ModeSetting,
-    private val controller: GrimFly.MovementDriver,
+    private val controller: MovementDriver,
     private val blocked: () -> Boolean,
     private val configure: () -> Unit
 ) {
@@ -21,7 +20,10 @@ internal class GrimNewMode(
         var owner: Module? = null
     }
 
+    private val fast = module.boolean("Fast", false) { mode.isMode(GRIM_NEW) }
+
     init {
+        fast.addListener { controller.setFast(it) }
         mode.addListener { sync() }
         val phase = Identifier.fromNamespaceAndPath("ancient", "grim_${module.name.lowercase()}")
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(phase, Event.DEFAULT_PHASE)
@@ -56,6 +58,7 @@ internal class GrimNewMode(
         }
         if (owner !== module) owner?.state = false
         owner = module
+        controller.setFast(fast.value)
         configure()
         controller.setActive(true)
     }

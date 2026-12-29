@@ -10,7 +10,7 @@ import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.bind.SettingBindingManager
 import meow.ancient.module.ModuleManager
 import meow.ancient.module.modules.movement.FlightModule
-import meow.ancient.module.modules.movement.GRIM_NEW
+import meow.ancient.module.modules.movement.grimnew.GRIM_NEW
 import meow.ancient.module.modules.movement.SpeedModule
 import meow.ancient.module.modules.other.HumanizedRecordModule
 import meow.ancient.module.modules.render.HudModule
