@@ -95,8 +95,8 @@ public final class SpeedController extends MovementDriver {
         }
 
         @Override
-        public Motion groundAnchor() {
-            return anchors.groundAnchor();
+        public Motion groundAnchor(double verticalClearance) {
+            return anchors.groundAnchor(verticalClearance);
         }
 
         @Override
@@ -271,7 +271,7 @@ public final class SpeedController extends MovementDriver {
             Motion velocity = frame.velocity();
             double requestedSpeed = input.speedPerTick()
                 * (onGround ? 1.0 + adaptiveCycleTicks : (4.0 + adaptiveCycleTicks) / FOUR_TICK_SUM);
-            double targetSpeed = cappedSpeed(boostedSpeed(requestedSpeed));
+            double targetSpeed = cappedSpeed(requestedSpeed);
             if (forwardSpeed > targetSpeed * (onGround ? 0.91 : FOUR_TICK_DRAG)) {
                 return TickAction.NORMAL;
             }
@@ -311,7 +311,7 @@ public final class SpeedController extends MovementDriver {
         }
 
         private TickAction beginFallReset(MotionProbe probe) {
-            Motion anchor = probe.groundAnchor();
+            Motion anchor = probe.groundAnchor(0.0);
             if (anchor == null) {
                 return TickAction.NORMAL;
             }
@@ -323,7 +323,7 @@ public final class SpeedController extends MovementDriver {
         }
 
         private TickAction beginRealignment(SpeedFrame frame, MotionProbe probe) {
-            Motion anchor = frame.velocity().y() < 0.12 ? probe.groundAnchor() : null;
+            Motion anchor = frame.velocity().y() < 0.12 ? probe.groundAnchor(0.0) : null;
             if (anchor == null) {
                 return TickAction.NORMAL;
             }

@@ -46,18 +46,21 @@ final class AnchorFinder {
         nextBlacklistSlot = 0;
     }
 
-    public Motion groundAnchor() {
+    public Motion groundAnchor(double verticalClearance) {
         if ((cachedGroundAnchor == null || !isWithinAnchorRange(cachedGroundAnchor)
-                || !isGroundAnchor(cachedGroundAnchor)) && player.tickCount - groundSearchTick >= 20) {
-            cachedGroundAnchor = findNearbyAnchor(this::isGroundAnchor);
+                || !isGroundAnchor(cachedGroundAnchor, verticalClearance)) && player.tickCount - groundSearchTick >= 20) {
+            cachedGroundAnchor = findNearbyAnchor(block -> isGroundAnchor(block, verticalClearance));
             groundSearchTick = player.tickCount;
         }
         return cachedGroundAnchor != null && isWithinAnchorRange(cachedGroundAnchor)
-                && isGroundAnchor(cachedGroundAnchor) ? centerAbove(cachedGroundAnchor) : null;
+                && isGroundAnchor(cachedGroundAnchor, verticalClearance) ? centerAbove(cachedGroundAnchor) : null;
     }
 
-    private boolean isGroundAnchor(BlockPos block) {
+    private boolean isGroundAnchor(BlockPos block, double verticalClearance) {
         AABB box = boxAt(centerAbove(block));
+        if (verticalClearance > 0.0) {
+            box = box.expandTowards(0.0, verticalClearance, 0.0);
+        }
         return isSupportBlock(block) && noCollision(box) && isOrdinaryEnvironment(box);
     }
 

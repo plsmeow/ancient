@@ -45,11 +45,6 @@ public abstract class MixinLocalPlayer {
         if (MovementHooks.replacePositionPacket((LocalPlayer) (Object) this)) ci.cancel();
     }
 
-    @Inject(method = "aiStep", at = @At("HEAD"))
-    private void ancient$grimJump(CallbackInfo ci) {
-        MovementHooks.beforeAiStep((LocalPlayer) (Object) this);
-    }
-
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;canStartSprinting()Z"))
     private boolean ancient$grimSprint(boolean vanilla) {
         if (!MovementHooks.isAnyDriverProcessing()) return vanilla;

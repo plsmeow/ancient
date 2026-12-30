@@ -7,6 +7,7 @@ import meow.ancient.client.gui.material.M3Theme
 import meow.ancient.module.Module
 import meow.ancient.module.setting.MinecraftPickerCatalogs
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
+import net.minecraft.core.BlockPos
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
@@ -14,6 +15,9 @@ import net.minecraft.resources.Identifier
 import net.minecraft.world.level.block.Block
 import net.minecraft.world.level.block.EntityBlock
 import net.minecraft.world.level.chunk.status.ChunkStatus
+import net.minecraft.world.phys.Vec3
+import net.minecraft.world.phys.shapes.CollisionContext
+import net.minecraft.world.phys.shapes.VoxelShape
 import kotlin.math.floor
 
 object BlockEspModule : Module(
@@ -50,6 +54,29 @@ object BlockEspModule : Module(
         }
     }
 
+    private fun drawHitbox(shape: VoxelShape, pos: BlockPos, style: GizmoStyle) {
+        if (shape.isEmpty) return
+
+        val boxes = shape.toAabbs()
+        if (boxes.size == 1) {
+            Gizmos.cuboid(boxes[0].move(pos), style).setAlwaysOnTop()
+            return
+        }
+
+        if (style.hasFill()) {
+            val fillStyle = GizmoStyle.fill(style.fill())
+            for (box in boxes) {
+                Gizmos.cuboid(box.move(pos), fillStyle).setAlwaysOnTop()
+            }
+        }
+
+        shape.forAllEdges { x1, y1, z1, x2, y2, z2 ->
+            val start = Vec3(x1 + pos.x, y1 + pos.y, z1 + pos.z)
+            val end = Vec3(x2 + pos.x, y2 + pos.y, z2 + pos.z)
+            Gizmos.line(start, end, style.stroke(), style.strokeWidth()).setAlwaysOnTop()
+        }
+    }
+
     override fun onEnable() {
         if (!registered) {
             LevelRenderEvents.BEFORE_GIZMOS.register { _ ->
@@ -79,6 +106,7 @@ object BlockEspModule : Module(
                     GizmoStyle.stroke(strokeColor.argb, 2f)
                 }
 
+                val collisionContext = CollisionContext.of(player)
                 val hasNonEntityBlock = selectedBlocks.any { it !is EntityBlock }
 
                 for (cx in minChunkX..maxChunkX) {
@@ -89,13 +117,13 @@ object BlockEspModule : Module(
                                 if (pos.distToCenterSqr(px, py, pz) > maxDistSq) continue
                                 val state = chunk.getBlockState(pos)
                                 if (state.block in selectedBlocks) {
-                                    Gizmos.cuboid(pos, style).setAlwaysOnTop()
+                                    drawHitbox(state.getShape(level, pos, collisionContext), pos, style)
                                 }
                             }
                         } else {
-                            chunk.findBlocks({ it.block in selectedBlocks }) { pos, _ ->
+                            chunk.findBlocks({ it.block in selectedBlocks }) { pos, state ->
                                 if (pos.distToCenterSqr(px, py, pz) <= maxDistSq) {
-                                    Gizmos.cuboid(pos, style).setAlwaysOnTop()
+                                    drawHitbox(state.getShape(level, pos, collisionContext), pos, style)
                                 }
                             }
                         }

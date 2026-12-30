@@ -1,0 +1,4 @@
+[22:37:13] [main/DEBUG] (io.netty.util.internal.logging.InternalLoggerFactory) Using SLF4J as the default logging framework
+[22:37:13] [main/DEBUG] (io.netty.util.ResourceLeakDetector) -Dio.netty.leakDetection.level: simple
+[22:37:13] [main/DEBUG] (io.netty.util.ResourceLeakDetector) -Dio.netty.leakDetection.targetRecords: 4
+[22:37:20] [main/INFO] (net.minecraft.server.LoggedPrintStream) [STDOUT]: BlockESP geometry: full block, chest, stairs (outline + fill), empty shape passed

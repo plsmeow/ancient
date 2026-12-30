@@ -30,7 +30,11 @@ public final class MovementHooks {
     }
 
     public static boolean shouldForceSprint() {
-        return isAnyDriverProcessing() && !MovementDriver.isSprintBlocked();
+        return isAnyDriverProcessing() && !sprintBlocked();
+    }
+
+    private static boolean sprintBlocked() {
+        return selectedDriver().suppressesSprint() || MovementDriver.isSprintBlocked();
     }
 
     public static void resetBothDrivers() {
@@ -78,13 +82,6 @@ public final class MovementHooks {
         return player == Minecraft.getInstance().player ? selectedDriver().transformInput(input) : input;
     }
 
-    public static void beforeAiStep(LocalPlayer player) {
-        if (player == Minecraft.getInstance().player && selectedDriver().forceGroundForJump()) {
-            player.setOnGround(true);
-            player.noJumpDelay = 0;
-        }
-    }
-
     public static void beforeTravel(LocalPlayer player) {
         if (player == Minecraft.getInstance().player) {
             selectedDriver().beforeTravel(player);
@@ -124,7 +121,7 @@ public final class MovementHooks {
         if (player != Minecraft.getInstance().player) {
             return vanillaResult;
         }
-        if (isAnyDriverProcessing() && MovementDriver.isSprintBlocked()) {
+        if (isAnyDriverProcessing() && sprintBlocked()) {
             if (player.isSprinting()) {
                 player.setSprinting(false);
             }
@@ -137,7 +134,10 @@ public final class MovementHooks {
     }
 
     public static boolean sprintInput(LocalPlayer player, boolean vanillaResult) {
-        return vanillaResult || player == Minecraft.getInstance().player && shouldForceSprint() && !player.isUsingItem();
+        if (player != Minecraft.getInstance().player) {
+            return vanillaResult;
+        }
+        return !selectedDriver().suppressesSprint() && (vanillaResult || shouldForceSprint() && !player.isUsingItem());
     }
 
     public static void beforeKeybinds(LocalPlayer player, Runnable attack, Runnable useItem) {

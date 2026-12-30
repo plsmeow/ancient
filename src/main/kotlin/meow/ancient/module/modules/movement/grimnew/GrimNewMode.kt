@@ -21,9 +21,15 @@ internal class GrimNewMode(
     }
 
     private val fast = module.boolean("Fast", false) { mode.isMode(GRIM_NEW) }
+    private val fastBoost = module.number("Fast Boost", 0.5, 0.1, 5.0, isVisible = { mode.isMode(GRIM_NEW) && fast.value })
+
+    private fun syncFast() {
+        controller.setFastBoost(if (fast.value) fastBoost.value else 0.0)
+    }
 
     init {
-        fast.addListener { controller.setFast(it) }
+        fast.addListener { syncFast() }
+        fastBoost.addListener { syncFast() }
         mode.addListener { sync() }
         val phase = Identifier.fromNamespaceAndPath("ancient", "grim_${module.name.lowercase()}")
         ClientTickEvents.START_CLIENT_TICK.addPhaseOrdering(phase, Event.DEFAULT_PHASE)
@@ -58,7 +64,7 @@ internal class GrimNewMode(
         }
         if (owner !== module) owner?.state = false
         owner = module
-        controller.setFast(fast.value)
+        syncFast()
         configure()
         controller.setActive(true)
     }

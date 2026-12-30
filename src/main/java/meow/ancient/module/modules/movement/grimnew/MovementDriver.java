@@ -31,29 +31,22 @@ public abstract class MovementDriver {
 
     public interface MotionProbe {
         Motion directionalAnchor(int xSign, int zSign);
-        Motion groundAnchor();
+        Motion groundAnchor(double verticalClearance);
         Motion collide(Motion velocity);
     }
 
     protected abstract static class MovementState {
-        private boolean fast;
+        private double fastBoost;
 
-        protected final double boostedSpeed(double requestedSpeed) {
-            return fast ? requestedSpeed * 1.5 : requestedSpeed;
-        }
-
-        protected static double cappedSpeed(double speed) {
+        protected final double cappedSpeed(double requestedSpeed) {
+            double speed = requestedSpeed * (1.0 + fastBoost);
             return Math.min(speed, ProtocolVersion.current() >= 773 ? 9.0 : 3.85);
-        }
-
-        protected final boolean isFast() {
-            return fast;
         }
 
         abstract OutboundPacket nextPacket();
         abstract boolean startsCycle();
         boolean jumpRequested() { return false; }
-        boolean forceGroundForJump() { return false; }
+        boolean suppressesSprint() { return false; }
         abstract boolean sneakRequested();
         abstract boolean forceOnGround();
         boolean forceOffGround() { return false; }
@@ -164,6 +157,9 @@ public abstract class MovementDriver {
                 replyReleased = false;
                 action = step(currentPlayer, input, eligible, released);
                 processingTick = true;
+                if (state.suppressesSprint() && currentPlayer.isSprinting()) {
+                    currentPlayer.setSprinting(false);
+                }
                 if (state.waitTicks() > 40) {
                     replayHeldPackets(currentPlayer);
                     state.hardReset();
@@ -231,11 +227,7 @@ public abstract class MovementDriver {
         }
         boolean jump = state.jumpRequested() || state.startsCycle();
         return new Input(input.forward(), input.backward(), input.left(), input.right(), jump,
-            state.sneakRequested(), input.sprint() && !isSprintBlocked());
-    }
-
-    public final boolean forceGroundForJump() {
-        return processingTick && action == TickAction.APPLY && state.forceGroundForJump();
+            state.sneakRequested(), input.sprint() && !state.suppressesSprint() && !isSprintBlocked());
     }
 
     public final void beforeTravel(LocalPlayer player) {
@@ -355,6 +347,10 @@ public abstract class MovementDriver {
         return processingTick;
     }
 
+    public final boolean suppressesSprint() {
+        return processingTick && state.suppressesSprint();
+    }
+
     public static Motion motion(Vec3 velocity) {
         return new Motion(velocity.x, velocity.y, velocity.z);
     }
@@ -363,8 +359,8 @@ public abstract class MovementDriver {
         return player.getDimensions(Pose.STANDING).makeBoundingBox(player.position());
     }
 
-    public final void setFast(boolean fast) {
-        state.fast = fast;
+    public final void setFastBoost(double boost) {
+        state.fastBoost = boost;
     }
 
     private static boolean combatBlocked() {
