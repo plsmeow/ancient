@@ -19,10 +19,11 @@ import net.minecraft.core.BlockPos
 import net.minecraft.gizmos.GizmoStyle
 import net.minecraft.gizmos.Gizmos
 import net.minecraft.world.level.ChunkPos
-import net.minecraft.world.level.Level
 import net.minecraft.world.level.biome.Biomes
 import net.minecraft.world.level.chunk.ChunkAccess
 import net.minecraft.world.level.chunk.status.ChunkStatus
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes
+import net.minecraft.world.level.dimension.DimensionType
 import net.minecraft.world.level.levelgen.Heightmap
 import net.minecraft.world.level.levelgen.WorldOptions
 import java.util.EnumSet
@@ -79,8 +80,17 @@ object OreSimModule : Module(name = "OreSim", category = RENDER) {
             world = level
         }
         if (level == null || worldSeed.isEmpty || selected.isEmpty()) return
-        val nether = level.dimension() == Level.NETHER
-        if (!nether && level.dimension() != Level.OVERWORLD) return
+        val dimensionType = level.dimensionType()
+        val nether = when (level.dimensionTypeRegistration().unwrapKey().orElse(null)) {
+            BuiltinDimensionTypes.OVERWORLD, BuiltinDimensionTypes.OVERWORLD_CAVES -> false
+            BuiltinDimensionTypes.NETHER -> true
+            BuiltinDimensionTypes.END -> return
+            else -> when {
+                dimensionType.skybox() == DimensionType.Skybox.OVERWORLD -> false
+                dimensionType.skybox() == DimensionType.Skybox.NONE && dimensionType.hasCeiling() && !dimensionType.hasSkyLight() -> true
+                else -> return
+            }
+        }
         val player = mc.player ?: return
         val centerX = player.blockX shr 4
         val centerZ = player.blockZ shr 4

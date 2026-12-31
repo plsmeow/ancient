@@ -1,5 +1,8 @@
 accessWidener v1 official
 
+accessible class net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl$PackConfirmScreen
+accessible class net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl$PackConfirmScreen$PendingRequest
+
 # Render
 accessible class com/mojang/renderpearl/backend/opengl/GlDevice
 accessible class com/mojang/renderpearl/frontend/FrontendGpuDevice
