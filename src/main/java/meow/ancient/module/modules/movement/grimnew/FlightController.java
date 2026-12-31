@@ -1,11 +1,14 @@
 package meow.ancient.module.modules.movement.grimnew;
 
+import static meow.ancient.client.extensions.MinecraftExtensionsKt.getProtocolVersion;
+import static meow.ancient.client.i18n.LanguageKt.localized;
+import static meow.ancient.client.util.movement.MoveUtil.hasGlidingEquipment;
+
 import java.util.ArrayDeque;
-import java.util.List;
-import meow.ancient.mixin.LivingEntityAccessor;
+import meow.ancient.client.util.movement.AscentAnchors;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -14,61 +17,40 @@ public final class FlightController extends MovementDriver {
     private final FlyState state;
     public float speedBps = 12.0F;
     public boolean ascendOnJump = true;
-    private int itemUseCooldown;
+    public int climbHeight = 10;
 
     FlightController() {
         this(new FlyState());
     }
 
     private FlightController(FlyState state) {
-        super(state);
+        super(state, 0.0);
         this.state = state;
     }
 
     @Override
     public boolean canRun(LocalPlayer player, Input input) {
-        itemUseCooldown = player.isUsingItem() ? 2 : Math.max(0, itemUseCooldown - 1);
-        return isEligible(player) && !player.getAbilities().mayfly && itemUseCooldown == 0 && !hasGlidingEquipment(player);
+        return isEligible(player) && !player.getAbilities().mayfly && !hasGlidingEquipment(player) && !player.onClimbable();
     }
 
     @Override
     public TickAction step(LocalPlayer player, Input input, boolean eligible, boolean replyReleased) {
+        state.beginTick();
+        if (eligible && ascendOnJump) state.ascent.scan(player);
+        if (state.active()) return state.advanceCycle(replyReleased);
+        if (state.afterClimb) return TickAction.APPLY;
         double forward = (input.forward() ? 1.0 : 0.0) - (input.backward() ? 1.0 : 0.0);
         double strafe = (input.left() ? 1.0 : 0.0) - (input.right() ? 1.0 : 0.0);
         double sine = Mth.sin(player.getYRot() * (float) (Math.PI / 180.0));
         double cosine = Mth.cos(player.getYRot() * (float) (Math.PI / 180.0));
         Vec3 direction = eligible ? new Vec3(strafe * cosine - forward * sine, 0.0, forward * cosine + strafe * sine).normalize() : Vec3.ZERO;
         Vec3 velocity = player.getDeltaMovement();
-        boolean ordinaryEnvironment = !hasPendingVelocity() && anchors.isOrdinaryEnvironment(
-            standingBox(player).expandTowards(velocity.x, player.onGround() ? 0.0 : velocity.y, velocity.z));
-        return state.step(motion(velocity), player.onGround(), replyReleased, ordinaryEnvironment,
-            direction.x, direction.z, eligible ? speedBps / 20.0F : 0.0,
-            eligible && input.jump(), eligible && input.shift(), player.getGravity(),
-            ((LivingEntityAccessor) player).ancient$getJumpPower(), ascendOnJump,
-            new MotionProbe() {
-                @Override
-                public Motion directionalAnchor(int xSign, int zSign) {
-                    return anchors.directionalAnchor(xSign, zSign);
-                }
-
-                @Override
-                public Motion groundAnchor(double verticalClearance) {
-                    return anchors.groundAnchor(verticalClearance);
-                }
-
-                @Override
-                public Motion collide(Motion candidate) {
-                    AABB box = standingBox(player);
-                    Vec3 requested = new Vec3(candidate.x() + direction.x * 0.13, candidate.y(), candidate.z() + direction.z * 0.13);
-                    Vec3 collided = Entity.collideBoundingBox(player, requested, box, player.level(), List.of());
-                    if (!anchors.isTargetLoaded(box.getCenter().x + requested.x, box.getCenter().z + requested.z)) {
-                        return null;
-                    }
-                    boolean blockedX = Math.abs(collided.x - requested.x) > 1.0E-7;
-                    boolean blockedZ = Math.abs(collided.z - requested.z) > 1.0E-7;
-                    return new Motion(blockedX ? 0.0 : candidate.x(), collided.y, blockedZ ? 0.0 : candidate.z());
-                }
-            });
+        MotionProbe probe = new MotionProbe(player, direction.x, direction.z, false);
+        if (ascendOnJump && input.jump() && !input.shift()) {
+            return state.ascend(player, velocity, direction, speedBps, climbHeight, probe);
+        }
+        return state.step(velocity, player.onGround(), !hasPendingVelocity(), direction.x, direction.z,
+            speedBps / 20.0F, input.jump(), input.shift(), player.getGravity(), probe);
     }
 
     @Override
@@ -88,9 +70,11 @@ public final class FlightController extends MovementDriver {
         private boolean initialized;
         private boolean cycleStarted;
         private boolean requestJump;
-        private boolean requestAscent;
         private boolean requestSneak;
-        private double ascentSpeed;
+        private final AscentAnchors ascent = new AscentAnchors();
+        private boolean afterClimb;
+        private double ascentVelocity;
+        private int nextSupportHint;
         private boolean suppressAnchor = true;
         private double targetVelocityX;
         private double targetVelocityZ;
@@ -108,57 +92,113 @@ public final class FlightController extends MovementDriver {
         private double adaptiveBurstTicks = 2.0;
         private int ticksSinceBurst = 14;
 
-        public TickAction step(Motion velocity, boolean onGround, boolean replyReleased, boolean safeEnvironment,
-                               double directionX, double directionZ, double speedPerTick, boolean jump, boolean sneak,
-                               double gravity, double jumpSpeed, boolean ascendOnJump, MotionProbe probe) {
+        private void beginTick() {
             cycleStarted = false;
             requestJump = false;
-            requestAscent = false;
             requestSneak = false;
             outboundPacket = null;
-            if (cycle == null || cycle == Cycle.ASCENT) {
-                motionProbe = probe;
-            }
-            TickAction action = cycle != null
-                    ? advanceCycle(replyReleased, jump && ascendOnJump && !sneak && safeEnvironment, jumpSpeed)
-                    : selectCycle(velocity, onGround, safeEnvironment, directionX, directionZ, speedPerTick,
-                            jump, sneak, gravity, jumpSpeed, ascendOnJump, probe);
+        }
+
+        private TickAction step(Vec3 velocity, boolean onGround, boolean safeEnvironment,
+                                double directionX, double directionZ, double speedPerTick, boolean jump, boolean sneak,
+                                double gravity, MotionProbe probe) {
+            motionProbe = probe;
+            TickAction action = selectCycle(velocity, onGround, safeEnvironment, directionX, directionZ, speedPerTick,
+                    jump, sneak, gravity, probe);
             suppressAnchor = jumpRequested() || cycleStarted;
             return action;
         }
 
-        private TickAction advanceCycle(boolean replyReleased, boolean ascending, double jumpSpeed) {
+        private TickAction ascend(LocalPlayer player, Vec3 velocity, Vec3 direction, float speed, int height, MotionProbe probe) {
+            AABB box = player.getBoundingBox();
+            AABB support = new AABB(box.minX + 1.0E-4, box.minY - 0.001, box.minZ + 1.0E-4,
+                box.maxX - 1.0E-4, box.minY, box.maxZ - 1.0E-4);
+            if (player.onGround() || player.level().getBlockCollisions(player, support).iterator().hasNext()) {
+                requestJump = true;
+                suppressAnchor = true;
+                return TickAction.NORMAL;
+            }
+            if (!initialized) return velocity.y > 0.0 ? TickAction.NORMAL : startCycle(Cycle.INITIAL_SYNC);
+            if (velocity.y > 0.05) return TickAction.NORMAL;
+            if (ascent.canAscend(player, velocity)) {
+                Vec3 origin = ascent.bounceOrigin(player);
+                int ticks = origin == null ? 0 : height;
+                Vec3 bed = ascent.bed(player.level(), velocity, ticks);
+                if (bed != null) {
+                    for (int i = 0; i < ticks; i++) {
+                        pendingPackets.add(new OutboundPacket(origin.add(0.0, (i + 1) % 2 * 0.004, 0.0), false));
+                    }
+                    pendingPackets.add(new OutboundPacket(bed, false));
+                    pendingPackets.add(new OutboundPacket(bed.add(0.004, 0.0, 0.0), false));
+                    if (getProtocolVersion() < 768) pendingPackets.add(new OutboundPacket(null, true));
+                    double gravity = player.getGravity();
+                    double falling = velocity.y;
+                    for (int i = 0; i <= ticks; i++) falling = (falling - gravity) * 0.98F;
+                    ascentVelocity = Math.abs(falling) - 0.005;
+                    return startCycle(Cycle.BOUNCE);
+                }
+                Vec3 ladder = ascent.climbable(player.level());
+                if (ladder != null) {
+                    pendingPackets.add(new OutboundPacket(ladder, false));
+                    ascentVelocity = (0.2 - player.getGravity()) * 0.98F;
+                    return startCycle(Cycle.CLIMB);
+                }
+            }
+            if (velocity.y < 0.0 && !ascent.hasSupport() && player.tickCount >= nextSupportHint) {
+                player.sendOverlayMessage(Component.literal(localized("A nearby bed or ladder is needed to ascend",
+                    "Для подъёма нужна кровать или лестница рядом")));
+                nextSupportHint = player.tickCount + 200;
+            }
+            return holdLevel(direction, speed, probe);
+        }
+
+        private TickAction holdLevel(Vec3 direction, float speed, MotionProbe probe) {
+            double target = Math.clamp(speed, 1.0, 30.0) * 4.0 / 20.0;
+            targetVelocityX = direction.x * target;
+            targetVelocityZ = direction.z * target;
+            Vec3 anchor = direction.horizontalDistanceSqr() == 0.0 ? null : findDirectionalAnchor(targetVelocityX, targetVelocityZ, probe);
+            if (anchor == null) {
+                anchor = probe.groundAnchor(0.0);
+                if (anchor == null) return TickAction.NORMAL;
+                anchorDirectionX = anchorDirectionZ = 0;
+            }
+            boolean directional = anchorDirectionX != 0 || anchorDirectionZ != 0;
+            requestSneak = directional;
+            pendingPackets.add(new OutboundPacket(anchor, true));
+            pendingPackets.add(new OutboundPacket(anchor.add(directional ? -anchorDirectionX * 0.004 : 0.004,
+                0.0, -anchorDirectionZ * 0.004), true));
+            pendingPackets.add(new OutboundPacket(null, false));
+            return startCycle(Cycle.LEVEL);
+        }
+
+        private boolean sneakDuringCycle() {
+            return cycle == Cycle.HORIZONTAL_BURST || cycle == Cycle.LEVEL && (anchorDirectionX != 0 || anchorDirectionZ != 0);
+        }
+
+        private TickAction advanceCycle(boolean replyReleased) {
+            suppressAnchor = false;
             cycleTicks++;
             if (!pendingPackets.isEmpty()) {
                 outboundPacket = pendingPackets.poll();
-                requestSneak = cycle == Cycle.HORIZONTAL_BURST;
+                requestSneak = sneakDuringCycle();
                 return TickAction.PACKET;
             }
             if (!replyReleased) {
-                requestSneak = cycle == Cycle.HORIZONTAL_BURST;
+                requestSneak = sneakDuringCycle();
                 replyWaitTicks++;
                 return TickAction.WAIT;
-            }
-            if (cycle == Cycle.ASCENT) {
-                ascentSpeed = Math.min(ascentSpeed, jumpSpeed);
-                requestAscent = ascending && ascentSpeed > 1.0E-5;
             }
             return TickAction.APPLY;
         }
 
-        private TickAction selectCycle(Motion velocity, boolean onGround, boolean safeEnvironment,
+        private TickAction selectCycle(Vec3 velocity, boolean onGround, boolean safeEnvironment,
                                        double directionX, double directionZ, double speedPerTick,
-                                       boolean jump, boolean sneak, double gravity, double jumpSpeed, boolean ascendOnJump,
-                                       MotionProbe probe) {
+                                       boolean jump, boolean sneak, double gravity, MotionProbe probe) {
             if (onGround) {
                 accumulatedDrop = 0.0;
                 accumulatedFall = 0.0;
-                if (jump && ascendOnJump && !sneak) {
-                    requestJump = true;
-                    return TickAction.NORMAL;
-                }
             }
-            Motion collisionAnchor = !suppressAnchor && safeEnvironment ? probe.collide(velocity) : null;
+            Vec3 collisionAnchor = !suppressAnchor && safeEnvironment ? probe.collide(velocity) : null;
             if (collisionAnchor == null) {
                 return TickAction.NORMAL;
             }
@@ -170,9 +210,6 @@ public final class FlightController extends MovementDriver {
                         ? startVerticalReset(probe) : TickAction.NORMAL;
             }
             boolean moving = directionX != 0.0 || directionZ != 0.0;
-            if (jump && ascendOnJump && !sneak && !onGround) {
-                return velocity.y() <= 0.1 ? startAscent(velocity, jumpSpeed, probe) : TickAction.NORMAL;
-            }
             double forwardVelocity = velocity.x() * directionX + velocity.z() * directionZ;
             double horizontalSpeed = Math.hypot(velocity.x(), velocity.z());
             double sidewaysSpeed = Math.abs(velocity.x() * directionZ - velocity.z() * directionX);
@@ -199,42 +236,21 @@ public final class FlightController extends MovementDriver {
         }
 
         private TickAction startVerticalReset(MotionProbe probe) {
-            Motion anchor = probe.groundAnchor(0.0);
+            Vec3 anchor = probe.groundAnchor(0.0);
             if (anchor == null) {
                 return TickAction.NORMAL;
             }
             anchorDirectionX = 0;
             anchorDirectionZ = 0;
             pendingPackets.add(new OutboundPacket(anchor, true));
-            pendingPackets.add(new OutboundPacket(new Motion(anchor.x() + 0.004, anchor.y(), anchor.z()), true));
+            pendingPackets.add(new OutboundPacket(new Vec3(anchor.x() + 0.004, anchor.y(), anchor.z()), true));
             pendingPackets.add(new OutboundPacket(null, false));
             pendingDrop = 0.0;
             return startCycle(Cycle.VERTICAL_RESET);
         }
 
-        private TickAction startAscent(Motion velocity, double jumpSpeed, MotionProbe probe) {
-            if (jumpSpeed <= 1.0E-5) {
-                return TickAction.NORMAL;
-            }
-            Motion clearance = probe.collide(new Motion(velocity.x(), jumpSpeed, velocity.z()));
-            if (clearance == null || Math.abs(clearance.y() - jumpSpeed) > 1.0E-7) {
-                return TickAction.NORMAL;
-            }
-            Motion anchor = probe.groundAnchor(jumpSpeed);
-            if (anchor == null) {
-                return TickAction.NORMAL;
-            }
-            anchorDirectionX = 0;
-            anchorDirectionZ = 0;
-            ascentSpeed = jumpSpeed;
-            pendingPackets.add(new OutboundPacket(anchor, true));
-            pendingPackets.add(new OutboundPacket(new Motion(anchor.x() + 0.004, anchor.y(), anchor.z()), true));
-            pendingDrop = accumulatedDrop;
-            return startCycle(Cycle.ASCENT);
-        }
-
-        private TickAction startBrake(Motion velocity, MotionProbe probe) {
-            Motion anchor = velocity.y() < 0.14 ? probe.groundAnchor(0.0) : null;
+        private TickAction startBrake(Vec3 velocity, MotionProbe probe) {
+            Vec3 anchor = velocity.y() < 0.14 ? probe.groundAnchor(0.0) : null;
             if (anchor == null) {
                 return TickAction.NORMAL;
             }
@@ -246,8 +262,8 @@ public final class FlightController extends MovementDriver {
             return startCycle(Cycle.BRAKE);
         }
 
-        private TickAction startHorizontalBurst(Motion velocity, boolean onGround, double directionX, double directionZ,
-                                                double speedPerTick, double gravity, Motion collisionAnchor,
+        private TickAction startHorizontalBurst(Vec3 velocity, boolean onGround, double directionX, double directionZ,
+                                                double speedPerTick, double gravity, Vec3 collisionAnchor,
                                                 MotionProbe probe) {
             double forwardVelocity = velocity.x() * directionX + velocity.z() * directionZ;
             double burstExtension = adaptiveBurstTicks * 2.0;
@@ -265,7 +281,7 @@ public final class FlightController extends MovementDriver {
             }
             targetVelocityX = directionX * burstSpeed;
             targetVelocityZ = directionZ * burstSpeed;
-            Motion anchor = findDirectionalAnchor(targetVelocityX - velocity.x(), targetVelocityZ - velocity.z(), probe);
+            Vec3 anchor = findDirectionalAnchor(targetVelocityX - velocity.x(), targetVelocityZ - velocity.z(), probe);
             if (anchor == null) {
                 return TickAction.NORMAL;
             }
@@ -274,19 +290,19 @@ public final class FlightController extends MovementDriver {
             if (burstVelocity(velocity) == null) {
                 return TickAction.NORMAL;
             }
-            pendingPackets.add(new OutboundPacket(new Motion(anchor.x(), anchor.y() + packetLift, anchor.z()), false));
-            pendingPackets.add(new OutboundPacket(new Motion(anchor.x() - anchorDirectionX * 0.004,
+            pendingPackets.add(new OutboundPacket(new Vec3(anchor.x(), anchor.y() + packetLift, anchor.z()), false));
+            pendingPackets.add(new OutboundPacket(new Vec3(anchor.x() - anchorDirectionX * 0.004,
                     anchor.y() + packetLift, anchor.z() - anchorDirectionZ * 0.004), false));
             pendingDrop = currentDrop + Math.max(0.0, -nextVerticalVelocity);
             return startCycle(Cycle.HORIZONTAL_BURST);
         }
 
-        private Motion findDirectionalAnchor(double velocityChangeX, double velocityChangeZ, MotionProbe probe) {
+        private Vec3 findDirectionalAnchor(double velocityChangeX, double velocityChangeZ, MotionProbe probe) {
             int directionX = Math.abs(velocityChangeX) < Math.abs(velocityChangeZ) * 0.2
                     ? 0 : (int) Math.signum(velocityChangeX);
             int directionZ = Math.abs(velocityChangeZ) < Math.abs(velocityChangeX) * 0.2
                     ? 0 : (int) Math.signum(velocityChangeZ);
-            Motion anchor = probe.directionalAnchor(directionX, directionZ);
+            Vec3 anchor = probe.directionalAnchor(directionX, directionZ);
             if (anchor == null && directionX != 0 && directionZ != 0) {
                 boolean useXAxis = Math.abs(velocityChangeX) > Math.abs(velocityChangeZ);
                 anchor = probe.directionalAnchor(useXAxis ? directionX : 0, useXAxis ? 0 : directionZ);
@@ -316,23 +332,26 @@ public final class FlightController extends MovementDriver {
         }
 
         @Override
-        public Motion applyVelocity(Motion velocity) {
+        public Vec3 applyVelocity(Vec3 velocity) {
+            if (afterClimb || cycle == Cycle.BOUNCE) return new Vec3(velocity.x, ascentVelocity, velocity.z);
+            if (cycle == Cycle.LEVEL) {
+                return new Vec3(levelVelocity(velocity.x, targetVelocityX, anchorDirectionX), 9.0E-6,
+                    levelVelocity(velocity.z, targetVelocityZ, anchorDirectionZ));
+            }
             if (cycle == Cycle.VERTICAL_RESET) {
                 double verticalSpeed = Math.hypot(velocity.x(), velocity.z()) > 0.001 ? 9.0E-6 : 6.0E-4;
-                return new Motion(velocity.x(), verticalSpeed, velocity.z());
+                return new Vec3(velocity.x(), verticalSpeed, velocity.z());
             }
-            if (cycle == Cycle.ASCENT && requestAscent && velocity.y() < ascentSpeed) {
-                Motion candidate = new Motion(velocity.x(), ascentSpeed, velocity.z());
-                Motion collided = motionProbe.collide(candidate);
-                if (collided != null && preservesBoost(ascentSpeed - velocity.y(), collided.y(), candidate.y())) {
-                    return candidate;
-                }
-            }
-            Motion boostedVelocity = cycle == Cycle.HORIZONTAL_BURST ? burstVelocity(velocity) : null;
+            Vec3 boostedVelocity = cycle == Cycle.HORIZONTAL_BURST ? burstVelocity(velocity) : null;
             return boostedVelocity != null ? boostedVelocity : velocity;
         }
 
-        private Motion burstVelocity(Motion velocity) {
+        private static double levelVelocity(double current, double target, int direction) {
+            double limit = accelerationAllowance(current * direction, 0.91);
+            return current + directedBoost(target - current, direction, limit);
+        }
+
+        private Vec3 burstVelocity(Vec3 velocity) {
             double boostLimitX = Math.min(maximumBoostX, boostLimit(velocity.x() * anchorDirectionX, 0.91));
             double boostLimitZ = Math.min(maximumBoostZ, boostLimit(velocity.z() * anchorDirectionZ, 0.91));
             double boostX = directedBoost(targetVelocityX - velocity.x(), anchorDirectionX, boostLimitX);
@@ -341,8 +360,8 @@ public final class FlightController extends MovementDriver {
                 return null;
             }
             for (double scale = 1.0; scale > 0.1; scale -= 0.25) {
-                Motion candidate = new Motion(velocity.x() + boostX * scale, velocity.y(), velocity.z() + boostZ * scale);
-                Motion collided = motionProbe.collide(candidate);
+                Vec3 candidate = new Vec3(velocity.x() + boostX * scale, velocity.y(), velocity.z() + boostZ * scale);
+                Vec3 collided = motionProbe.collide(candidate);
                 if (collided != null && preservesBoost(boostX, collided.x(), candidate.x())
                         && preservesBoost(boostZ, collided.z(), candidate.z())) {
                     return candidate;
@@ -362,16 +381,16 @@ public final class FlightController extends MovementDriver {
         @Override
         public void finishTick(double verticalDisplacement) {
             ticksSinceBurst = cycle == Cycle.HORIZONTAL_BURST ? 0 : ticksSinceBurst + 1;
-            verticalCorrection = cycle == Cycle.VERTICAL_RESET ? verticalDisplacement * 0.98F : 0.0;
+            verticalCorrection = cycle == Cycle.VERTICAL_RESET || cycle == Cycle.LEVEL ? verticalDisplacement * 0.98F : 0.0;
+            afterClimb = cycle == Cycle.CLIMB;
             if (cycle != null) {
                 initialized = true;
-                if (cycle == Cycle.ASCENT && verticalDisplacement > 0.0) {
-                    accumulatedDrop = 0.0;
-                    accumulatedFall = 0.0;
-                } else if (cycle != Cycle.INITIAL_SYNC) {
-                    accumulatedDrop = pendingDrop;
+                if (cycle == Cycle.BOUNCE || cycle == Cycle.CLIMB || cycle == Cycle.LEVEL) {
+                    accumulatedDrop = accumulatedFall = 0.0;
+                } else {
+                    if (cycle != Cycle.INITIAL_SYNC) accumulatedDrop = pendingDrop;
+                    adaptiveBurstTicks += (Math.clamp(cycleTicks - 1, 2, 14) - adaptiveBurstTicks) * 0.3;
                 }
-                adaptiveBurstTicks += (Math.clamp(cycleTicks - 1, 2, 14) - adaptiveBurstTicks) * 0.3;
                 cycle = null;
             }
             accumulatedDrop += Math.max(0.0, -verticalDisplacement);
@@ -394,12 +413,7 @@ public final class FlightController extends MovementDriver {
 
         @Override
         public boolean jumpRequested() {
-            return requestJump || requestAscent;
-        }
-
-        @Override
-        public boolean suppressesSprint() {
-            return cycle == Cycle.ASCENT;
+            return requestJump;
         }
 
         @Override
@@ -409,12 +423,12 @@ public final class FlightController extends MovementDriver {
 
         @Override
         public boolean forceOnGround() {
-            return cycle == Cycle.BRAKE;
+            return cycle == Cycle.BRAKE || cycle == Cycle.BOUNCE;
         }
 
         @Override
         public boolean forceOffGround() {
-            return cycle == Cycle.HORIZONTAL_BURST;
+            return cycle == Cycle.HORIZONTAL_BURST || cycle == Cycle.LEVEL;
         }
 
         @Override
@@ -425,6 +439,11 @@ public final class FlightController extends MovementDriver {
         @Override
         public boolean waitingForReply() {
             return cycle != null && pendingPackets.isEmpty();
+        }
+
+        @Override
+        boolean retryAfterTimeout() {
+            return true;
         }
 
         @Override
@@ -445,9 +464,8 @@ public final class FlightController extends MovementDriver {
             outboundPacket = null;
             cycleStarted = false;
             requestJump = false;
-            requestAscent = false;
             requestSneak = false;
-            ascentSpeed = 0.0;
+            afterClimb = false;
             motionProbe = null;
             suppressAnchor = true;
             accumulatedDrop = 0.54;
@@ -458,13 +476,17 @@ public final class FlightController extends MovementDriver {
         public void hardReset() {
             reset();
             initialized = false;
+            ascent.reset();
+            nextSupportHint = 0;
             adaptiveBurstTicks = 2.0;
         }
 
         private enum Cycle {
             INITIAL_SYNC,
+            BOUNCE,
+            CLIMB,
+            LEVEL,
             VERTICAL_RESET,
-            ASCENT,
             HORIZONTAL_BURST,
             BRAKE
         }

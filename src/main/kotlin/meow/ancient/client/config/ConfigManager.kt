@@ -70,7 +70,6 @@ object ConfigManager {
         return try {
             val file = File(configDirectory, "$name.json")
             val root = JsonObject()
-            root.addProperty("prefix", CommandManager.prefix)
 
             val modulesObj = JsonObject()
             for (module in ModuleManager.modules) {
@@ -126,6 +125,14 @@ object ConfigManager {
             }
 
             val modulesObj = root.getAsJsonObject("modules") ?: return false
+            if (!modulesObj.has("OreSim")) {
+                root.getAsJsonObject("utilities")?.getAsJsonObject("OreSim")?.let { settings ->
+                    modulesObj.add("OreSim", JsonObject().apply {
+                        addProperty("enabled", settings.remove("OreSim")?.asBoolean ?: false)
+                        add("settings", settings)
+                    })
+                }
+            }
             migrateGrimMode(modulesObj, "GrimFly", FlightModule.name, "AscendOnJump")
             migrateGrimMode(modulesObj, "GrimSpeed", SpeedModule.name, "AutoJump")
             for (module in ModuleManager.modules) {

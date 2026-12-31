@@ -1,6 +1,11 @@
 package meow.ancient.module.modules.movement.grimnew;
 
+import static meow.ancient.client.extensions.MinecraftExtensionsKt.getProtocolVersion;
+import static meow.ancient.client.util.movement.MoveUtil.standingBox;
+
 import java.util.ArrayDeque;
+import java.util.List;
+import meow.ancient.client.util.movement.AnchorFinder;
 import meow.ancient.mixin.LocalPlayerAccessor;
 import meow.ancient.module.modules.combat.HitAuraModule;
 import meow.ancient.module.modules.combat.TriggerBotModule;
@@ -11,28 +16,62 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Input;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 public abstract class MovementDriver {
-    public record Motion(double x, double y, double z) {
-    }
-
-    public record OutboundPacket(Motion position, boolean onGround) {
+    public record OutboundPacket(Vec3 position, boolean onGround) {
     }
 
     public enum TickAction {
         NORMAL, WAIT, PACKET, APPLY
     }
 
-    public interface MotionProbe {
-        Motion directionalAnchor(int xSign, int zSign);
-        Motion groundAnchor(double verticalClearance);
-        Motion collide(Motion velocity);
+    protected final class MotionProbe {
+        private final LocalPlayer player;
+        private final double offsetX;
+        private final double offsetZ;
+        private final boolean checkStep;
+
+        MotionProbe(LocalPlayer player, double directionX, double directionZ, boolean checkStep) {
+            this.player = player;
+            this.offsetX = directionX * 0.13;
+            this.offsetZ = directionZ * 0.13;
+            this.checkStep = checkStep;
+        }
+
+        Vec3 directionalAnchor(int xSign, int zSign) {
+            return anchors.directionalAnchor(xSign, zSign);
+        }
+
+        Vec3 groundAnchor(double verticalClearance) {
+            return anchors.groundAnchor(verticalClearance);
+        }
+
+        Vec3 collide(Vec3 velocity) {
+            AABB box = standingBox(player);
+            Vec3 delta = velocity.add(offsetX, 0.0, offsetZ);
+            Vec3 center = box.getCenter();
+            if (!anchors.isTargetLoaded(center.x + delta.x, center.z + delta.z)) {
+                return null;
+            }
+            Vec3 collided = collide(box, delta);
+            boolean blockedX = Math.abs(collided.x - delta.x) > 1.0E-7;
+            boolean blockedZ = Math.abs(collided.z - delta.z) > 1.0E-7;
+            if (checkStep && (blockedX || blockedZ)) {
+                Vec3 stepped = collide(box.move(0.0, player.maxUpStep(), 0.0), new Vec3(delta.x, 0.0, delta.z));
+                if (stepped.horizontalDistanceSqr() > collided.horizontalDistanceSqr() + 1.0E-7) {
+                    return null;
+                }
+            }
+            return new Vec3(blockedX ? 0.0 : velocity.x, collided.y, blockedZ ? 0.0 : velocity.z);
+        }
+
+        private Vec3 collide(AABB box, Vec3 delta) {
+            return Entity.collideBoundingBox(player, delta, box, player.level(), List.of());
+        }
     }
 
     protected abstract static class MovementState {
@@ -40,20 +79,24 @@ public abstract class MovementDriver {
 
         protected final double cappedSpeed(double requestedSpeed) {
             double speed = requestedSpeed * (1.0 + fastBoost);
-            return Math.min(speed, ProtocolVersion.current() >= 773 ? 9.0 : 3.85);
+            return Math.min(speed, getProtocolVersion() >= 773 ? 9.0 : 3.85);
+        }
+
+        protected static double accelerationAllowance(double velocity, double drag) {
+            return Math.max(0.15, (velocity * drag - 0.03) * drag) * 0.97;
         }
 
         abstract OutboundPacket nextPacket();
         abstract boolean startsCycle();
         boolean jumpRequested() { return false; }
-        boolean suppressesSprint() { return false; }
         abstract boolean sneakRequested();
         abstract boolean forceOnGround();
         boolean forceOffGround() { return false; }
         abstract boolean active();
         abstract boolean waitingForReply();
         abstract int waitTicks();
-        abstract Motion applyVelocity(Motion velocity);
+        boolean retryAfterTimeout() { return false; }
+        abstract Vec3 applyVelocity(Vec3 velocity);
         abstract void finishTick(double movedY);
         double verticalCorrection() { return 0.0; }
         abstract void reset();
@@ -61,7 +104,7 @@ public abstract class MovementDriver {
     }
 
     private final MovementState state;
-    protected final AnchorFinder anchors = new AnchorFinder();
+    protected final AnchorFinder anchors;
     private final ArrayDeque<Runnable> heldPackets = new ArrayDeque<>();
     private boolean correctionReceived;
     private boolean velocityAfterCorrection;
@@ -78,8 +121,9 @@ public abstract class MovementDriver {
     private Vec3 savedVelocity = Vec3.ZERO;
     private double startY;
 
-    protected MovementDriver(MovementState state) {
+    protected MovementDriver(MovementState state, double environmentMargin) {
         this.state = state;
+        this.anchors = new AnchorFinder(environmentMargin);
     }
 
     public final boolean isActive() {
@@ -157,7 +201,7 @@ public abstract class MovementDriver {
                 replyReleased = false;
                 action = step(currentPlayer, input, eligible, released);
                 processingTick = true;
-                if (state.suppressesSprint() && currentPlayer.isSprinting()) {
+                if (currentPlayer.isSprinting() && isSprintBlocked()) {
                     currentPlayer.setSprinting(false);
                 }
                 if (state.waitTicks() > 40) {
@@ -165,7 +209,9 @@ public abstract class MovementDriver {
                     state.hardReset();
                     processingTick = false;
                     action = TickAction.NORMAL;
-                    enabled = false;
+                    if (!state.retryAfterTimeout()) {
+                        enabled = false;
+                    }
                 }
             }
         }
@@ -184,12 +230,8 @@ public abstract class MovementDriver {
         return player.isAlive() && player.connection.hasClientLoaded() && !player.isPassenger()
             && !player.isSleeping() && !player.isSpectator() && !player.getAbilities().flying
             && !player.isFallFlying() && !player.isInWater() && !player.isInLava()
-            && !player.onClimbable() && !player.hasEffect(MobEffects.LEVITATION)
+            && !player.hasEffect(MobEffects.LEVITATION)
             && !player.hasEffect(MobEffects.SLOW_FALLING);
-    }
-
-    public static boolean hasGlidingEquipment(LocalPlayer player) {
-        return EquipmentSlot.VALUES.stream().anyMatch(slot -> LivingEntity.canGlideUsing(player.getItemBySlot(slot), slot));
     }
 
     private void replayHeldPackets(LocalPlayer player) {
@@ -227,7 +269,7 @@ public abstract class MovementDriver {
         }
         boolean jump = state.jumpRequested() || state.startsCycle();
         return new Input(input.forward(), input.backward(), input.left(), input.right(), jump,
-            state.sneakRequested(), input.sprint() && !state.suppressesSprint() && !isSprintBlocked());
+            state.sneakRequested(), input.sprint() && !isSprintBlocked());
     }
 
     public final void beforeTravel(LocalPlayer player) {
@@ -238,8 +280,7 @@ public abstract class MovementDriver {
             player.connection.send(new ServerboundPlayerCommandPacket(player, ServerboundPlayerCommandPacket.Action.START_FALL_FLYING));
         }
         if (action == TickAction.APPLY) {
-            Motion velocity = state.applyVelocity(motion(player.getDeltaMovement()));
-            player.setDeltaMovement(velocity.x(), velocity.y(), velocity.z());
+            player.setDeltaMovement(state.applyVelocity(player.getDeltaMovement()));
             if (state.forceOnGround()) {
                 player.setOnGround(true);
             } else if (state.forceOffGround()) {
@@ -255,7 +296,7 @@ public abstract class MovementDriver {
     public final void sendSyntheticPosition(LocalPlayer player) {
         OutboundPacket packet = state.nextPacket();
         if (packet != null) {
-            Motion position = packet.position();
+            Vec3 position = packet.position();
             player.connection.send(position != null
                 ? new ServerboundMovePlayerPacket.Pos(position.x(), position.y(), position.z(), packet.onGround(), false)
                 : new ServerboundMovePlayerPacket.StatusOnly(packet.onGround(), false));
@@ -347,38 +388,15 @@ public abstract class MovementDriver {
         return processingTick;
     }
 
-    public final boolean suppressesSprint() {
-        return processingTick && state.suppressesSprint();
-    }
-
-    public static Motion motion(Vec3 velocity) {
-        return new Motion(velocity.x, velocity.y, velocity.z);
-    }
-
-    public static AABB standingBox(LocalPlayer player) {
-        return player.getDimensions(Pose.STANDING).makeBoundingBox(player.position());
-    }
-
     public final void setFastBoost(double boost) {
         state.fastBoost = boost;
-    }
-
-    private static boolean combatBlocked() {
-        return HitAuraModule.INSTANCE.shouldPreventSprint() || TriggerBotModule.INSTANCE.shouldPreventSprint();
     }
 
     public static boolean isSprintBlocked() {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client.player;
-        return player != null && (combatBlocked() || InventoryMoveModule.INSTANCE.shouldPreventSprint()
+        return player != null && (HitAuraModule.INSTANCE.shouldPreventSprint() || TriggerBotModule.INSTANCE.shouldPreventSprint()
+            || InventoryMoveModule.INSTANCE.shouldPreventSprint()
             || client.options != null && client.options.keyAttack.isDown() && !player.onGround() && player.getDeltaMovement().y < 0.12);
-    }
-
-    public static boolean isBurstBlocked() {
-        Minecraft client = Minecraft.getInstance();
-        LocalPlayer player = client.player;
-        return player != null && !player.onGround() && (combatBlocked()
-            || client.options != null && client.options.keyAttack.isDown() && player.getDeltaMovement().y < 0.12
-                && player.getAttackStrengthScale(0.5F) >= 0.85F);
     }
 }

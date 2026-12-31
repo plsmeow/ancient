@@ -30,11 +30,7 @@ public final class MovementHooks {
     }
 
     public static boolean shouldForceSprint() {
-        return isAnyDriverProcessing() && !sprintBlocked();
-    }
-
-    private static boolean sprintBlocked() {
-        return selectedDriver().suppressesSprint() || MovementDriver.isSprintBlocked();
+        return isAnyDriverProcessing() && !MovementDriver.isSprintBlocked();
     }
 
     public static void resetBothDrivers() {
@@ -121,7 +117,7 @@ public final class MovementHooks {
         if (player != Minecraft.getInstance().player) {
             return vanillaResult;
         }
-        if (isAnyDriverProcessing() && sprintBlocked()) {
+        if (isAnyDriverProcessing() && MovementDriver.isSprintBlocked()) {
             if (player.isSprinting()) {
                 player.setSprinting(false);
             }
@@ -137,7 +133,8 @@ public final class MovementHooks {
         if (player != Minecraft.getInstance().player) {
             return vanillaResult;
         }
-        return !selectedDriver().suppressesSprint() && (vanillaResult || shouldForceSprint() && !player.isUsingItem());
+        if (!isAnyDriverProcessing()) return vanillaResult;
+        return !MovementDriver.isSprintBlocked() && (vanillaResult || !player.isUsingItem());
     }
 
     public static void beforeKeybinds(LocalPlayer player, Runnable attack, Runnable useItem) {

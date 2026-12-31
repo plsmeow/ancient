@@ -70,7 +70,7 @@ import meow.ancient.module.modules.render.WaypointsModule
 import meow.ancient.module.modules.player.ElytraHelperModule
 import meow.ancient.module.modules.player.PacketMineModule
 import meow.ancient.module.modules.player.MultiActionsModule
-import meow.ancient.module.modules.player.NoDelayModule
+import meow.ancient.module.modules.player.NoJumpDelayModule
 import meow.ancient.module.modules.player.AutoTpacceptModule
 import meow.ancient.module.modules.player.ClickPearlModule
 import meow.ancient.module.modules.player.FakePlayerModule
@@ -93,6 +93,7 @@ import meow.ancient.module.modules.render.HudModule
 import meow.ancient.module.modules.render.LightEspModule
 import meow.ancient.module.modules.render.TagsModule
 import meow.ancient.module.modules.render.NoRenderModule
+import meow.ancient.module.modules.render.OreSimModule
 import meow.ancient.module.modules.render.TargetEspModule
 import meow.ancient.module.modules.render.ViewModelModule
 import meow.ancient.module.modules.render.PredictionsModule
@@ -159,7 +160,7 @@ object ModuleManager : ILoadable {
             AirPlaceModule,
             ItemScrollerModule,
             MultiActionsModule,
-            NoDelayModule,
+            NoJumpDelayModule,
             FastExpModule,
             ElytraHelperModule,
             PacketMineModule,
@@ -202,6 +203,7 @@ object ModuleManager : ILoadable {
             ChamsModule,
             SkyShadersModule,
             BlockEspModule,
+            OreSimModule,
             meow.ancient.module.modules.render.BreakEspModule,
             LightEspModule,
             PredictionsModule,

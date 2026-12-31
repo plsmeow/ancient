@@ -13,6 +13,9 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.player.LocalPlayer
 import net.minecraft.core.BlockPos
 import net.minecraft.core.Direction
+import net.minecraft.world.entity.EquipmentSlot
+import net.minecraft.world.entity.LivingEntity
+import net.minecraft.world.entity.Pose
 import net.minecraft.world.level.block.Blocks
 import net.minecraft.world.phys.AABB
 import net.minecraft.world.phys.Vec3
@@ -45,6 +48,14 @@ object MoveUtil {
             mc.options.keyShift
         )
     }
+
+    @JvmStatic
+    fun standingBox(player: LocalPlayer): AABB =
+        player.getDimensions(Pose.STANDING).makeBoundingBox(player.position())
+
+    @JvmStatic
+    fun hasGlidingEquipment(player: LocalPlayer): Boolean =
+        EquipmentSlot.VALUES.any { LivingEntity.canGlideUsing(player.getItemBySlot(it), it) }
 
     fun isMoving(): Boolean {
         val player = mc.player ?: return false

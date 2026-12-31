@@ -1,8 +1,7 @@
-package meow.ancient.module.modules.movement.grimnew;
+package meow.ancient.client.util.movement;
 
 import java.util.Arrays;
-import java.util.function.Predicate;
-import meow.ancient.module.modules.movement.grimnew.MovementDriver.Motion;
+import java.util.function.BiPredicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -18,8 +17,11 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap.Types;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
-final class AnchorFinder {
+public final class AnchorFinder {
+    public static final double DIRECTIONAL_CLEARANCE = 0.58;
+    private final double environmentMargin;
     private LocalPlayer player;
     private final BlockPos[] directionalAnchors = new BlockPos[9];
     private final int[] directionalSearchTicks = new int[9];
@@ -30,7 +32,11 @@ final class AnchorFinder {
     private BlockPos cachedGroundAnchor;
     private int groundSearchTick;
 
-    void detach() {
+    public AnchorFinder(double environmentMargin) {
+        this.environmentMargin = environmentMargin;
+    }
+
+    public void detach() {
         player = null;
     }
 
@@ -46,29 +52,35 @@ final class AnchorFinder {
         nextBlacklistSlot = 0;
     }
 
-    public Motion groundAnchor(double verticalClearance) {
-        if ((cachedGroundAnchor == null || !isWithinAnchorRange(cachedGroundAnchor)
-                || !isGroundAnchor(cachedGroundAnchor, verticalClearance)) && player.tickCount - groundSearchTick >= 20) {
-            cachedGroundAnchor = findNearbyAnchor(block -> isGroundAnchor(block, verticalClearance));
-            groundSearchTick = player.tickCount;
+    public Vec3 groundAnchor(double verticalClearance) {
+        if (cachedGroundAnchor != null && isWithinAnchorRange(cachedGroundAnchor)
+                && isGroundAnchor(cachedGroundAnchor, chunkAt(cachedGroundAnchor), verticalClearance)) {
+            return centerAbove(cachedGroundAnchor);
         }
-        return cachedGroundAnchor != null && isWithinAnchorRange(cachedGroundAnchor)
-                && isGroundAnchor(cachedGroundAnchor, verticalClearance) ? centerAbove(cachedGroundAnchor) : null;
+        if (player.tickCount - groundSearchTick < 20) {
+            return null;
+        }
+        cachedGroundAnchor = findNearbyAnchor((block, chunk) -> isGroundAnchor(block, chunk, verticalClearance));
+        groundSearchTick = player.tickCount;
+        return cachedGroundAnchor == null ? null : centerAbove(cachedGroundAnchor);
     }
 
-    private boolean isGroundAnchor(BlockPos block, double verticalClearance) {
+    private boolean isGroundAnchor(BlockPos block, LevelChunk chunk, double verticalClearance) {
+        if (!isSupportBlock(block, chunk)) {
+            return false;
+        }
         AABB box = boxAt(centerAbove(block));
         if (verticalClearance > 0.0) {
             box = box.expandTowards(0.0, verticalClearance, 0.0);
         }
-        return isSupportBlock(block) && noCollision(box) && isOrdinaryEnvironment(box);
+        return noCollision(box) && isOrdinaryEnvironment(box);
     }
 
-    private static Motion centerAbove(BlockPos block) {
-        return new Motion(block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5);
+    private static Vec3 centerAbove(BlockPos block) {
+        return new Vec3(block.getX() + 0.5, block.getY() + 1.0, block.getZ() + 0.5);
     }
 
-    public Motion directionalAnchor(int xSign, int zSign) {
+    public Vec3 directionalAnchor(int xSign, int zSign) {
         int directionIndex = (xSign + 1) * 3 + zSign + 1;
         BlockPos anchor = directionalAnchors[directionIndex];
         if (anchor == null || !isWithinAnchorRange(anchor) || !isDirectionalAnchor(anchor, xSign, zSign)) {
@@ -76,7 +88,7 @@ final class AnchorFinder {
                 return null;
             }
             directionalSearchTicks[directionIndex] = player.tickCount;
-            BlockPos nearbyAnchor = findNearbyAnchor(block -> isDirectionalAnchor(block, xSign, zSign));
+            BlockPos nearbyAnchor = findNearbyAnchor((block, chunk) -> isDirectionalAnchor(block, chunk, xSign, zSign));
             anchor = nearbyAnchor != null ? nearbyAnchor : findLoadedBoundaryAnchor(xSign, zSign);
             directionalAnchors[directionIndex] = anchor;
         }
@@ -107,17 +119,21 @@ final class AnchorFinder {
         return Math.abs(xDistance) <= 48.0 && Math.abs(zDistance) <= 48.0;
     }
 
-    private static Motion directionalPosition(BlockPos block, int xSign, int zSign) {
-        return new Motion(block.getX() + 0.5 + xSign * 0.78, block.getY() + 1.0,
+    private static Vec3 directionalPosition(BlockPos block, int xSign, int zSign) {
+        return new Vec3(block.getX() + 0.5 + xSign * 0.78, block.getY() + 1.0,
                 block.getZ() + 0.5 + zSign * 0.78);
     }
 
     private boolean isDirectionalAnchor(BlockPos block, int xSign, int zSign) {
-        if (isSupportBlock(block) && !isBlacklisted(block)
+        return isDirectionalAnchor(block, chunkAt(block), xSign, zSign);
+    }
+
+    private boolean isDirectionalAnchor(BlockPos block, LevelChunk chunk, int xSign, int zSign) {
+        if (isSupportBlock(block, chunk) && !isBlacklisted(block)
                 && (xSign == 0 || isOpenEdge(block.offset(xSign, 0, 0)))
                 && (zSign == 0 || isOpenEdge(block.offset(0, 0, zSign)))) {
-            Motion position = directionalPosition(block, xSign, zSign);
-            AABB box = boxAt(position).expandTowards(0.0, 0.54, 0.0);
+            Vec3 position = directionalPosition(block, xSign, zSign);
+            AABB box = boxAt(position).expandTowards(0.0, DIRECTIONAL_CLEARANCE, 0.0);
             return noCollision(box) && isOrdinaryEnvironment(box)
                     && (xSign == 0 || hasDirectionalClearance(box, xSign, 0,
                             (position.x() - player.getX()) * xSign))
@@ -196,10 +212,11 @@ final class AnchorFinder {
     }
 
     public boolean isOrdinaryEnvironment(AABB box) {
-        return level().getBlockStates(box.inflate(1.0)).allMatch(state -> state.isAir() || isOrdinaryBlock(state));
+        AABB area = environmentMargin == 0.0 ? box : box.inflate(environmentMargin);
+        return level().getBlockStates(area).allMatch(state -> state.isAir() || isOrdinaryBlock(state));
     }
 
-    private static boolean isOrdinaryBlock(BlockState state) {
+    static boolean isOrdinaryBlock(BlockState state) {
         Block block = state.getBlock();
         var fluid = state.getFluidState();
         return (fluid.isEmpty() || fluid.is(FluidTags.WATER)) && !state.is(BlockTags.CLIMBABLE)
@@ -207,8 +224,11 @@ final class AnchorFinder {
                 && block != Blocks.COBWEB && block != Blocks.SWEET_BERRY_BUSH && block != Blocks.POWDER_SNOW;
     }
 
-    private boolean isSupportBlock(BlockPos block) {
-        LevelChunk chunk = loadedChunk(block.getX(), block.getZ());
+    private LevelChunk chunkAt(BlockPos block) {
+        return loadedChunk(block.getX(), block.getZ());
+    }
+
+    private boolean isSupportBlock(BlockPos block, LevelChunk chunk) {
         if (chunk == null) {
             return false;
         }
@@ -229,26 +249,28 @@ final class AnchorFinder {
         return level().getChunkSource().getChunkNow(SectionPos.blockToSectionCoord(blockX), SectionPos.blockToSectionCoord(blockZ));
     }
 
-    private BlockPos findNearbyAnchor(Predicate<BlockPos> predicate) {
+    private BlockPos findNearbyAnchor(BiPredicate<BlockPos, LevelChunk> predicate) {
         BlockPos center = player.blockPosition();
         BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int radius = 0; radius <= 40; radius++) {
             int count = Math.max(1, radius * 8);
             for (int i = 0; i < count; i++) {
                 setRingPosition(cursor, center, radius, i);
-                LevelChunk chunk = loadedChunk(cursor.getX(), cursor.getZ());
+                LevelChunk chunk = chunkAt(cursor);
                 if (chunk == null) continue;
                 cursor.setY(chunk.getHeight(Types.MOTION_BLOCKING, cursor.getX(), cursor.getZ()));
-                if (predicate.test(cursor)) return cursor.immutable();
+                if (predicate.test(cursor, chunk)) return cursor.immutable();
             }
         }
         for (int radius = 0; radius <= 10; radius++) {
             int count = Math.max(1, radius * 8);
             for (int i = 0; i < count; i++) {
                 setRingPosition(cursor, center, radius, i);
+                LevelChunk chunk = chunkAt(cursor);
+                if (chunk == null) continue;
                 for (int dy = 5; dy >= -10; dy--) {
                     cursor.setY(center.getY() + dy);
-                    if (predicate.test(cursor)) return cursor.immutable();
+                    if (predicate.test(cursor, chunk)) return cursor.immutable();
                 }
             }
         }
@@ -269,7 +291,7 @@ final class AnchorFinder {
         return level().noCollision(player, box);
     }
 
-    private static AABB boxAt(Motion position) {
+    static AABB boxAt(Vec3 position) {
         return new AABB(position.x() - 0.3, position.y(), position.z() - 0.3,
                 position.x() + 0.3, position.y() + 1.8, position.z() + 0.3);
     }

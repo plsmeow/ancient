@@ -29,6 +29,7 @@ object CommandManager : ILoadable {
             HClipCommand,
             SayCommand,
             NbtCommand,
+            OreDumpCommand,
             EnchantCommand,
             GiveCommand,
             MacroCommand,

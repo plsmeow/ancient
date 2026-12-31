@@ -4,6 +4,7 @@ import meow.ancient.client.extensions.COMBAT
 import meow.ancient.client.extensions.mc
 import meow.ancient.client.util.anticheat.AnticheatManager
 import meow.ancient.client.util.action.ActionCoordinator
+import meow.ancient.client.util.combat.FallingPlayer
 import meow.ancient.client.util.rotation.MoveFixMode
 import meow.ancient.client.util.rotation.RotationUtil
 import meow.ancient.event.events.PlayerUpdateEvent
@@ -394,6 +395,15 @@ object HitAuraModule : Module(
     internal var moveFixTarget: LivingEntity? = null
         private set
 
+    private fun shouldResetLegitSprint(player: LocalPlayer): Boolean {
+        if (player.onGround() || player.isInLiquid || player.isSwimming || player.isUnderWater) return false
+        if (player.fallDistance > 0.0 && sprintResetProcessor.isResettingSprint() &&
+            player.getAttackStrengthScale(1.5f) > 0.92f) return true
+        if (player.getAttackStrengthScale(2.5f) <= 0.92f) return false
+        if (player.fallDistance <= 0.0 && player.deltaMovement.y > -0.003) return false
+        return FallingPlayer.fromPlayer(player).findCollision(1) == null
+    }
+
     fun shouldPreventSprint(): Boolean {
         if (!isEnabled()) return false
         return sprintResetProcessor.isResettingSprint()
@@ -482,7 +492,6 @@ object HitAuraModule : Module(
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
-            val sprintMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
 
             val rotMode = rotationMode
             if (!rotationProcessor.prepareHumanized(rotMode)) {
@@ -597,11 +606,17 @@ object HitAuraModule : Module(
                 sprintResetProcessor.cancelPreparation()
                 return@safeRun
             }
-            val prepareSprint = sprintMode != SprintResetMode.OFF && sprintMode != SprintResetMode.PACKET
-                && weaponPrepared && rotationWindow
-                && !attackExecutor.isBreakingShield(target)
-                && criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, AutoMaceModule.isSmashReady())
-                && attackExecutor.willClickNextTick(target, maxReach, cMode, cps, cpsRandomization, cpsSpread)
+            val configuredMode = SprintResetMode.fromName(AnticheatManager.sprintReset)
+            val prepareSprint = weaponPrepared && when (configuredMode) {
+                SprintResetMode.LEGIT -> shouldResetLegitSprint(player) && !attackExecutor.isBreakingShield(target)
+                SprintResetMode.LB -> rotationWindow && !attackExecutor.isBreakingShield(target)
+                    && criticalProcessor.shouldPrepareSprintReset(onlyCrits, smartCrits, AutoMaceModule.isSmashReady())
+                    && attackExecutor.willClickNextTick(target, maxReach, cMode, cps, cpsRandomization, cpsSpread)
+                SprintResetMode.OFF, SprintResetMode.PACKET -> false
+            }
+            val sprintMode = if (configuredMode == SprintResetMode.LEGIT && !prepareSprint) {
+                SprintResetMode.OFF
+            } else configuredMode
             sprintResetProcessor.prepareAttack(sprintMode, prepareSprint)
             try {
                 if (!attackExecutor.shouldPrepareAttack(target, maxReach, cMode, cps, cpsRandomization,

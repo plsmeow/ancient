@@ -37,6 +37,7 @@ object FlightModule : Module(
     val antiKick = boolean("Anti-Kick", true) { mode != GRIM && !modeSetting.isMode(GRIM_NEW) }
     private val grimSpeed by number("Grim Speed", 12.0, 4.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
     private val ascendOnJump by boolean("AscendOnJump", true) { modeSetting.isMode(GRIM_NEW) }
+    private val climbHeight by number("Climb Height", 10.0, 1.0, 15.0, 1.0, 0, isVisible = { modeSetting.isMode(GRIM_NEW) && ascendOnJump })
     private val autoLagInAir by boolean("AutoLagInAir", true) { mode == GRIM }
     private val airTick by number("AirTick", 3.0, 0.0, 12.0, 1.0, 0, isVisible = { mode == GRIM })
 
@@ -53,6 +54,7 @@ object FlightModule : Module(
     private val grimNew = GrimNewMode(this, modeSetting, FLIGHT, { mc.player?.let(::movementBlocked) == true }) {
         FLIGHT.speedBps = grimSpeed.toFloat()
         FLIGHT.ascendOnJump = ascendOnJump
+        FLIGHT.climbHeight = climbHeight.toInt()
     }
 
     private fun movementBlocked(player: LocalPlayer) =

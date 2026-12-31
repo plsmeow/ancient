@@ -71,7 +71,7 @@ object LightEspModule : Module(
 
     private fun isLightSource(state: BlockState): Boolean {
         if (allSources.value) {
-            return state.lightEmission > 0
+            return state.lightEmission > 4
         }
         return state.`is`(Blocks.TORCH) || state.`is`(Blocks.WALL_TORCH) ||
             state.`is`(Blocks.SOUL_TORCH) || state.`is`(Blocks.SOUL_WALL_TORCH)

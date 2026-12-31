@@ -1,5 +1,6 @@
 package meow.ancient.client.extensions
 
+import net.minecraft.SharedConstants
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.multiplayer.ClientLevel
@@ -13,6 +14,24 @@ import net.minecraft.world.phys.Vec3
 
 inline val mc: Minecraft
     get() = Minecraft.getInstance()
+
+private val targetProtocol: (() -> Int)? by lazy {
+    try {
+        val api = Class.forName("com.viaversion.viafabricplus.ViaFabricPlus").getMethod("api")
+        val target = api.returnType.getMethod("targetVersion")
+        val version = target.returnType.getMethod("getVersion")
+        fun(): Int = version.invoke(target.invoke(api.invoke(null))) as Int
+    } catch (_: ReflectiveOperationException) {
+        null
+    }
+}
+
+val protocolVersion: Int
+    get() = try {
+        targetProtocol?.invoke() ?: SharedConstants.getCurrentVersion().protocolVersion()
+    } catch (_: ReflectiveOperationException) {
+        SharedConstants.getCurrentVersion().protocolVersion()
+    }
 
 class SafeClientContext(
     val player: LocalPlayer,

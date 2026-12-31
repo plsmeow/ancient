@@ -44,7 +44,7 @@ object SpeedModule : Module(
     )
     val mode by modeSetting
 
-    private val grimSpeed by number("Grim Speed", 15.0, 6.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
+    private val grimSpeed by number("Grim Speed", 37.0, 6.0, 120.0, 0.5, unit = "BPS", isVisible = { modeSetting.isMode(GRIM_NEW) })
     private val autoJump by boolean("AutoJump", true) { modeSetting.isMode(GRIM_NEW) }
     private val grimNew = GrimNewMode(this, modeSetting, SPEED, { NavigationManager.steering }) {
         SPEED.speedBps = grimSpeed.toFloat()
